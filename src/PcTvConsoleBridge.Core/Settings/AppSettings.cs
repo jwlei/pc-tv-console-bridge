@@ -1,0 +1,233 @@
+using System.Net;
+using System.Text.RegularExpressions;
+
+namespace PcTvConsoleBridge.Core.Settings;
+
+/// <summary>How the app finds out whether the TV is showing the PC.</summary>
+public enum TvDetection
+{
+    /// <summary>Ping (on/off) + ADB over the network (which input). Android/Google TV.</summary>
+    AndroidTvAdb,
+
+    /// <summary>TV answers ping = TV mode on. For TVs without ADB.</summary>
+    PingOnly,
+
+    /// <summary>Only the hotkey, tray menu and Xbox button.</summary>
+    Manual,
+}
+
+public enum LauncherKind
+{
+    None,
+    Playnite,
+    SteamBigPicture,
+    Custom,
+}
+
+public enum AudioBackend
+{
+    /// <summary>Windows' own per-app sound setting (no extra tool).</summary>
+    Native,
+
+    /// <summary>NirSoft svcl.exe, if the user installed it.</summary>
+    Svcl,
+}
+
+/// <summary>Everything the user can set. Stored as %APPDATA%\PcTvConsoleBridge\settings.json.</summary>
+public sealed record AppSettings
+{
+    public int Version { get; init; } = 1;
+    public TvSettings Tv { get; init; } = new();
+    public DeskSettings Desk { get; init; } = new();
+    public SoundSettings Sound { get; init; } = new();
+    public GameSettings Games { get; init; } = new();
+    public LauncherSettings Launcher { get; init; } = new();
+    public ControllerSettings Controller { get; init; } = new();
+    public GeneralSettings General { get; init; } = new();
+}
+
+public sealed record TvSettings
+{
+    /// <summary>Hardware ID of the TV screen, e.g. "ABC1234". Empty = not set up yet.</summary>
+    public string ScreenId { get; init; } = "";
+    public TvDetection Detection { get; init; } = TvDetection.Manual;
+
+    /// <summary>TV host name or IP address (ping + ADB).</summary>
+    public string Host { get; init; } = "";
+
+    /// <summary>Used when <see cref="Host"/> is a name that doesn't resolve.</summary>
+    public string FallbackIp { get; init; } = "";
+
+    public string AdbPath { get; init; } = "";
+    public int AdbPort { get; init; } = 5555;
+
+    /// <summary>The TV's own ID for its PC input (learned with the "Learn PC input" wizard).</summary>
+    public string PcInputId { get; init; } = "";
+
+    public int OffDelaySeconds { get; init; } = 10;
+}
+
+public sealed record DeskSettings
+{
+    /// <summary>Hardware ID of the desk screen windows go back to. Empty = Windows' main display.</summary>
+    public string MainScreenId { get; init; } = "";
+}
+
+public sealed record SoundSettings
+{
+    public bool FollowWindows { get; init; } = true;
+    public AudioBackend Backend { get; init; } = AudioBackend.Native;
+
+    /// <summary>Windows endpoint ID of the TV's sound device, e.g. {0.0.0.00000000}.{guid}.</summary>
+    public string TvDeviceId { get; init; } = "";
+
+    /// <summary>Desk sound device. Empty = whatever Windows' default is.</summary>
+    public string DeskDeviceId { get; init; } = "";
+
+    public string SvclPath { get; init; } = "";
+    public IReadOnlyList<string> IgnoredExes { get; init; } = [.. Sound.SoundPlanner.DefaultIgnoredExes];
+
+    /// <summary>Programs that only move their sound on a new stream: their active tab is reloaded (F5).</summary>
+    public IReadOnlyList<string> ReloadOnSwitchExes { get; init; } = ["firefox.exe"];
+}
+
+public sealed record GameSettings
+{
+    /// <summary>Find Steam, Epic, GOG, Ubisoft and Xbox game folders automatically.</summary>
+    public bool AutoDetect { get; init; } = true;
+    public IReadOnlyList<string> ExtraFolders { get; init; } = [];
+    public IReadOnlyList<string> IgnoredExes { get; init; } = [.. Games.GameCatalog.DefaultIgnoredExes];
+}
+
+public sealed record LauncherSettings
+{
+    public LauncherKind Kind { get; init; } = LauncherKind.None;
+
+    /// <summary>Open the console home when the TV switches to the PC.</summary>
+    public bool OpenOnSwitchToPc { get; init; } = true;
+
+    /// <summary>…but only with a controller connected (so watching a movie isn't disturbed).</summary>
+    public bool RequireController { get; init; } = true;
+
+    public PlayniteSettings Playnite { get; init; } = new();
+    public CustomLauncherSettings Custom { get; init; } = new();
+}
+
+public sealed record PlayniteSettings
+{
+    /// <summary>Playnite's folder. Empty = %LOCALAPPDATA%\Playnite.</summary>
+    public string InstallFolder { get; init; } = "";
+
+    /// <summary>Filter preset Fullscreen mode always opens on. Empty = leave Playnite's choice.</summary>
+    public string StartFilterPresetId { get; init; } = "";
+}
+
+public sealed record CustomLauncherSettings
+{
+    public string ExePath { get; init; } = "";
+    public IReadOnlyList<string> Arguments { get; init; } = [];
+
+    /// <summary>Window title that marks its main window (empty = any window of the program).</summary>
+    public string MainWindowTitle { get; init; } = "";
+}
+
+public sealed record ControllerSettings
+{
+    /// <summary>Xbox (Guide) button: TV mode on + console home to the front.</summary>
+    public bool GuideButtonOpensHome { get; init; } = true;
+
+    /// <summary>Tell the game on the TV it is still active when you click at the desk.</summary>
+    public bool KeepTvGameActive { get; init; } = true;
+}
+
+public sealed record GeneralSettings
+{
+    public bool StartWithWindows { get; init; } = true;
+    public string ToggleTvModeHotkey { get; init; } = "Alt+Shift+Oem102";
+    public string MoveWindowHotkey { get; init; } = "Alt+Oem102";
+    public string MouseLockHotkey { get; init; } = "Alt+Shift+Z";
+    public bool ShowNotifications { get; init; } = true;
+}
+
+/// <summary>Checks settings before they are used or saved. Messages are shown next to the field.</summary>
+public static partial class SettingsValidator
+{
+    public static IReadOnlyList<string> Validate(AppSettings s)
+    {
+        ArgumentNullException.ThrowIfNull(s);
+        var errors = new List<string>();
+
+        if (s.Tv.Detection != TvDetection.Manual && !IsValidHost(s.Tv.Host) && !IsValidIp(s.Tv.FallbackIp))
+        {
+            errors.Add("TV: enter the TV's host name or IP address.");
+        }
+        if (s.Tv.Host.Length > 0 && !IsValidHost(s.Tv.Host))
+        {
+            errors.Add("TV: the host name can only contain letters, digits, '-' and '.'.");
+        }
+        if (s.Tv.FallbackIp.Length > 0 && !IsValidIp(s.Tv.FallbackIp))
+        {
+            errors.Add("TV: the fallback address must be an IP address such as 192.168.1.50.");
+        }
+        if (s.Tv.Detection == TvDetection.AndroidTvAdb)
+        {
+            if (!IsExePath(s.Tv.AdbPath))
+            {
+                errors.Add("TV: choose adb.exe (Android platform-tools).");
+            }
+            if (s.Tv.PcInputId.Length == 0)
+            {
+                errors.Add("TV: use \"Learn PC input\" so the app knows which input is the PC.");
+            }
+            else if (!SafeToken().IsMatch(s.Tv.PcInputId))
+            {
+                errors.Add("TV: the PC input ID can only contain letters, digits, '_', '-', '.' and ':'.");
+            }
+        }
+        if (s.Tv.AdbPort is < 1 or > 65535)
+        {
+            errors.Add("TV: the ADB port must be between 1 and 65535.");
+        }
+        if (s.Tv.OffDelaySeconds is < 0 or > 600)
+        {
+            errors.Add("TV: the off delay must be between 0 and 600 seconds.");
+        }
+        if (s.Sound.Backend == AudioBackend.Svcl && !IsExePath(s.Sound.SvclPath))
+        {
+            errors.Add("Sound: choose svcl.exe, or use Windows' own sound setting.");
+        }
+        if (s.Launcher.Kind == LauncherKind.Custom && !IsExePath(s.Launcher.Custom.ExePath))
+        {
+            errors.Add("Launcher: choose the program to start.");
+        }
+        foreach (string folder in s.Games.ExtraFolders)
+        {
+            if (Games.GameCatalog.NormalizeRoot(folder) is null)
+            {
+                errors.Add($"Games: \"{folder}\" can't be a game folder (a whole drive or empty).");
+            }
+        }
+        return errors;
+    }
+
+    /// <summary>A DNS name or an IP address; nothing a command line could misread.</summary>
+    public static bool IsValidHost(string? host) =>
+        !string.IsNullOrEmpty(host) && host.Length <= 253 && (IsValidIp(host) || HostName().IsMatch(host));
+
+    public static bool IsValidIp(string? ip) =>
+        !string.IsNullOrEmpty(ip) && IPAddress.TryParse(ip, out IPAddress? a) &&
+        a.AddressFamily is System.Net.Sockets.AddressFamily.InterNetwork or System.Net.Sockets.AddressFamily.InterNetworkV6 &&
+        !ip.Contains('%', StringComparison.Ordinal);
+
+    /// <summary>A rooted path to an .exe (existence is checked where the file is used).</summary>
+    public static bool IsExePath(string? path) =>
+        !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path) &&
+        path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && path.IndexOfAny(Path.GetInvalidPathChars()) < 0 &&
+        !path.Contains('"', StringComparison.Ordinal);
+
+    [GeneratedRegex(@"^(?=.{1,253}$)[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$", RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex HostName();
+
+    [GeneratedRegex(@"^[A-Za-z0-9_.:-]{1,64}$", RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex SafeToken();
+}

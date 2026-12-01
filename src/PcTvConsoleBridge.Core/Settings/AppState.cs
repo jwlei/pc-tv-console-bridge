@@ -1,0 +1,18 @@
+using PcTvConsoleBridge.Core.Placement;
+
+namespace PcTvConsoleBridge.Core.Settings;
+
+/// <summary>What the app remembers by itself (not settings). Stored as %APPDATA%\PcTvConsoleBridge\state.json.</summary>
+public sealed record AppState
+{
+    public int Version { get; init; } = 1;
+
+    /// <summary>Programs (lower-case exe names) whose sound was sent to the TV.</summary>
+    public IReadOnlyList<string> SoundOnTv { get; init; } = [];
+
+    /// <summary>Remembered window spots per program: "exe|tv" / "exe|desk".</summary>
+    public IReadOnlyDictionary<string, SavedPlacement> Placements { get; init; } = new Dictionary<string, SavedPlacement>();
+
+    /// <summary>How long the console home took to appear (seconds), most recent last; for the loading screen.</summary>
+    public IReadOnlyList<double> HomeStartSeconds { get; init; } = [];
+}

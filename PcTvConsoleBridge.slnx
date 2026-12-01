@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/PcTvConsoleBridge.App/PcTvConsoleBridge.App.csproj" />
     <Project Path="src/PcTvConsoleBridge.Core/PcTvConsoleBridge.Core.csproj" />
+    <Project Path="src/PcTvConsoleBridge.Platform/PcTvConsoleBridge.Platform.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/PcTvConsoleBridge.Core.Tests/PcTvConsoleBridge.Core.Tests.csproj" />

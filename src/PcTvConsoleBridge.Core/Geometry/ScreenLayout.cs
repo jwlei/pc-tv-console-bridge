@@ -46,4 +46,20 @@ public sealed class ScreenLayout
         Tv is not null && string.Equals(Tv.HardwareId, hardwareId, StringComparison.OrdinalIgnoreCase);
 
     public DisplayScreen? ScreenFor(Side side) => side == Side.Tv ? Tv : DeskMain;
+
+    /// <summary>The box around every screen except the TV (where the mouse lock keeps the mouse). Null when the TV
+    /// is the only screen.</summary>
+    public ScreenRect? DeskBounds
+    {
+        get
+        {
+            var desk = _screens.Where(s => s != Tv).ToList();
+            if (desk.Count == 0)
+            {
+                return null;
+            }
+            return new ScreenRect(desk.Min(s => s.Bounds.Left), desk.Min(s => s.Bounds.Top),
+                desk.Max(s => s.Bounds.Right), desk.Max(s => s.Bounds.Bottom));
+        }
+    }
 }

@@ -15,3 +15,14 @@ public static class AppIdentity
         return Path.Combine(appDataRoot, FolderName);
     }
 }
+
+/// <summary>The app's files under one data folder.</summary>
+public sealed record AppPaths(string DataFolder)
+{
+    public static AppPaths ForCurrentUser() =>
+        new(AppIdentity.DataFolder(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)));
+
+    public string SettingsFile => Path.Combine(DataFolder, "settings.json");
+    public string StateFile => Path.Combine(DataFolder, "state.json");
+    public string LogFile => Path.Combine(DataFolder, "logs", "bridge.log");
+}

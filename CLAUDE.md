@@ -16,7 +16,8 @@ committed files** — they belong in the user's `settings.json` only.
 |---|---|
 | `PcTvConsoleBridge.slnx` | Solution. `Directory.Build.props` (shared settings, warnings = errors), `Directory.Packages.props` (all NuGet versions), `global.json` (SDK 10.0.1xx+). |
 | `src/PcTvConsoleBridge.Core/` | Decision logic only, no Windows APIs → fully unit-tested. |
-| `src/PcTvConsoleBridge.App/` | WPF tray app (`PcTvConsoleBridge.exe`): Windows APIs, UI, theme (`Theme/Colors.xaml`). |
+| `src/PcTvConsoleBridge.Platform/` | Thin Windows layer: screens by hardware ID, window snapshots/moves/events, XInput Guide, per-app sound (native + svcl), `SafeProcess`, game-folder finder. |
+| `src/PcTvConsoleBridge.App/` | WPF tray app (`PcTvConsoleBridge.exe`): UI, theme (`Theme/Colors.xaml`), `--selftest`, `--sound-test`. |
 | `tests/PcTvConsoleBridge.Core.Tests/` | xUnit tests for Core. |
 | `src/tv-mode.ahk` + `.ini` | **Private, git-ignored.** The legacy AutoHotkey script that still runs the owner's TV daily (started at logon by `Startup\TV Mode.lnk` → this path). Reference implementation for the port; retired at phase 4. |
 | `design/loading-screen/` | Loading-screen designs. Chosen: `LightSweepEta.dc.html` — also the source of the whole UI style. |
@@ -29,6 +30,11 @@ committed files** — they belong in the user's `settings.json` only.
 - Build: `dotnet build PcTvConsoleBridge.slnx -c Release` (warnings fail the build).
 - Test only what changed: `dotnet test tests/PcTvConsoleBridge.Core.Tests --filter "FullyQualifiedName~<Class>"`.
 - Publish the single exe: `dotnet publish src/PcTvConsoleBridge.App -c Release -o publish`.
+- Self-test (read-only, safe next to a running copy): `& <exe> --selftest | Out-String` (pipe it: it's a windowed exe).
+  `--sound-test` checks per-app routing on the app's own process only (set → read back → clear).
+  Exe: `src/PcTvConsoleBridge.App/bin/Release/net10.0-windows10.0.19041.0/win-x64/PcTvConsoleBridge.exe`.
+- Settings: `%APPDATA%\PcTvConsoleBridge\settings.json` (the owner's was hand-made from the AHK values on 2026-12-02),
+  `state.json`, `logs\bridge.log`.
 - The owner tests on the real TV; ask them to do the physical step (switch input, press Xbox button) and read the log.
 - Owner preferences: finish with a short "What I found / What I did / What to learn" summary; never leave background
   processes or headless browsers running; foreground test commands that exit on their own; commits as
@@ -45,7 +51,8 @@ Phases, each ends with a test on the owner's TV:
 1. Core logic + unit tests: TV state machine, window routing, placement store. **(done)** `Core/Tv`, `Games`, `Windows`,
    `Sound`, `Placement`: pure rules over snapshots (`WindowInfo`, `ScreenLayout`); the platform layer reads Windows and applies `MovePlan`s.
 2. Windows layer: monitors by hardware ID, window move/activate, `SetWinEventHook`, XInput Guide (ordinal 100),
-   per-app audio (IAudioPolicyConfig, svcl fallback), self-test command.
+   per-app audio (IAudioPolicyConfig, svcl fallback), self-test command. **(done)** Settings/state model + atomic JSON
+   store + rolling log came forward from phase 5. Window moving/events are built but first exercised in phase 3/4.
 3. Detectors (`ITvDetector`: AndroidTvAdb / PingOnly / Manual) + tray menu.
 4. `PlayniteProfile` (`ILauncherProfile`) with full parity → retire the AHK script.
 5. Settings window, first-run wizard, import of the owner's current values.
@@ -113,7 +120,10 @@ menus follow the configured monitor; close to tray = close FS + `Playnite.Deskto
 
 - A blocking ICMP DllCall hung the whole AHK script → every check must be async with a timeout.
 - Moving a maximised window = restore + maximise = Windows **activates** it → never while the Playnite overlay is open.
-- svcl `/SetAppDefault` (and the underlying API) only applies to a running process.
+- Per-app sound (`SetPersistedDefaultAudioEndpoint`, vtable slot 25) returns **E_INVALIDARG for processes without an
+  audio session** (e.g. Firefox: only 1 of ~13 processes accepts). A program counts as routed when ≥1 process accepted;
+  otherwise retry next tick. Windows persists the choice per program, so later processes follow it.
+- WPF projects don't include `System.IO` in implicit usings (`Path` clashes with `System.Windows.Shapes.Path`).
 - Playnite rewrites `config.json`/`fullscreenConfig.json` on exit → edit them only while it is closed.
 - Windows PowerShell 5.1 reads BOM-less UTF-8 as ANSI (`Get-Content -Raw` → "×" becomes "Ã—") → edit files with
   the Edit tool or `[IO.File]::ReadAllText(path, [Text.Encoding]::UTF8)`; never round-trip through `Get-Content`.

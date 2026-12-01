@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PcTvConsoleBridge.Core\PcTvConsoleBridge.Core.csproj" />
+    <ProjectReference Include="..\PcTvConsoleBridge.Platform\PcTvConsoleBridge.Platform.csproj" />
   </ItemGroup>
 
 </Project>
