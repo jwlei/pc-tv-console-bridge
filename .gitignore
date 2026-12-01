@@ -1,0 +1,31 @@
+# --- Private: the owner's own setup (never public) ---------------------------
+# Legacy AutoHotkey script: still runs the owner's TV daily and contains their
+# screen IDs, sound devices, TV address and paths. Replaced by the C# app.
+src/tv-mode.ahk
+src/tv-mode.ini
+docs/my-setup.md
+# One-off scripts for the owner's own Playnite library
+tools/playnite/
+
+# --- Diagnostics output (addresses, device names; input-probe logs every typed key) ---
+*.log
+tools/diagnostics/tv-*.json
+tools/diagnostics/lan-*.xml
+
+# --- .NET / Visual Studio / Rider -----------------------------------------
+bin/
+obj/
+artifacts/
+publish/
+TestResults/
+*.user
+*.suo
+.vs/
+.idea/
+*.DotSettings.user
+coverage*.xml
+
+# --- OS ----------------------------------------------------------------------
+Thumbs.db
+Desktop.ini
+.DS_Store

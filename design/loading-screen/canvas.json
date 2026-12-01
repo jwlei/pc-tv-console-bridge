@@ -1,0 +1,20 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-12-01T12:00:00Z"},
+  "title": "TV loading screen drafts",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "Main.dc.html": {"x": 0, "y": 0, "w": 960, "h": 540, "title": "1 · Orbit"},
+    "LightSweep.dc.html": {"x": 1040, "y": 0, "w": 960, "h": 540, "title": "2 · Light sweep"},
+    "TileWave.dc.html": {"x": 2080, "y": 0, "w": 960, "h": 540, "title": "3 · Tile wave"},
+    "ControllerGlow.dc.html": {"x": 0, "y": 660, "w": 960, "h": 540, "title": "4 · Controller glow"},
+    "StatusSteps.dc.html": {"x": 1040, "y": 660, "w": 960, "h": 540, "title": "5 · Status steps"},
+    "LightSweepEta.dc.html": {"x": 2080, "y": 660, "w": 960, "h": 540, "title": "2b · Light sweep + ETA (proposal)", "is_interactive": true}
+  },
+  "order": ["Main.dc.html", "LightSweep.dc.html", "TileWave.dc.html", "ControllerGlow.dc.html", "StatusSteps.dc.html", "LightSweepEta.dc.html"],
+  "notes": {
+    "intro": {"x": 0, "y": -300, "text": "Playnite starting on the TV · five openings", "kind": "title1", "maxW": 3040}
+  },
+  "designSystems": []
+}

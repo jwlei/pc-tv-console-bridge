@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Light sweep with ETA loading screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&amp;family=Inter:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#9A9AAE}a:hover{color:#F2F2F7}
+.eta-word {
+  background-image: linear-gradient(100deg, #A3A3B8 0%, #A3A3B8 40%, #D9D9E6 46%, #FFFFFF 50%, #D9D9E6 54%, #A3A3B8 60%, #A3A3B8 100%);
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+</style>
+</helmet>
+<div style="width: 960px; height: 540px; box-sizing: border-box; background: #0A0A0F; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 44px; font-family: Inter, system-ui, sans-serif">
+  <div class="eta-word" style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 72px; font-weight: 600; letter-spacing: 0.18em; padding-left: 0.18em; line-height: 1.1; white-space: nowrap; background-position: {{sweepPos}} 0">LET'S PLAY</div>
+  <div style="display: flex; flex-direction: column; gap: 12px; width: 420px">
+    <div style="width: 420px; height: 3px; border-radius: 3px; background: rgba(242, 242, 247, 0.08); overflow: hidden">
+      <div style="height: 3px; border-radius: 3px; background: #F2F2F7; box-shadow: 0 0 12px rgba(242, 242, 247, 0.35); width: {{barWidth}}; transition: width 0.25s linear"></div>
+    </div>
+    <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 16px">
+      <div style="font-size: 14px; font-weight: 500; color: #9A9AAE; letter-spacing: 0.16em; text-transform: uppercase">{{status}}</div>
+      <div style="font-size: 14px; font-weight: 400; color: #9A9AAE; font-variant-numeric: tabular-nums">{{eta}}</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"expected":{"editor":"int","default":9,"min":3,"max":40,"unit":"s","section":"Demo"},"actual":{"editor":"int","default":9,"min":3,"max":60,"unit":"s","section":"Demo"},"$preview":{"width":960,"height":540}}'>
+class Component extends DCLogic {
+  state = { t: 0 };
+
+  componentDidMount() {
+    this.start = Date.now();
+    this.timer = setInterval(() => this.setState({ t: (Date.now() - this.start) / 1000 }), 33);
+  }
+
+  componentWillUnmount() {
+    clearInterval(this.timer);
+  }
+
+  renderVals() {
+    // Demo loop: "expected" = the learned average start time, "actual" = how long this start really takes.
+    const expected = Math.max(1, this.props.expected ?? 9);
+    const actual = Math.max(1, this.props.actual ?? 9);
+    const cycle = actual + 2.5;
+    const t = this.state.t % cycle;
+    const done = t >= actual;
+
+    // Ease-out towards 90 % at the expected time, then creep slowly towards 97 % (never claims to be done).
+    let pct;
+    if (t <= expected) {
+      const p = t / expected;
+      pct = 90 * (1 - Math.pow(1 - p, 1.7));
+    } else {
+      pct = 90 + 7 * (1 - Math.exp(-(t - expected) / 6));
+    }
+    if (done) pct = 100;
+
+    let eta;
+    if (done) eta = 'Ready';
+    else if (t < expected - 0.5) eta = 'About ' + Math.max(1, Math.ceil(expected - t)) + ' s left';
+    else eta = 'Almost there';
+    if (!done && t > expected + 4) eta = 'Taking a little longer';
+
+    // Light sweep: one slow white pass every 5.5 s (3.6 s gliding across, then a pause), right to left.
+    const sweepPeriod = 5.5, sweepTravel = 3.6;
+    const s = (this.state.t % sweepPeriod) / sweepTravel;
+    const glide = s >= 1 ? 1 : (s < 0.5 ? 2 * s * s : 1 - Math.pow(-2 * s + 2, 2) / 2);   // ease in-out
+    const sweepPos = (160 - 220 * glide).toFixed(1) + '%';
+
+    return {
+      sweepPos: sweepPos,
+      barWidth: pct.toFixed(1) + '%',
+      status: done ? 'Ready' : 'Starting',
+      eta: eta
+    };
+  }
+}
+</script>
+</body>
+</html>

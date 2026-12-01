@@ -1,0 +1,19 @@
+<Project>
+  <!-- Shared by every project in the repo. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+
+    <Version>0.1.0</Version>
+    <Product>PC-TV Console Bridge</Product>
+    <Authors>jwlei</Authors>
+    <Copyright>Copyright (c) 2026 jwlei</Copyright>
+    <RepositoryUrl>https://github.com/jwlei/pc-tv-console-bridge</RepositoryUrl>
+  </PropertyGroup>
+</Project>
