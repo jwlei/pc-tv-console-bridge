@@ -42,7 +42,8 @@ src\tv-mode.ahk`; self-test `... src\tv-mode.ahk --selftest` (last line "Nonexis
 
 Phases, each ends with a test on the owner's TV:
 0. Repo, solution, CI, license, secrets check, public repo. **(done)**
-1. Core logic + unit tests: TV state machine, window routing, placement store.
+1. Core logic + unit tests: TV state machine, window routing, placement store. **(done)** `Core/Tv`, `Games`, `Windows`,
+   `Sound`, `Placement`: pure rules over snapshots (`WindowInfo`, `ScreenLayout`); the platform layer reads Windows and applies `MovePlan`s.
 2. Windows layer: monitors by hardware ID, window move/activate, `SetWinEventHook`, XInput Guide (ordinal 100),
    per-app audio (IAudioPolicyConfig, svcl fallback), self-test command.
 3. Detectors (`ITvDetector`: AndroidTvAdb / PingOnly / Manual) + tray menu.
@@ -114,4 +115,7 @@ menus follow the configured monitor; close to tray = close FS + `Playnite.Deskto
 - Moving a maximised window = restore + maximise = Windows **activates** it → never while the Playnite overlay is open.
 - svcl `/SetAppDefault` (and the underlying API) only applies to a running process.
 - Playnite rewrites `config.json`/`fullscreenConfig.json` on exit → edit them only while it is closed.
+- Windows PowerShell 5.1 reads BOM-less UTF-8 as ANSI (`Get-Content -Raw` → "×" becomes "Ã—") → edit files with
+  the Edit tool or `[IO.File]::ReadAllText(path, [Text.Encoding]::UTF8)`; never round-trip through `Get-Content`.
+  Commit messages with apostrophes: `git commit -F <file>`.
 - Steam may take the Guide button while it runs (Steam setting "Guide button focuses Steam").
