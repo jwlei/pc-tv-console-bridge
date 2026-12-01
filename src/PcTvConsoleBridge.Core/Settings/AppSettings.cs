@@ -64,6 +64,10 @@ public sealed record TvSettings
     /// <summary>The TV's own ID for its PC input (learned with the "Learn PC input" wizard).</summary>
     public string PcInputId { get; init; } = "";
 
+    /// <summary>Android "secure" setting in which the TV reports its current input (TCL:
+    /// tcl_sys_tv_input_current_device_id). Empty = only check that the input viewer is in front (any input).</summary>
+    public string AdbInputSetting { get; init; } = "";
+
     public int OffDelaySeconds { get; init; } = 10;
 }
 
@@ -175,11 +179,18 @@ public static partial class SettingsValidator
             {
                 errors.Add("TV: choose adb.exe (Android platform-tools).");
             }
-            if (s.Tv.PcInputId.Length == 0)
+            if (s.Tv.AdbInputSetting.Length > 0)
             {
-                errors.Add("TV: use \"Learn PC input\" so the app knows which input is the PC.");
+                if (!Tv.AdbTvOutput.IsSafeSettingName(s.Tv.AdbInputSetting))
+                {
+                    errors.Add("TV: the input setting name can only contain letters, digits, '_' and '.'.");
+                }
+                if (s.Tv.PcInputId.Length == 0)
+                {
+                    errors.Add("TV: use \"Learn PC input\" so the app knows which input is the PC.");
+                }
             }
-            else if (!SafeToken().IsMatch(s.Tv.PcInputId))
+            if (s.Tv.PcInputId.Length > 0 && !SafeToken().IsMatch(s.Tv.PcInputId))
             {
                 errors.Add("TV: the PC input ID can only contain letters, digits, '_', '-', '.' and ':'.");
             }
@@ -199,6 +210,17 @@ public static partial class SettingsValidator
         if (s.Launcher.Kind == LauncherKind.Custom && !IsExePath(s.Launcher.Custom.ExePath))
         {
             errors.Add("Launcher: choose the program to start.");
+        }
+        foreach ((string name, string text) in new[]
+                 {
+                     ("TV mode", s.General.ToggleTvModeHotkey), ("Move window", s.General.MoveWindowHotkey),
+                     ("Mouse lock", s.General.MouseLockHotkey),
+                 })
+        {
+            if (text.Length > 0 && Input.Hotkey.Parse(text) is null)
+            {
+                errors.Add($"Hotkeys: \"{text}\" ({name}) isn't a valid hotkey, e.g. Alt+Shift+T.");
+            }
         }
         foreach (string folder in s.Games.ExtraFolders)
         {

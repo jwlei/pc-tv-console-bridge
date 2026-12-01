@@ -6,11 +6,13 @@ using PcTvConsoleBridge.Core.Games;
 using PcTvConsoleBridge.Core.Geometry;
 using PcTvConsoleBridge.Core.Settings;
 using PcTvConsoleBridge.Core.Sound;
+using PcTvConsoleBridge.Core.Tv;
 using PcTvConsoleBridge.Core.Windows;
 using PcTvConsoleBridge.Platform.Audio;
 using PcTvConsoleBridge.Platform.Games;
 using PcTvConsoleBridge.Platform.Input;
 using PcTvConsoleBridge.Platform.Screens;
+using PcTvConsoleBridge.Platform.Tv;
 using PcTvConsoleBridge.Platform.Windows;
 
 namespace PcTvConsoleBridge.App;
@@ -69,6 +71,29 @@ internal static class SelfTest
         Line($"TV screen: {(settings.Tv.ScreenId.Length == 0 ? "not set" : layout.Tv is null ? settings.Tv.ScreenId + " NOT CONNECTED" : settings.Tv.ScreenId + " found")}");
         Line($"TV position in screen list (Playnite 'Monitor'): {(layout.Tv is null ? -1 : screens.IndexOf(layout.Tv.HardwareId))}");
         Line($"Desk area (mouse lock): {(layout.DeskBounds is ScreenRect d ? string.Create(CultureInfo.InvariantCulture, $"{d.Left},{d.Top} to {d.Right},{d.Bottom}") : "none")}");
+
+        // TV (read-only questions: ping, and over ADB what is in front)
+        Line();
+        if (settings.Tv.Detection == TvDetection.Manual)
+        {
+            Line("TV detection: manual (hotkey / tray / Xbox button only)");
+        }
+        else if (SettingsValidator.Validate(settings).Count > 0)
+        {
+            Line("TV detection: skipped until the settings problems above are fixed");
+        }
+        else
+        {
+            Line($"TV detection: {settings.Tv.Detection}, host '{settings.Tv.Host}' (fallback {(settings.Tv.FallbackIp.Length > 0 ? settings.Tv.FallbackIp : "none")})");
+            System.Net.IPAddress? ip = new TvAddress(settings.Tv.Host, settings.Tv.FallbackIp).GetAsync(CancellationToken.None).GetAwaiter().GetResult();
+            Line($"  address: {ip?.ToString() ?? "not found"}");
+            TvObservation obs = TvDetectors.Create(settings.Tv).CheckAsync(CancellationToken.None).GetAwaiter().GetResult();
+            Line($"  answers on the network: {(obs.Answers ? "yes" : "no")}");
+            if (obs.Answers && settings.Tv.Detection == TvDetection.AndroidTvAdb)
+            {
+                Line($"  shows the PC input: {obs.Input switch { PcInput.Shown => "yes", PcInput.NotShown => "no", _ => "couldn't ask (ADB)" }}");
+            }
+        }
 
         // Games
         IReadOnlyList<string> found = settings.Games.AutoDetect ? GameFolderFinder.Find() : [];

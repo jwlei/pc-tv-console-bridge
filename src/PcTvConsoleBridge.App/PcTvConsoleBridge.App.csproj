@@ -4,6 +4,11 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- Only for the tray icon (NotifyIcon); all UI is WPF. -->
+    <UseWindowsForms>true</UseWindowsForms>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- WFO0003 wants WinForms' own DPI setting; this is a WPF app: per-monitor DPI stays in app.manifest. -->
+    <NoWarn>$(NoWarn);WFO0003</NoWarn>
     <AssemblyName>PcTvConsoleBridge</AssemblyName>
     <RootNamespace>PcTvConsoleBridge.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -15,6 +20,12 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
+
+  <!-- WinForms is only for NotifyIcon: keep its names out of every file (Application, Button… clash with WPF). -->
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\PcTvConsoleBridge.Core\PcTvConsoleBridge.Core.csproj" />

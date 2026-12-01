@@ -111,6 +111,7 @@ public class SettingsValidatorTests
             Host = "living-room-tv",
             AdbPath = @"C:\Tools\platform-tools\adb.exe",
             PcInputId = "15",
+            AdbInputSetting = "vendor_tv_input_current",
         },
     };
 
@@ -164,6 +165,18 @@ public class SettingsValidatorTests
     {
         Assert.NotEmpty(SettingsValidator.Validate(Good with { Tv = Good.Tv with { PcInputId = "15; reboot" } }));
         Assert.NotEmpty(SettingsValidator.Validate(Good with { Tv = Good.Tv with { PcInputId = "" } }));
+    }
+
+    [Fact]
+    public void Input_setting_name_must_be_safe()
+    {
+        Assert.NotEmpty(SettingsValidator.Validate(Good with { Tv = Good.Tv with { AdbInputSetting = "x; reboot" } }));
+    }
+
+    [Fact]
+    public void Invalid_hotkey_is_reported()
+    {
+        Assert.NotEmpty(SettingsValidator.Validate(new AppSettings { General = new GeneralSettings { MouseLockHotkey = "Z" } }));
     }
 
     [Fact]

@@ -53,7 +53,11 @@ Phases, each ends with a test on the owner's TV:
 2. Windows layer: monitors by hardware ID, window move/activate, `SetWinEventHook`, XInput Guide (ordinal 100),
    per-app audio (IAudioPolicyConfig, svcl fallback), self-test command. **(done)** Settings/state model + atomic JSON
    store + rolling log came forward from phase 5. Window moving/events are built but first exercised in phase 3/4.
-3. Detectors (`ITvDetector`: AndroidTvAdb / PingOnly / Manual) + tray menu.
+3. Detectors (`ITvDetector`: AndroidTvAdb / PingOnly / Manual) + tray menu. **(done, awaiting the owner's TV test)**
+   `BridgeController` (App) runs the TV check (3 s) and Guide loop (100 ms) off the UI thread, decisions on the UI
+   thread. **Preview mode**: window/sound/console-home actions only log `[preview] would …` while the AHK script still
+   does them — compare `%APPDATA%\PcTvConsoleBridge\logs\bridge.log` with `%TEMP%\tv-mode.log`. Tray menu, toasts:
+   WPF windows in the splash style (`Ui/`); tray icon drawn at runtime (TV outline, filled = TV mode on).
 4. `PlayniteProfile` (`ILauncherProfile`) with full parity → retire the AHK script.
 5. Settings window, first-run wizard, import of the owner's current values.
 6. `SteamBigPictureProfile` + `CustomProfile` (LaunchBox Big Box, ES-DE, Xbox full-screen experience …).
@@ -123,6 +127,10 @@ menus follow the configured monitor; close to tray = close FS + `Playnite.Deskto
 - Per-app sound (`SetPersistedDefaultAudioEndpoint`, vtable slot 25) returns **E_INVALIDARG for processes without an
   audio session** (e.g. Firefox: only 1 of ~13 processes accepts). A program counts as routed when ≥1 process accepted;
   otherwise retry next tick. Windows persists the choice per program, so later processes follow it.
+- App uses WinForms only for `NotifyIcon`: its implicit usings are removed in the csproj (Application/Button clash),
+  XAML windows need `x:ClassModifier="internal"`, WFO0003 is suppressed (DPI stays in app.manifest for WPF).
+- WPF has no letter-spacing: headings use `Text.Spaced()` (thin spaces). Fonts are still Segoe UI; Space Grotesk/Inter
+  get bundled with the settings window (phase 5).
 - WPF projects don't include `System.IO` in implicit usings (`Path` clashes with `System.Windows.Shapes.Path`).
 - Playnite rewrites `config.json`/`fullscreenConfig.json` on exit → edit them only while it is closed.
 - Windows PowerShell 5.1 reads BOM-less UTF-8 as ANSI (`Get-Content -Raw` → "×" becomes "Ã—") → edit files with
