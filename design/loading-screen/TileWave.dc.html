@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Tile wave loading screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#9A9AAE}a:hover{color:#F2F2F7}
+@keyframes tile-wave {
+  0%, 100% { transform: translateY(0); background-color: #191926; border-color: rgba(242, 242, 247, 0.05); }
+  35% { transform: translateY(-10px); background-color: #2A2A3D; border-color: rgba(122, 162, 255, 0.55); }
+  60% { transform: translateY(0); background-color: #191926; border-color: rgba(242, 242, 247, 0.05); }
+}
+.tile { width: 64px; height: 88px; border-radius: 10px; border: 1px solid rgba(242, 242, 247, 0.05); background: #191926; animation: tile-wave 2.2s ease-in-out infinite; }
+</style>
+</helmet>
+<div style="width: 960px; height: 540px; box-sizing: border-box; background: #0B0B12; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 44px; font-family: Inter, system-ui, sans-serif">
+  <div style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 14px">
+    <div class="tile" style="animation-delay: 0s"></div>
+    <div class="tile" style="animation-delay: 0.09s"></div>
+    <div class="tile" style="animation-delay: 0.18s"></div>
+    <div class="tile" style="animation-delay: 0.27s"></div>
+    <div class="tile" style="animation-delay: 0.36s"></div>
+    <div class="tile" style="animation-delay: 0.45s"></div>
+    <div class="tile" style="animation-delay: 0.54s"></div>
+    <div class="tile" style="animation-delay: 0.14s"></div>
+    <div class="tile" style="animation-delay: 0.23s"></div>
+    <div class="tile" style="animation-delay: 0.32s"></div>
+    <div class="tile" style="animation-delay: 0.41s"></div>
+    <div class="tile" style="animation-delay: 0.5s"></div>
+    <div class="tile" style="animation-delay: 0.59s"></div>
+    <div class="tile" style="animation-delay: 0.68s"></div>
+  </div>
+  <div style="display: flex; flex-direction: column; align-items: center; gap: 10px">
+    <div style="font-size: 28px; font-weight: 600; color: #F2F2F7">Loading your library</div>
+    <div style="font-size: 16px; color: #9A9AAE">Playnite is starting</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":540}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

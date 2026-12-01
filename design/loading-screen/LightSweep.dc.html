@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Light sweep loading screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&amp;family=Inter:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#9A9AAE}a:hover{color:#F2F2F7}
+@keyframes sweep-shine { 0% { background-position: 160% 0; } 100% { background-position: -60% 0; } }
+@keyframes sweep-line { 0% { transform: translateX(-100%); } 100% { transform: translateX(260%); } }
+.sweep-word {
+  background-image: linear-gradient(100deg, #34344A 0%, #34344A 40%, #F2F2F7 50%, #34344A 60%, #34344A 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: sweep-shine 2.6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+}
+</style>
+</helmet>
+<div style="width: 960px; height: 540px; box-sizing: border-box; background: #0A0A0F; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 30px; font-family: Inter, system-ui, sans-serif">
+  <div class="sweep-word" style="font-family: 'Space Grotesk', Inter, sans-serif; font-size: 84px; font-weight: 600; letter-spacing: 0.22em; padding-left: 0.22em; line-height: 1">PLAYNITE</div>
+  <div style="width: 260px; height: 2px; border-radius: 2px; background: rgba(242, 242, 247, 0.08); overflow: hidden; position: relative">
+    <div style="position: absolute; top: 0; left: 0; width: 40%; height: 2px; border-radius: 2px; background: {{accent}}; animation: sweep-line 1.6s cubic-bezier(0.65, 0, 0.35, 1) infinite"></div>
+  </div>
+  <div style="font-size: 15px; font-weight: 500; color: #9A9AAE; letter-spacing: 0.18em; text-transform: uppercase">Starting</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#F2F2F7","options":["#F2F2F7","#7AA2FF","#6FD3B5","#F0A35E"]},"$preview":{"width":960,"height":540}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#F2F2F7' };
+  }
+}
+</script>
+</body>
+</html>

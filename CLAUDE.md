@@ -1,0 +1,117 @@
+# PC–TV Console Bridge — development context
+
+A Windows tray app that makes a TV on the PC's HDMI output behave like a game console while the desk PC stays
+usable. It detects when the TV is actually showing the PC, sends games/emulators/the "console home" (Playnite first,
+then Steam Big Picture and others) and their sound to the TV, keeps the TV game reading the controller while someone
+works at the desk, and puts everything back when the TV leaves the PC input.
+
+**Public repo**: https://github.com/jwlei/pc-tv-console-bridge (MIT). Being rewritten from a personal AutoHotkey
+script into a C#/.NET 10 WPF tray app, in phases (below). The owner's machine details are in `docs/my-setup.md`
+(git-ignored). **Never put the owner's IPs, host names, hardware IDs, device names, paths or Playnite IDs in
+committed files** — they belong in the user's `settings.json` only.
+
+## Files
+
+| Path | What |
+|---|---|
+| `PcTvConsoleBridge.slnx` | Solution. `Directory.Build.props` (shared settings, warnings = errors), `Directory.Packages.props` (all NuGet versions), `global.json` (SDK 10.0.1xx+). |
+| `src/PcTvConsoleBridge.Core/` | Decision logic only, no Windows APIs → fully unit-tested. |
+| `src/PcTvConsoleBridge.App/` | WPF tray app (`PcTvConsoleBridge.exe`): Windows APIs, UI, theme (`Theme/Colors.xaml`). |
+| `tests/PcTvConsoleBridge.Core.Tests/` | xUnit tests for Core. |
+| `src/tv-mode.ahk` + `.ini` | **Private, git-ignored.** The legacy AutoHotkey script that still runs the owner's TV daily (started at logon by `Startup\TV Mode.lnk` → this path). Reference implementation for the port; retired at phase 4. |
+| `design/loading-screen/` | Loading-screen designs. Chosen: `LightSweepEta.dc.html` — also the source of the whole UI style. |
+| `tools/diagnostics/` | Probes used to discover how the TV/PC behave (generic, parameters for addresses). |
+| `tools/playnite/` | **Private, git-ignored.** Owner's Playnite library maintenance scripts. |
+| `.github/` | CI (build, test, publish exe), CodeQL, Dependabot. Actions pinned to commit SHAs. |
+
+## How to work on it
+
+- Build: `dotnet build PcTvConsoleBridge.slnx -c Release` (warnings fail the build).
+- Test only what changed: `dotnet test tests/PcTvConsoleBridge.Core.Tests --filter "FullyQualifiedName~<Class>"`.
+- Publish the single exe: `dotnet publish src/PcTvConsoleBridge.App -c Release -o publish`.
+- The owner tests on the real TV; ask them to do the physical step (switch input, press Xbox button) and read the log.
+- Owner preferences: finish with a short "What I found / What I did / What to learn" summary; never leave background
+  processes or headless browsers running; foreground test commands that exit on their own; commits as
+  `jwlei <54099045+jwlei@users.noreply.github.com>`; run only the tests covering the change.
+- Before every push: check the diff for personal data (IPs, host names, hardware/device IDs, user paths).
+
+Legacy script (until phase 4): validate `& 'C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe' /ErrorStdOut /validate
+src\tv-mode.ahk`; self-test `... src\tv-mode.ahk --selftest` (last line "Nonexistent menu item" is expected).
+
+## Rewrite plan (decided 2026-12-01)
+
+Phases, each ends with a test on the owner's TV:
+0. Repo, solution, CI, license, secrets check, public repo. **(done)**
+1. Core logic + unit tests: TV state machine, window routing, placement store.
+2. Windows layer: monitors by hardware ID, window move/activate, `SetWinEventHook`, XInput Guide (ordinal 100),
+   per-app audio (IAudioPolicyConfig, svcl fallback), self-test command.
+3. Detectors (`ITvDetector`: AndroidTvAdb / PingOnly / Manual) + tray menu.
+4. `PlayniteProfile` (`ILauncherProfile`) with full parity → retire the AHK script.
+5. Settings window, first-run wizard, import of the owner's current values.
+6. `SteamBigPictureProfile` + `CustomProfile` (LaunchBox Big Box, ES-DE, Xbox full-screen experience …).
+7. Loading screen ("LET'S PLAY", learned ETA) in WPF.
+8. Detailed README, release workflow (checksums + build attestation), v1.0.0.
+
+UI style (owner's requirement): settings, wizard, tray menu and notifications look like the loading splash — bg
+`#0A0A0F`, text `#F2F2F7`, muted `#9A9AAE`, sweep greys `#A3A3B8`/`#D9D9E6`, tracks `#F2F2F7` @ 8 %, Space Grotesk 600
+upper-case wide-spaced headings, Inter body (fonts bundled, never downloaded), thin 3 px glowing bars, borderless dark
+frame with own title bar. Notifications: custom toasts bottom-right of the desk main screen; on the TV only for TV
+session events. WPF everywhere (no WebView2).
+
+Security rules: asInvoker (never admin), no listening sockets, no telemetry, network only ping + ADB to the configured
+TV; start processes with `ProcessStartInfo.ArgumentList`, never a shell; validate hosts/paths; atomic file writes;
+every external call has a timeout; logs never contain typed input.
+
+## Behaviour to port (from the AHK script)
+
+Watchers: TV presence 3 s (always); Guide button 100 ms (always); sound follows windows 1 s; console home on the right
+screen 2 s; its other windows (overlay, splash, dialogs) → TV 250 ms; game-folder windows → TV 750 ms; new window →
+games to TV (TV mode on) or TV → desk (TV mode off); window activated → fake WM_ACTIVATEAPP/ACTIVATE/SETFOCUS to the
+TV game/Playnite so they keep reading the controller.
+
+Decision tree (TV detection):
+```
+every 3 s: ping TV
+  no answer once → ignore; twice → "PC not shown"
+  answers → ADB: topResumedActivity contains the input viewer AND secure setting
+            tcl_sys_tv_input_current_device_id == <PC input id> ?
+     can't ask → change nothing (reconnect adb max every 30 s)
+     yes → TV mode ON (unless user switched it off during this visit)
+           just switched to the PC + controller connected + no game running → start/switch/focus console home
+     no  → TV mode on by hand: stays while TV answers; otherwise after 10 s: TV mode OFF
+           (TV windows back to their desk spots, sound back to desk, console home → closed to tray unless a game runs)
+Xbox button: TV off → nothing; else TV mode on; no game running → console home (start/switch/front)
+```
+TV mode OFF = only watch (TV + Xbox button); exception: a *new* window that opens on the TV goes to the desk.
+
+Window positions: saved before a window leaves a side ("tv"/"desk") as monitor hardware ID + offset + size +
+maximised, per hwnd in memory and per exe on disk; restored on return. Never use `DISPLAYn` (Windows reshuffles them).
+
+Playnite specifics: start/switch/focus via `Playnite.FullscreenApp.exe` (its own pipe); write `Monitor` index + start
+filter preset into `fullscreenConfig.json` while FS is closed; restart (don't move) when on the wrong screen because its
+menus follow the configured monitor; close to tray = close FS + `Playnite.DesktopApp.exe --startclosedtotray
+--hidesplashscreen`; overlay window = topmost + layered + untitled + screen-sized.
+
+## Key decisions (and why)
+
+- **Not a Windows service**: services run in session 0 and can't touch the desktop, windows, hotkeys or tray.
+- **HDMI can't tell if the TV shows the PC** (TV keeps HPD/EDID alive; no DDC/CI on the tested TV). **Ping** tells
+  on/off; **ADB over network** tells the input (survives power cycles, stays authorised).
+- **No DisplayFusion (or other paid tool) dependency**: its triggers are stored obfuscated, Pro-only, and Windows
+  APIs do the same job. README lists DisplayFusion/PersistentWindows/FancyZones options that can conflict.
+- **Per-app audio**, not switching the system default, so desk and TV can play different sound. Firefox only moves
+  its stream on a new stream → reload active tab (F5) after a switch.
+- **"All visible windows on the TV" rule** for sound, so a browser with windows on both screens keeps sound at the desk.
+- **Desk main screen stays the Windows main display**; console home and games are moved to the TV.
+- **Console home opens only with a controller connected** when the TV switches to the PC, never over a running game;
+  hotkey/tray toggle never start it.
+- **Background controller for Playnite**: it ignores input while inactive (`StandardProcessingEnabled = IsActive`);
+  fake activation messages make it work.
+
+## Gotchas learned the hard way
+
+- A blocking ICMP DllCall hung the whole AHK script → every check must be async with a timeout.
+- Moving a maximised window = restore + maximise = Windows **activates** it → never while the Playnite overlay is open.
+- svcl `/SetAppDefault` (and the underlying API) only applies to a running process.
+- Playnite rewrites `config.json`/`fullscreenConfig.json` on exit → edit them only while it is closed.
+- Steam may take the Guide button while it runs (Steam setting "Guide button focuses Steam").

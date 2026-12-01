@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Status steps loading screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#9A9AAE}a:hover{color:#F2F2F7}
+@keyframes step-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes step-spin { to { transform: rotate(360deg); } }
+.step { display: flex; align-items: center; gap: 16px; opacity: 0; animation: step-in 0.5s ease-out forwards; }
+</style>
+</helmet>
+<div style="width: 960px; height: 540px; box-sizing: border-box; background: #0B0B12; display: flex; align-items: center; justify-content: center; font-family: Inter, system-ui, sans-serif">
+  <div style="display: flex; flex-direction: column; gap: 30px; width: 380px">
+    <div style="font-size: 30px; font-weight: 600; color: #F2F2F7">Getting ready</div>
+    <div style="display: flex; flex-direction: column; gap: 20px">
+      <div class="step" style="animation-delay: 0.1s">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6FD3B5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+        <div style="font-size: 19px; color: #C9C9D6">TV is showing the PC</div>
+      </div>
+      <div class="step" style="animation-delay: 0.45s">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6FD3B5" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>
+        <div style="font-size: 19px; color: #C9C9D6">Controller connected</div>
+      </div>
+      <div class="step" style="animation-delay: 0.8s">
+        <div style="width: 22px; height: 22px; display: flex; align-items: center; justify-content: center">
+          <div style="width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(242, 242, 247, 0.15); border-top-color: #F2F2F7; animation: step-spin 0.9s linear infinite"></div>
+        </div>
+        <div style="font-size: 19px; font-weight: 500; color: #F2F2F7">Starting Playnite</div>
+      </div>
+      <div class="step" style="animation-delay: 1.15s">
+        <div style="width: 22px; height: 22px; display: flex; align-items: center; justify-content: center">
+          <div style="width: 8px; height: 8px; border-radius: 50%; background: rgba(242, 242, 247, 0.25)"></div>
+        </div>
+        <div style="font-size: 19px; color: #8C8CA0">Loading your library</div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":960,"height":540}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orbit loading screen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#9A9AAE}a:hover{color:#F2F2F7}
+@keyframes orbit-spin { to { transform: rotate(360deg); } }
+@keyframes orbit-breathe { 0%,100% { transform: scale(0.55); opacity: 0.55; } 50% { transform: scale(1); opacity: 1; } }
+@keyframes orbit-fade { 0%,100% { opacity: 0.45; } 50% { opacity: 1; } }
+</style>
+</helmet>
+<div style="width: 960px; height: 540px; box-sizing: border-box; background: #0B0B12; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; font-family: Inter, system-ui, sans-serif">
+  <div style="position: relative; width: 104px; height: 104px">
+    <div style="position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(242, 242, 247, 0.08)"></div>
+    <div style="position: absolute; inset: 0; border-radius: 50%; border: 2px solid transparent; border-top-color: {{accent}}; border-right-color: {{accent}}; animation: orbit-spin 1.2s cubic-bezier(0.55, 0.1, 0.45, 0.9) infinite"></div>
+    <div style="position: absolute; inset: 14px; border-radius: 50%; border: 1px solid transparent; border-bottom-color: rgba(242, 242, 247, 0.35); animation: orbit-spin 2.4s linear infinite reverse"></div>
+    <div style="position: absolute; inset: 40px; border-radius: 50%; background: {{accent}}; animation: orbit-breathe 2.4s ease-in-out infinite"></div>
+  </div>
+  <div style="display: flex; flex-direction: column; align-items: center; gap: 10px">
+    <div style="font-size: 30px; font-weight: 600; color: #F2F2F7; letter-spacing: 0.01em">Starting Playnite</div>
+    <div style="font-size: 16px; font-weight: 400; color: #9A9AAE; animation: orbit-fade 2.4s ease-in-out infinite">One moment</div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#7AA2FF","options":["#7AA2FF","#F2F2F7","#6FD3B5","#F0A35E"]},"$preview":{"width":960,"height":540}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { accent: this.props.accent ?? '#7AA2FF' };
+  }
+}
+</script>
+</body>
+</html>

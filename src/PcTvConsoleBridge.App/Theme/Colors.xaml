@@ -1,0 +1,31 @@
+<!--
+  The app's colours, taken from the "Let's Play" loading screen (design/loading-screen/LightSweepEta.dc.html).
+  Settings, setup wizard, tray menu, notifications and the loading screen all use these, nothing else.
+-->
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Color x:Key="BackgroundColor">#0A0A0F</Color>
+    <Color x:Key="TextColor">#F2F2F7</Color>
+    <Color x:Key="MutedTextColor">#9A9AAE</Color>
+    <Color x:Key="SweepBaseColor">#A3A3B8</Color>
+    <Color x:Key="SweepMidColor">#D9D9E6</Color>
+    <Color x:Key="SweepPeakColor">#FFFFFF</Color>
+    <!-- #F2F2F7 at 8 %: tracks, dividers, input borders -->
+    <Color x:Key="TrackColor">#14F2F2F7</Color>
+    <!-- #F2F2F7 at 35 %: glow under bars -->
+    <Color x:Key="GlowColor">#59F2F2F7</Color>
+
+    <SolidColorBrush x:Key="BackgroundBrush" Color="{StaticResource BackgroundColor}" />
+    <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
+    <SolidColorBrush x:Key="MutedTextBrush" Color="{StaticResource MutedTextColor}" />
+    <SolidColorBrush x:Key="SweepBaseBrush" Color="{StaticResource SweepBaseColor}" />
+    <SolidColorBrush x:Key="TrackBrush" Color="{StaticResource TrackColor}" />
+    <SolidColorBrush x:Key="GlowBrush" Color="{StaticResource GlowColor}" />
+
+    <!-- Heading font: Space Grotesk 600, upper case, wide letter spacing. Body: Inter 400/500.
+         The font files are bundled in a later phase (no download at runtime); until then Segoe UI stands in. -->
+    <FontFamily x:Key="HeadingFont">Segoe UI</FontFamily>
+    <FontFamily x:Key="BodyFont">Segoe UI</FontFamily>
+
+</ResourceDictionary>
