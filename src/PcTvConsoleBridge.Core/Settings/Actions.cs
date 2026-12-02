@@ -48,6 +48,10 @@ public sealed record TriggerActions
     public bool OnlyWhenTvOn { get; init; } = true;
 
     public MouseLockAction MouseLock { get; init; } = MouseLockAction.NoChange;
+
+    /// <summary>Xbox button: when the TV isn't showing the PC (off or another input), wake it and switch it to the PC.
+    /// The rest then follows from "TV switches to the PC".</summary>
+    public bool WakeTv { get; init; }
 }
 
 /// <summary>The user's actions per trigger. The defaults are the behaviour of the original script.</summary>
@@ -80,7 +84,7 @@ public sealed record ActionSettings
     /// <summary>The Xbox button only waits for "held" when something is attached to holding it; otherwise a press
     /// acts the moment it goes down.</summary>
     public bool UsesHold => XboxButtonHeld.TvMode != TvModeAction.NoChange || XboxButtonHeld.Home != HomeAction.Nothing ||
-                            XboxButtonHeld.MouseLock != MouseLockAction.NoChange;
+                            XboxButtonHeld.MouseLock != MouseLockAction.NoChange || XboxButtonHeld.WakeTv;
 }
 
 /// <summary>How a trigger is described to the user, and which TV detection methods can notice it at all.</summary>
@@ -93,20 +97,20 @@ public sealed record TriggerInfo(ActionTrigger Trigger, string Title, string Des
     public static readonly IReadOnlyList<TriggerInfo> All =
     [
         new(ActionTrigger.TvSwitchedToPc, "TV switches to the PC",
-            "The TV starts showing the PC (with ping-only detection: the TV turns on).",
-            [TvDetection.AndroidTvAdb, TvDetection.PingOnly]),
+            "The TV starts showing the PC (with ping-only or HDMI-CEC detection: the TV turns on).",
+            [TvDetection.AndroidTvAdb, TvDetection.Roku, TvDetection.LgWebOs, TvDetection.PingOnly, TvDetection.Cec]),
         new(ActionTrigger.TvLeftPc, "TV switches to another input",
-            "The TV is still on but shows something else (needs Android TV detection).",
-            [TvDetection.AndroidTvAdb]),
+            "The TV is still on but shows something else (needs Android TV, Roku or LG detection).",
+            [TvDetection.AndroidTvAdb, TvDetection.Roku, TvDetection.LgWebOs]),
         new(ActionTrigger.TvTurnedOff, "TV turns off",
-            "The TV stops answering on the network.",
-            [TvDetection.AndroidTvAdb, TvDetection.PingOnly]),
+            "The TV turns off (stops answering).",
+            [TvDetection.AndroidTvAdb, TvDetection.Roku, TvDetection.LgWebOs, TvDetection.PingOnly, TvDetection.Cec]),
         new(ActionTrigger.XboxButton, "Xbox button",
             "A short press of the Xbox (Guide) button on an Xbox-compatible controller.",
-            [TvDetection.AndroidTvAdb, TvDetection.PingOnly, TvDetection.Manual]),
+            [.. Enum.GetValues<TvDetection>()]),
         new(ActionTrigger.XboxButtonHeld, "Xbox button held",
             "Holding the Xbox button for a second. While something is set here, short presses act when the button is released.",
-            [TvDetection.AndroidTvAdb, TvDetection.PingOnly, TvDetection.Manual]),
+            [.. Enum.GetValues<TvDetection>()]),
     ];
 
     public static TriggerInfo Of(ActionTrigger t) => All.First(i => i.Trigger == t);
@@ -131,18 +135,20 @@ public static class TriggerChoices
 
     public static bool IsXbox(ActionTrigger t) => t is ActionTrigger.XboxButton or ActionTrigger.XboxButtonHeld;
 
-    public static bool IsValid(ActionTrigger t, TriggerActions a) => TvMode(t).Contains(a.TvMode) && Home(t).Contains(a.Home);
+    public static bool IsValid(ActionTrigger t, TriggerActions a) =>
+        TvMode(t).Contains(a.TvMode) && Home(t).Contains(a.Home) && (!a.WakeTv || IsXbox(t));
 }
 
 /// <summary>What the app should do now.</summary>
-public sealed record ActionPlan(bool? SetTvMode, bool OpenHome, bool CloseHome, bool? SetMouseLock, string Reason)
+public sealed record ActionPlan(bool? SetTvMode, bool OpenHome, bool CloseHome, bool? SetMouseLock, string Reason, bool WakeTv = false)
 {
     public static ActionPlan Nothing(string reason) => new(null, false, false, null, reason);
 }
 
 /// <summary>The situation when a trigger happens.</summary>
+/// <param name="TvShowsPc">The TV is known to show the PC right now (detection says so).</param>
 public readonly record struct ActionContext(
-    bool TvModeOn, bool TvAnswers, bool ControllerConnected, bool GameRunning, bool GameOnTv, bool HomeConfigured)
+    bool TvModeOn, bool TvAnswers, bool ControllerConnected, bool GameRunning, bool GameOnTv, bool HomeConfigured, bool TvShowsPc = false)
 {
     /// <summary>For TV switches, a game on the TV blocks the console home; for the Xbox button any running game does
     /// (the original script's rules).</summary>
@@ -154,6 +160,11 @@ public static class ActionPlanner
     public static ActionPlan Plan(ActionTrigger trigger, TriggerActions a, ActionContext c)
     {
         ArgumentNullException.ThrowIfNull(a);
+        if (TriggerChoices.IsXbox(trigger) && a.WakeTv && !c.TvShowsPc && !c.TvModeOn)
+        {
+            // Like a console: the button turns the TV on and onto the PC; "TV switches to the PC" does the rest.
+            return new ActionPlan(null, false, false, null, "waking the TV and switching it to the PC", WakeTv: true);
+        }
         if (TriggerChoices.IsXbox(trigger) && a.OnlyWhenTvOn && !c.TvModeOn && !c.TvAnswers)
         {
             return ActionPlan.Nothing("TV is off, nothing done");

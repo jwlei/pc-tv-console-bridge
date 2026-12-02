@@ -44,7 +44,11 @@ public static class SafeProcess
 
     /// <summary>Runs a program and waits for it (at most <paramref name="timeout"/>, then it is killed).
     /// Output (stdout + stderr) is captured, capped at 256 KB.</summary>
-    public static ProcessResult Run(string exePath, IEnumerable<string> arguments, TimeSpan timeout, CancellationToken cancel = default)
+    public static ProcessResult Run(string exePath, IEnumerable<string> arguments, TimeSpan timeout, CancellationToken cancel = default) =>
+        Run(exePath, arguments, timeout, input: null, cancel);
+
+    /// <summary>As above, with <paramref name="input"/> written to the program's standard input (then closed).</summary>
+    public static ProcessResult Run(string exePath, IEnumerable<string> arguments, TimeSpan timeout, string? input, CancellationToken cancel = default)
     {
         string? problem = CheckExe(exePath);
         if (problem is not null)
@@ -57,6 +61,7 @@ public static class SafeProcess
         info.StandardOutputEncoding = Encoding.UTF8;
         info.StandardErrorEncoding = Encoding.UTF8;
         info.CreateNoWindow = true;
+        info.RedirectStandardInput = input is not null;
 
         var output = new StringBuilder();
         const int maxChars = 256 * 1024;
@@ -83,6 +88,11 @@ public static class SafeProcess
             p.Start();
             p.BeginOutputReadLine();
             p.BeginErrorReadLine();
+            if (input is not null)
+            {
+                p.StandardInput.Write(input);
+                p.StandardInput.Close();
+            }
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             cts.CancelAfter(timeout);
             try

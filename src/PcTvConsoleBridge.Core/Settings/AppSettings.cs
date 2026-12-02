@@ -14,6 +14,15 @@ public enum TvDetection
 
     /// <summary>Only the hotkey, tray menu and Xbox button.</summary>
     Manual,
+
+    /// <summary>Roku TV: its local control API (ECP) says which input is in front.</summary>
+    Roku,
+
+    /// <summary>LG webOS TV: its local control connection says which input is in front (experimental).</summary>
+    LgWebOs,
+
+    /// <summary>HDMI-CEC through a Pulse-Eight USB adapter and libCEC's cec-client: TV on = showing the PC (experimental).</summary>
+    Cec,
 }
 
 public enum LauncherKind
@@ -77,6 +86,22 @@ public sealed record TvSettings
     public string AdbViewerActivity { get; init; } = "";
 
     public int OffDelaySeconds { get; init; } = 10;
+
+    /// <summary>Android TV: the TV's own ID of the PC's HDMI input (e.g. "com.vendor.tvinput/.PassThroughService/HW15"),
+    /// used to switch the TV to the PC. Found by "Find" on the TV page.</summary>
+    public string AdbSwitchInputId { get; init; } = "";
+
+    /// <summary>The TV's network (MAC) address for Wake-on-LAN, e.g. "AA:BB:CC:DD:EE:FF". Empty = no Wake-on-LAN.</summary>
+    public string MacAddress { get; init; } = "";
+
+    /// <summary>libCEC's cec-client.exe (HDMI-CEC detection).</summary>
+    public string CecClientPath { get; init; } = "";
+
+    /// <summary>LG webOS: the key the TV gave when it allowed the app (keep it private: it lets a program control the TV).</summary>
+    public string LgClientKey { get; init; } = "";
+
+    /// <summary>LG webOS: the fingerprint (SHA-256) of the TV's own certificate, saved at pairing; only that TV is trusted.</summary>
+    public string LgCertificate { get; init; } = "";
 
     /// <summary>Stop adb's background service when the app exits (it otherwise keeps running; other Android tools
     /// such as Android Studio start it again when they need it).</summary>
@@ -227,7 +252,7 @@ public static partial class SettingsValidator
         ArgumentNullException.ThrowIfNull(s);
         var errors = new List<string>();
 
-        if (s.Tv.Detection != TvDetection.Manual && !IsValidHost(s.Tv.Host) && !IsValidIp(s.Tv.FallbackIp))
+        if (s.Tv.Detection is not (TvDetection.Manual or TvDetection.Cec) && !IsValidHost(s.Tv.Host) && !IsValidIp(s.Tv.FallbackIp))
         {
             errors.Add("TV: enter the TV's host name or IP address.");
         }
@@ -322,6 +347,22 @@ public static partial class SettingsValidator
             {
                 errors.Add($"Actions: \"{t.Title}\" has a choice that doesn't fit it.");
             }
+        }
+        if (s.Tv.Detection == TvDetection.Cec && !IsExePath(s.Tv.CecClientPath))
+        {
+            errors.Add("TV: choose cec-client.exe (libCEC) for HDMI-CEC detection.");
+        }
+        if (s.Tv.MacAddress.Length > 0 && Tv.MacAddress.Parse(s.Tv.MacAddress) is null)
+        {
+            errors.Add("TV: the network (MAC) address must look like AA:BB:CC:DD:EE:FF.");
+        }
+        if (s.Tv.AdbSwitchInputId.Length > 0 && !Tv.AndroidTvInputs.IsSafeInputId(s.Tv.AdbSwitchInputId))
+        {
+            errors.Add("TV: the PC input to switch to isn't a TV input ID.");
+        }
+        if (s.Tv.Detection is TvDetection.Roku or TvDetection.LgWebOs && s.Tv.PcInputId.Length > 0 && !Tv.RokuEcp.IsSafeAppId(s.Tv.PcInputId))
+        {
+            errors.Add("TV: the PC input must be an input name such as tvinput.hdmi1 or com.webos.app.hdmi1.");
         }
         if (s.Tv.DeskScreensOff && s.Tv.Detection == TvDetection.Manual)
         {

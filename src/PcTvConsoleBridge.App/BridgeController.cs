@@ -288,6 +288,42 @@ internal sealed partial class BridgeController : IDisposable
         Guarded(() => FinishTvModeOff(reason));
     }
 
+    private bool _waking;
+
+    /// <summary>The Xbox button's "wake the TV": turns it on and onto the PC; detection then sees "TV switches to the PC".</summary>
+    private async Task WakeTvAsync()
+    {
+        if (_waking || _preview)
+        {
+            return;
+        }
+        if (TvRemotes.Create(_settings.Tv) is not ITvRemote remote)
+        {
+            _log.Write("wake the TV: not possible with this detection method (set a network address for Wake-on-LAN)");
+            return;
+        }
+        _waking = true;
+        try
+        {
+            _notify("Waking the TV", "Turning it on and switching it to the PC…", NotifyKind.Info);
+            string done = await Task.Run(() => remote.WakeAndSwitchAsync(_stop.Token));
+            _log.Write("wake the TV: " + done);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+#pragma warning disable CA1031 // a failed wake is logged; the app keeps running
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            _log.Write("wake the TV failed: " + e.Message);
+        }
+        finally
+        {
+            _waking = false;
+        }
+    }
+
     // ---------- TV checks ----------
 
     private async Task PresenceLoop()
@@ -376,11 +412,16 @@ internal sealed partial class BridgeController : IDisposable
             ControllerConnected: _pads.AnyConnected(),
             GameRunning: _rules.IsGameRunning(windows),
             GameOnTv: _rules.IsGameOnTv(windows, layout),
-            HomeConfigured: _home is not null);
+            HomeConfigured: _home is not null,
+            TvShowsPc: _last?.Input == PcInput.Shown && _lastAnswerAt is TimeSpan seen && Now - seen < TimeSpan.FromSeconds(10));
         ActionPlan plan = ActionPlanner.Plan(trigger, _settings.Actions.For(trigger), context);
         string what = TriggerInfo.Of(trigger).Title;
         _log.Write($"{what}: {plan.Reason}");
 
+        if (plan.WakeTv)
+        {
+            _ = WakeTvAsync();
+        }
         if (plan.SetTvMode is bool on)
         {
             SetTvMode(on, trigger switch

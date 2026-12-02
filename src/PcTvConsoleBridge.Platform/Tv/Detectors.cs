@@ -16,6 +16,9 @@ public static class TvDetectors
         {
             TvDetection.AndroidTvAdb => new AndroidTvAdbDetector(tv, address),
             TvDetection.PingOnly => new PingOnlyDetector(address),
+            TvDetection.Roku => new RokuDetector(tv, address),
+            TvDetection.LgWebOs => new LgDetector(tv, address),
+            TvDetection.Cec => new CecDetector(tv),
             _ => new ManualDetector(),
         };
     }

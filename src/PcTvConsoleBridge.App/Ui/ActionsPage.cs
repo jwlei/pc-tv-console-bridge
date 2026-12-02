@@ -101,8 +101,15 @@ internal sealed class ActionsPage : UserControl
 
             if (TriggerChoices.IsXbox(t))
             {
-                body.Children.Add(SwitchRow("Only when the TV is on", "With the TV off, the button does nothing.",
-                    a.OnlyWhenTvOn, v => Change(t, a with { OnlyWhenTvOn = v })));
+                body.Children.Add(SwitchRow("Wake the TV and switch it to the PC",
+                    "When the TV is off or on another input: like a console, the button turns it on and onto the PC, and " +
+                    "“TV switches to the PC” does the rest. Set up under Settings → TV → Waking the TV.",
+                    a.WakeTv, v => Change(t, a with { WakeTv = v })));
+                if (!a.WakeTv)
+                {
+                    body.Children.Add(SwitchRow("Only when the TV is on", "With the TV off, the button does nothing.",
+                        a.OnlyWhenTvOn, v => Change(t, a with { OnlyWhenTvOn = v })));
+                }
             }
 
             body.Children.Add(ChoiceRow("Mouse lock", [MouseLockAction.NoChange, MouseLockAction.Lock, MouseLockAction.Unlock],
@@ -224,6 +231,9 @@ internal sealed class ActionsPage : UserControl
     {
         TvDetection.AndroidTvAdb => "Android TV detection",
         TvDetection.PingOnly => "ping-only detection",
+        TvDetection.Roku => "Roku detection",
+        TvDetection.LgWebOs => "LG detection",
+        TvDetection.Cec => "HDMI-CEC detection",
         _ => "manual mode",
     };
 }

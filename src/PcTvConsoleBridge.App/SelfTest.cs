@@ -97,10 +97,19 @@ internal static class SelfTest
             Line($"  address: {ip?.ToString() ?? "not found"}");
             TvObservation obs = TvDetectors.Create(settings.Tv).CheckAsync(CancellationToken.None).GetAwaiter().GetResult();
             Line($"  answers on the network: {(obs.Answers ? "yes" : "no")}");
-            if (obs.Answers && settings.Tv.Detection == TvDetection.AndroidTvAdb)
+            if (obs.Answers && settings.Tv.Detection != TvDetection.PingOnly)
             {
-                Line($"  shows the PC input: {obs.Input switch { PcInput.Shown => "yes", PcInput.NotShown => "no", _ => "couldn't ask (ADB)" }}");
+                Line($"  shows the PC input: {obs.Input switch { PcInput.Shown => "yes", PcInput.NotShown => "no", _ => "couldn't ask" }}");
             }
+            if (obs.Answers && settings.Tv.Detection != TvDetection.Cec)
+            {
+                (IReadOnlyList<string> inputs, string? mac, string? problem) = AdbRemote.FindAsync(settings.Tv, CancellationToken.None).GetAwaiter().GetResult();
+                Line($"  wake: network address {(mac is null ? "not found" : "found")}" +
+                     (settings.Tv.Detection == TvDetection.AndroidTvAdb
+                         ? $", {inputs.Count} input(s), PC input {(AndroidTvInputs.PickForPc(inputs, settings.Tv.PcInputId) is string pc ? "found (" + pc.Split('/')[^1] + ")" : "not matched")}"
+                         : "") + (problem is null ? "" : $" ({problem})"));
+            }
+            Line($"  wake the TV: {(settings.Actions.XboxButton.WakeTv || settings.Actions.XboxButtonHeld.WakeTv ? "on" : "off")} (Settings → Actions → Xbox button)");
         }
 
         // Games

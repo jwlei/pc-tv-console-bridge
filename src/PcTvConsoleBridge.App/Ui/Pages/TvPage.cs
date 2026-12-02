@@ -44,16 +44,26 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
         // Detection
         var detection = new StackPanel();
         detection.Children.Add(Kit.Choices(
-            [(TvDetection.AndroidTvAdb, "Android / Google TV (ADB)", true), (TvDetection.PingOnly, "Ping only", true), (TvDetection.Manual, "Manual", true)],
+            [
+                (TvDetection.AndroidTvAdb, "Android / Google TV (ADB)", true), (TvDetection.Roku, "Roku TV", true),
+                (TvDetection.LgWebOs, "LG webOS (experimental)", true), (TvDetection.Cec, "HDMI-CEC adapter (experimental)", true),
+                (TvDetection.PingOnly, "Ping only", true), (TvDetection.Manual, "Manual", true),
+            ],
             tv.Detection, d => Set(x => x with { Tv = x.Tv with { Detection = d } }), "Detection"));
         detection.Children.Add(Kit.Muted(tv.Detection switch
         {
             TvDetection.AndroidTvAdb => "Best: the TV says over the network which input it shows. Needs network debugging on the TV " +
                                         "(Settings → System → Developer options) and adb.exe (Android platform-tools).",
             TvDetection.PingOnly => "For TVs without ADB: the TV answering on the network counts as \"showing the PC\" (it can't see inputs).",
+            TvDetection.Roku => "Roku TVs say over the network which input is in front. On the TV: Settings → System → Advanced system " +
+                                "settings → Control by mobile apps → Network access: Default or Permissive.",
+            TvDetection.LgWebOs => "LG webOS TVs say over the network which input is in front. The TV asks once to allow the app. " +
+                                   "Not yet tried on a real LG TV: please report how it works.",
+            TvDetection.Cec => "With a Pulse-Eight USB-CEC adapter and libCEC's cec-client: the TV being on counts as \"showing the PC\". " +
+                               "Not yet tried on real hardware: please report how it works.",
             _ => "The app never switches by itself: use the hotkey, the tray menu or the Xbox button.",
         }, 11, new Thickness(0, 0, 0, 4)));
-        if (tv.Detection != TvDetection.Manual)
+        if (tv.Detection is not (TvDetection.Manual or TvDetection.Cec))
         {
             detection.Children.Add(Kit.Row("TV name or address",
                 Kit.Field(tv.Host, v => Type(x => x with { Tv = x.Tv with { Host = v } }), "TV name or address"),
@@ -111,6 +121,52 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
                 "and want it kept; they start it again when needed anyway.",
                 tv.StopAdbOnExit, v => Set(x => x with { Tv = x.Tv with { StopAdbOnExit = v } })));
         }
+        if (tv.Detection is TvDetection.Roku or TvDetection.LgWebOs)
+        {
+            bool lg = tv.Detection == TvDetection.LgWebOs;
+            var inputRow = new StackPanel();
+            inputRow.Children.Add(Kit.Field(tv.PcInputId, v => Type(x => x with { Tv = x.Tv with { PcInputId = v } }), "PC input", 260));
+            var status = Kit.Muted(lg && tv.LgClientKey.Length == 0 ? "Not paired yet." : "", 11);
+            var read = Kit.SmallButton(lg ? "Pair and use the input showing now" : "Use the input showing now", async () =>
+            {
+                status.Text = lg ? "Allow the app on the TV…" : "Asking the TV…";
+                if (lg)
+                {
+                    (string? key, string? cert, string? input, string? problem) = await LgRemote.PairAsync(S.Tv, CancellationToken.None);
+                    if (problem is not null || key is null)
+                    {
+                        status.Text = "Couldn't pair: " + (problem ?? "no key");
+                        return;
+                    }
+                    Set(x => x with { Tv = x.Tv with { LgClientKey = key, LgCertificate = cert ?? "", PcInputId = input ?? x.Tv.PcInputId } });
+                }
+                else if (await RokuRemote.CurrentInputAsync(S.Tv, CancellationToken.None) is string input)
+                {
+                    Set(x => x with { Tv = x.Tv with { PcInputId = input } });
+                }
+                else
+                {
+                    status.Text = "The TV didn't answer (check its address and \u201cControl by mobile apps\u201d).";
+                }
+            });
+            read.HorizontalAlignment = HorizontalAlignment.Left;
+            read.Margin = new Thickness(0, 6, 0, 0);
+            inputRow.Children.Add(read);
+            inputRow.Children.Add(status);
+            detection.Children.Add(Kit.Row("PC input", inputRow,
+                (lg ? "e.g. com.webos.app.hdmi1" : "e.g. tvinput.hdmi1") + ". Switch the TV to the PC, then press the button. Empty = any HDMI input counts."));
+        }
+        if (tv.Detection == TvDetection.Cec)
+        {
+            TextBox cec = Kit.Field(tv.CecClientPath, v => Type(x => x with { Tv = x.Tv with { CecClientPath = v } }), "cec-client.exe");
+            detection.Children.Add(Kit.Row("cec-client.exe", UiKit.FieldWithButtons(cec, Kit.SmallButton("Browse…", () =>
+            {
+                if (UiKit.PickExe("Choose cec-client.exe", tv.CecClientPath) is string picked)
+                {
+                    Set(x => x with { Tv = x.Tv with { CecClientPath = picked } });
+                }
+            })), "From libCEC (Pulse-Eight). The adapter sits between the PC and the TV's HDMI input."));
+        }
         if (tv.Detection != TvDetection.Manual)
         {
             detection.Children.Add(Kit.Row("TV mode off after",
@@ -130,6 +186,10 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
             detection.Children.Add(resultText);
         }
         Root.Children.Add(Kit.Card("How the app knows the TV shows the PC", null, detection));
+        if (tv.Detection != TvDetection.Manual)
+        {
+            Root.Children.Add(WakeCard(tv));
+        }
 
         var display = new StackPanel();
         display.Children.Add(Kit.Switch("Make the TV the main display",
@@ -152,6 +212,68 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
     private static string ScreenLabel(ScreenDetails s) =>
         $"{s.Screen.HardwareId} · {s.Screen.Bounds.Width}×{s.Screen.Bounds.Height} · {s.ScalePercent} %{(s.Screen.IsPrimary ? " · main display" : "")}";
 
+    private IReadOnlyList<string> _inputs = [];
+    private string _findResult = "";
+
+    /// <summary>"Waking the TV": what the Xbox button's "wake the TV" action needs (Settings → Actions turns it on).</summary>
+    private Border WakeCard(TvSettings tv)
+    {
+        var wake = new StackPanel();
+        wake.Children.Add(Kit.Muted(tv.Detection switch
+        {
+            TvDetection.AndroidTvAdb => "The Xbox button can wake the TV over ADB (it must stay reachable in standby: \u201cnetwork standby\u201d " +
+                                        "or Wake-on-LAN on) and switch it to the PC's input.",
+            TvDetection.Roku => "The Xbox button can power on the Roku TV (Fast TV start on) and open the PC input.",
+            TvDetection.LgWebOs => "The Xbox button can wake the LG TV with Wake-on-LAN (Quick Start+ / \u201cTurn on via Wi-Fi\u201d on) and open the PC input.",
+            TvDetection.Cec => "The Xbox button can turn the TV on over HDMI-CEC and make the PC the active input.",
+            _ => "The Xbox button can wake the TV with Wake-on-LAN, if the TV supports it.",
+        } + " Turn it on in Settings → Actions → Xbox button.", 11, new Thickness(0, 0, 0, 6)));
+        if (tv.Detection != TvDetection.Cec)
+        {
+            wake.Children.Add(Kit.Row("Network address",
+                Kit.Field(tv.MacAddress, v => Type(x => x with { Tv = x.Tv with { MacAddress = v } }), "TV network (MAC) address", 260),
+                "For Wake-on-LAN, e.g. AA:BB:CC:DD:EE:FF. Find fills it in while the TV is on."));
+        }
+        if (tv.Detection == TvDetection.AndroidTvAdb)
+        {
+            var inputs = new StackPanel();
+            IReadOnlyList<string> shown = _inputs.Count > 0 ? _inputs : tv.AdbSwitchInputId.Length > 0 ? [tv.AdbSwitchInputId] : [];
+            if (shown.Count > 0)
+            {
+                inputs.Children.Add(Kit.Choices(shown.Select(i => (i, i.Split('/')[^1], true)), tv.AdbSwitchInputId,
+                    i => Set(x => x with { Tv = x.Tv with { AdbSwitchInputId = i } }), "PC input to switch to"));
+            }
+            inputs.Children.Add(Kit.Muted(tv.AdbSwitchInputId.Length > 0 ? tv.AdbSwitchInputId : "Not set: press Find with the TV on.", 11));
+            wake.Children.Add(Kit.Row("PC input to switch to", inputs, "The TV's HDMI inputs (HWnn); the PC's is picked when the app knows it."));
+        }
+        if (tv.Detection != TvDetection.Cec)
+        {
+            var result = Kit.Muted(_findResult, 11);
+            var find = Kit.SmallButton("Find", async () =>
+            {
+                result.Text = "Asking the TV…";
+                (IReadOnlyList<string> found, string? mac, string? problem) = await AdbRemote.FindAsync(S.Tv, CancellationToken.None);
+                _inputs = found;
+                string? pick = AndroidTvInputs.PickForPc(found, S.Tv.PcInputId);
+                _findResult = problem ?? $"Found {(mac is null ? "no network address" : "the network address")}" +
+                              (S.Tv.Detection == TvDetection.AndroidTvAdb ? $" and {found.Count} input(s)" + (pick is null ? "; pick the PC's." : "; the PC's is picked.") : ".");
+                Set(x => x with
+                {
+                    Tv = x.Tv with
+                    {
+                        MacAddress = mac ?? x.Tv.MacAddress,
+                        AdbSwitchInputId = x.Tv.AdbSwitchInputId.Length > 0 && found.Contains(x.Tv.AdbSwitchInputId) ? x.Tv.AdbSwitchInputId : pick ?? x.Tv.AdbSwitchInputId,
+                    },
+                });
+            });
+            find.HorizontalAlignment = HorizontalAlignment.Left;
+            find.Margin = new Thickness(0, 8, 0, 0);
+            wake.Children.Add(find);
+            wake.Children.Add(result);
+        }
+        return Kit.Card("Waking the TV", null, wake);
+    }
+
     private static async Task<string> TestAsync(TvSettings tv)
     {
         if (SettingsValidator.Validate(new AppSettings { Tv = tv }).FirstOrDefault(p => p.StartsWith("TV:", StringComparison.Ordinal)) is string problem)
@@ -171,7 +293,13 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
                 {
                     PcInput.Shown => "The TV answers and shows the PC. ✓",
                     PcInput.NotShown => "The TV answers and shows something else (switch it to the PC to check).",
-                    _ => "The TV answers, but ADB couldn't ask it (network debugging on? PC allowed on the TV?).",
+                    _ => tv.Detection switch
+                    {
+                        TvDetection.Roku => "The TV answers, but its control API didn't (Control by mobile apps → Network access?).",
+                        TvDetection.LgWebOs => "The TV answers, but its control connection didn't (paired? press \u201cPair\u201d above).",
+                        TvDetection.Cec => "cec-client didn't report the TV's power (adapter connected? right cec-client.exe?).",
+                        _ => "The TV answers, but ADB couldn't ask it (network debugging on? PC allowed on the TV?).",
+                    },
                 };
         }
 #pragma warning disable CA1031 // any failure is shown, not thrown

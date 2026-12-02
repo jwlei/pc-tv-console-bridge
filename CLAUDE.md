@@ -145,7 +145,13 @@ off; `Platform/Screens/DisplayTopology` = QueryDisplayConfig/SetDisplayConfig wi
 `RestoreSaved()` (SDC_USE_DATABASE_CURRENT) always returns the user's layout; HDR via DISPLAYCONFIG advanced-color
 get/set). `BridgeController.Display.cs` applies on TV mode on, restores on off (windows move 2 s later), exit, and at
 start if `state.json` `displaysChanged`/`hdrTurnedOn` survived a crash. While the TV is main, the old main display
-stays the desk main (`DeskMainId`). Desk screens off requires automatic detection (validator). Skipped by the owner: status page, several TVs/rooms.
+stays the desk main (`DeskMainId`). Desk screens off requires automatic detection (validator). **More TVs + waking** (Core/Tv/TvControl.cs parsers, tested;
+Platform/Tv/TvControl.cs): `TvDetection.Roku` (ECP http :8060, `PcInputId` = app id like tvinput.hdmi1),
+`LgWebOs` (SSAP wss :3001, pairing key `LgClientKey`, TV certificate pinned on first pairing `LgCertificate`;
+experimental, untested), `Cec` (libCEC cec-client "pow 0" = on/standby; "on 0" + "as" to wake; experimental).
+Xbox button `TriggerActions.WakeTv` → `ITvRemote.WakeAndSwitchAsync` (Wake-on-LAN with `Tv.MacAddress` from ARP via
+"Find", ADB KEYCODE_WAKEUP, then `am start -d content://android.media.tv/passthrough/<AdbSwitchInputId>`; the
+owner's TV lists its PC input as ...TvPassThroughService/HW15 = their PcInputId 15). --selftest shows the wake setup. Skipped by the owner: status page, several TVs/rooms.
 
 ## Behaviour to port (from the AHK script)
 
