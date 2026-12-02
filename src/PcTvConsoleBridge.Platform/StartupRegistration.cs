@@ -36,4 +36,16 @@ public static class StartupRegistration
         }
         return $"start with Windows: {(enabled ? "on" : "off")} (unchanged)";
     }
+
+    /// <summary>Removes the Run entry whatever the setting (undo / uninstall). True when there was one.</summary>
+    public static bool Remove()
+    {
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
+        if (key?.GetValue(ValueName) is null)
+        {
+            return false;
+        }
+        key.DeleteValue(ValueName, throwOnMissingValue: false);
+        return true;
+    }
 }

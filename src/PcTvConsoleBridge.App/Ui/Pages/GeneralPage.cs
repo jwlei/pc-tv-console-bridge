@@ -8,7 +8,7 @@ using PcTvConsoleBridge.Platform.Processes;
 namespace PcTvConsoleBridge.App.Ui.Pages;
 
 /// <summary>Settings → General: start with Windows, notifications, hotkeys, and diagnostics (log, self-test, setup).</summary>
-internal sealed class GeneralPage(SettingsDraft draft, AppPaths paths, Action runSetup) : SettingsPageBase(draft)
+internal sealed class GeneralPage(SettingsDraft draft, AppPaths paths, Action runSetup, Action<bool, bool>? undoAll = null) : SettingsPageBase(draft)
 {
     private string _report = "";
 
@@ -55,8 +55,12 @@ internal sealed class GeneralPage(SettingsDraft draft, AppPaths paths, Action ru
         {
             ((FrameworkElement)b).Margin = new Thickness(0, 0, 8, 6);
         }
-        Root.Children.Add(Kit.Card("Diagnostics", "The log records decisions only (never what you type). The self-test only reads; it changes nothing.",
+        Root.Children.Add(Kit.Card("Diagnostics", "The log records decisions and program names only (never what you type or window titles). The self-test only reads; it changes nothing.",
             buttons, reportBox));
+        if (undoAll is not null)
+        {
+            Root.Children.Add(UndoCard(undoAll));
+        }
     }
 
     private Grid HotkeyRow(string label, string value, Func<string, Func<AppSettings, AppSettings>> change)
@@ -76,4 +80,34 @@ internal sealed class GeneralPage(SettingsDraft draft, AppPaths paths, Action ru
 
     private static string Describe(string text) =>
         text.Length == 0 ? "No hotkey." : Hotkey.Parse(text) is Hotkey h ? $"= {h.Display}" : "Not a valid hotkey yet.";
+
+    private bool _undoSound = true, _undoData;
+
+    /// <summary>Everything the app changed outside its folder, taken back in one go (then the app exits).</summary>
+    private System.Windows.Controls.Border UndoCard(Action<bool, bool> undoAll)
+    {
+        var panel = new StackPanel();
+        panel.Children.Add(Kit.Switch("Also reset every program's sound output",
+            "Like the Reset button in Windows' “App volume and device preferences”: games the app sent to the TV play on " +
+            "the default output again, including ones that aren't running. Choices you made there by hand are reset too.",
+            _undoSound, v => { _undoSound = v; Rebuild(); }));
+        panel.Children.Add(Kit.Switch("Also delete my settings and logs", null, _undoData, v => { _undoData = v; Rebuild(); }));
+        Button? undo = null;
+        undo = Kit.SmallButton("Undo all changes and exit", () =>
+        {
+            if (undo!.Tag is not true)
+            {
+                undo.Tag = true;
+                ((TextBlock)undo.Content).Text = "Click again to confirm";
+                return;
+            }
+            undoAll(_undoSound, _undoData);
+        });
+        undo.HorizontalAlignment = HorizontalAlignment.Left;
+        undo.Margin = new Thickness(0, 10, 0, 0);
+        panel.Children.Add(undo);
+        return Kit.Card("Remove the app's changes",
+            "Before uninstalling: removes start with Windows and the full-resolution setting it gave games, stops adb, and " +
+            "optionally resets sound outputs and deletes your settings. The same as running it with --uninstall.", panel);
+    }
 }

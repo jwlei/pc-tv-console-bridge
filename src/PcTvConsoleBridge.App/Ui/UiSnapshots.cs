@@ -33,7 +33,7 @@ internal static class UiSnapshots
             new("Actions", ["Actions:"], () => new ActionsPage(sample.Actions, sample.Tv.Detection, "Playnite", _ => { })),
             new("Controller", [], () => new ControllerPage(draft, () => { })),
             new("Appearance", ["Appearance:"], () => new AppearancePage(sample.Appearance, _ => { }, _ => { })),
-            new("General", ["Hotkeys:"], () => new GeneralPage(draft, paths, () => { })),
+            new("General", ["Hotkeys:"], () => new GeneralPage(draft, paths, () => { }, (_, _) => { })),
         ];
         foreach (SettingsPage p in pages)
         {

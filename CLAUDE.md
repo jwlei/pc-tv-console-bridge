@@ -132,7 +132,10 @@ every external call has a timeout; logs never contain typed input.
 Settings files are upgraded on load (`SettingsMigrations`, `SettingsStore.Open`; `version` = `SettingsMigrations.Current`,
 old file kept as `settings.json.before-upgrade`): add a step for every renamed/reshaped setting, with a test. Logs
 never contain window titles (program names only). `Tv.StopAdbOnExit` (default on) runs `adb kill-server` on exit.
-Default hotkeys avoid Oem102 (missing on US keyboards). Skipped by the owner: status page, several TVs/rooms.
+Default hotkeys avoid Oem102 (missing on US keyboards). **Undo** (`UndoChanges`, Settings → General → "Undo all changes and exit",
+`--uninstall [--keep-settings] [--keep-sound]`): Run entry, full-resolution flags (state list), every app's sound
+output via `NativeAppAudioRouter.ClearAllRoutes` (IAudioPolicyConfig slot 27 = Windows' Reset button), adb
+kill-server, optionally the data folder. Never run it on the owner's PC to test (it resets their routes/flags). Skipped by the owner: status page, several TVs/rooms.
 
 ## Behaviour to port (from the AHK script)
 

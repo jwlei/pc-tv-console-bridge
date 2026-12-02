@@ -25,7 +25,7 @@ public sealed unsafe class NativeAppAudioRouter : IAppAudioRouter, IDisposable
 {
     private const string MmDevApiToken = @"\\?\SWD#MMDEVAPI#";
     private const string RenderInterface = "#{e6327cad-dcec-4949-ae8a-991e976a79d2}";
-    private const int SetPersistedSlot = 25, GetPersistedSlot = 26;   // vtable slots after IInspectable
+    private const int SetPersistedSlot = 25, GetPersistedSlot = 26, ClearAllSlot = 27;   // vtable slots after IInspectable
 
     private nint _factory;
 
@@ -105,6 +105,21 @@ public sealed unsafe class NativeAppAudioRouter : IAppAudioRouter, IDisposable
         int hr2 = set(_factory, processId, (int)AudioDevices.EDataFlow.Render, (int)AudioDevices.ERole.Multimedia, full.Handle);
         LastResult = hr1 != 0 ? hr1 : hr2;
         return hr1 == 0 && hr2 == 0;
+    }
+
+    /// <summary>
+    /// Clears every program's own output choice, like the Reset button in Windows' "App volume and device
+    /// preferences" (also choices made there by hand). The only way to clear programs that aren't running.
+    /// </summary>
+    public bool ClearAllRoutes()
+    {
+        if (_factory == 0)
+        {
+            return false;
+        }
+        var clear = (delegate* unmanaged[Stdcall]<nint, int>)Slot(ClearAllSlot);
+        LastResult = clear(_factory);
+        return LastResult == 0;
     }
 
     /// <summary>Windows' answer to the last change (0 = OK), for diagnostics.</summary>

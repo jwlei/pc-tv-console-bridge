@@ -82,34 +82,25 @@ public partial class App : Application
             return;
         }
 
+        if (e.Args.Contains("--uninstall", StringComparer.OrdinalIgnoreCase))
+        {
+            // Close the running copy, then take back every change the app made (see UndoChanges).
+            ConsoleOutput.AttachToParentIfNeeded();
+            CloseRunningCopy();
+            bool keepSettings = e.Args.Contains("--keep-settings", StringComparer.OrdinalIgnoreCase);
+            bool keepSound = e.Args.Contains("--keep-sound", StringComparer.OrdinalIgnoreCase);
+            Console.WriteLine();
+            foreach (string line in UndoChanges.Run(_paths, resetSound: !keepSound, deleteData: !keepSettings))
+            {
+                Console.WriteLine(line);
+            }
+            Console.WriteLine($"To finish, delete the program folder: {System.IO.Path.GetDirectoryName(Environment.ProcessPath)}");
+            Shutdown(0);
+            return;
+        }
         if (e.Args.Contains("--exit", StringComparer.OrdinalIgnoreCase))
         {
-            // Tell the running copy to close cleanly (e.g. before an update), then wait until it has.
-            bool signalled = Signal(AppIdentity.ExitEventName);
-            using (var m = new Mutex(false, AppIdentity.SingleInstanceMutexName))
-            {
-                try
-                {
-                    if (signalled && m.WaitOne(TimeSpan.FromSeconds(15)))
-                    {
-                        m.ReleaseMutex();
-                    }
-                }
-                catch (AbandonedMutexException)
-                {
-                }
-            }
-            // The mutex is released just before the process ends: also wait for the process, so its exe is free to replace.
-            foreach (System.Diagnostics.Process other in System.Diagnostics.Process.GetProcessesByName("PcTvConsoleBridge"))
-            {
-                using (other)
-                {
-                    if (other.Id != Environment.ProcessId)
-                    {
-                        other.WaitForExit(TimeSpan.FromSeconds(10));
-                    }
-                }
-            }
+            CloseRunningCopy();
             Shutdown(0);
             return;
         }
@@ -150,6 +141,36 @@ public partial class App : Application
             ? "Preview: watching the TV and logging what it would do, without moving or starting anything."
             : setupLater ? "Setup isn't finished yet: tray icon → Set up… whenever you're ready."
             : "Watching the TV. Games, their sound and your console home follow it.", NotifyKind.Info);
+    }
+
+    /// <summary>Tells the running copy to close cleanly (e.g. before an update or uninstall) and waits until it has.</summary>
+    private static void CloseRunningCopy()
+    {
+        bool signalled = Signal(AppIdentity.ExitEventName);
+        using (var m = new Mutex(false, AppIdentity.SingleInstanceMutexName))
+        {
+            try
+            {
+                if (signalled && m.WaitOne(TimeSpan.FromSeconds(15)))
+                {
+                    m.ReleaseMutex();
+                }
+            }
+            catch (AbandonedMutexException)
+            {
+            }
+        }
+        // The mutex is released just before the process ends: also wait for the process, so its exe is free to replace.
+        foreach (System.Diagnostics.Process other in System.Diagnostics.Process.GetProcessesByName("PcTvConsoleBridge"))
+        {
+            using (other)
+            {
+                if (other.Id != Environment.ProcessId)
+                {
+                    other.WaitForExit(TimeSpan.FromSeconds(10));
+                }
+            }
+        }
     }
 
     /// <summary>Signals from a second start or from "--exit" (named events, this user session only, no data).</summary>
@@ -341,7 +362,7 @@ public partial class App : Application
         new("Controller", [], () => new Ui.Pages.ControllerPage(d, () => go("Actions"))),
         new("Appearance", ["Appearance:"], () => new AppearancePage(d.Current.Appearance, a => d.Update(s => s with { Appearance = a }),
             a => Notify("Test notification", "This is how notifications look with your theme.", NotifyKind.Info, a, force: true))),
-        new("General", ["Hotkeys:"], () => new Ui.Pages.GeneralPage(d, _paths!, RunSetup)),
+        new("General", ["Hotkeys:"], () => new Ui.Pages.GeneralPage(d, _paths!, RunSetup, UndoAllAndExit)),
     ];
 
     private static string? HomeName(AppSettings s) => Core.Launchers.ConsoleHomeNames.Of(s.Launcher);
@@ -403,6 +424,33 @@ public partial class App : Application
         ScreenLayout layout = ScreenReader.Read().ToLayout(_controller?.Settings.Tv.ScreenId ?? "", _controller?.Settings.Desk.MainScreenId);
         ScreenRect area = layout.DeskMain?.WorkArea ?? WindowPlacement.WorkAreaAt(0, 0);
         _toast.ShowMessage(title, body, Theme.ToMedia(ThemePalette.For(a, kind).Hex), area, NotificationSizes.Scale(a.NotificationSize));
+    }
+
+    /// <summary>Settings → General → "Undo all changes": stop everything, take the changes back, show what was done,
+    /// then exit. Nothing is logged afterwards when the settings and logs were deleted.</summary>
+    private void UndoAllAndExit(bool resetSound, bool deleteData)
+    {
+        _log?.Write($"undo all changes (sound reset: {resetSound}, delete settings and logs: {deleteData})");
+        _settingsWindow?.Close();
+        _setup?.Close();
+        _hotkeys?.Dispose();
+        _hotkeys = null;
+        _controller?.Dispose();
+        _controller = null;
+        _tray?.Dispose();
+        _tray = null;
+        IReadOnlyList<string> report = UndoChanges.Run(_paths!, resetSound, deleteData);
+        if (!deleteData)
+        {
+            _log?.Write("undone: " + UndoChanges.Summary(report));
+        }
+        var done = new PromptWindow("Changes undone",
+            string.Join("\n", report.Select(l => "• " + l)) +
+            $"\n\nTo remove the app completely, delete its folder: {System.IO.Path.GetDirectoryName(Environment.ProcessPath)}",
+            [("Close", () => { })], noAnswer: null);
+        done.Closed += (_, _) => Shutdown();
+        done.ShowAt(WindowPlacement.WorkAreaAt(0, 0));
+        done.Activate();
     }
 
     private void ExitApp()
