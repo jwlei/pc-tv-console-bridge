@@ -17,4 +17,22 @@ public static class HardwareIds
         string id = end < 0 ? deviceId[start..] : deviceId[start..end];
         return id.Length == 0 ? null : id;
     }
+
+    /// <summary>
+    /// A monitor device path from Windows' display configuration, "\\?\DISPLAY#XYZ5678#5&amp;1a2b&amp;0&amp;UID4352#{guid}" →
+    /// "XYZ5678" (the same ID as <see cref="FromMonitorDeviceId"/>). Null when it isn't one.
+    /// </summary>
+    public static string? FromMonitorDevicePath(string? path)
+    {
+        const string marker = "DISPLAY#";
+        int at = path?.IndexOf(marker, StringComparison.OrdinalIgnoreCase) ?? -1;
+        if (at < 0)
+        {
+            return null;
+        }
+        int start = at + marker.Length;
+        int end = path!.IndexOf('#', start);
+        string id = end < 0 ? path[start..] : path[start..end];
+        return id.Length == 0 ? null : id;
+    }
 }

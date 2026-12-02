@@ -130,6 +130,23 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
             detection.Children.Add(resultText);
         }
         Root.Children.Add(Kit.Card("How the app knows the TV shows the PC", null, detection));
+
+        var display = new StackPanel();
+        display.Children.Add(Kit.Switch("Make the TV the main display",
+            "Games that always open on the main display (many older and Unity games) start on the TV. The taskbar and " +
+            "desktop icons move to the TV meanwhile.",
+            tv.TvMainDisplay, v => Set(x => x with { Tv = x.Tv with { TvMainDisplay = v } })));
+        display.Children.Add(Kit.Switch("Turn the desk screens off",
+            tv.Detection == TvDetection.Manual
+                ? "Needs automatic detection (above), so the screens come back when the TV leaves the PC."
+                : "Only the TV stays on, like a console. They come back when TV mode turns off.",
+            tv.DeskScreensOff, v => Set(x => x with { Tv = x.Tv with { DeskScreensOff = v } })));
+        display.Children.Add(Kit.Switch("Turn HDR on on the TV",
+            "If the TV supports it. Turned back off when TV mode turns off.",
+            tv.HdrInTvMode, v => Set(x => x with { Tv = x.Tv with { HdrInTvMode = v } })));
+        display.Children.Add(Kit.Muted("Nothing is saved in Windows' display settings: when TV mode turns off, the app exits, or starts " +
+                                       "again after a crash, your own layout comes back.", 11, new Thickness(0, 8, 0, 0)));
+        Root.Children.Add(Kit.Card("While TV mode is on", null, display));
     }
 
     private static string ScreenLabel(ScreenDetails s) =>

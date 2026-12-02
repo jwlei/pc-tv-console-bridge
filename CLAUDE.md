@@ -140,7 +140,12 @@ output via `NativeAppAudioRouter.ClearAllRoutes` (IAudioPolicyConfig slot 27 = W
 kill-server, optionally the data folder. Never run it on the owner's PC to test (it resets their routes/flags). **Pause** (`BridgeController.Session.cs`): remote desktop
 sessions (SM_REMOTESESSION + SessionSwitch) pause everything automatically; tray menu → Pause by hand (streaming);
 guards in `Every()`, `OnObservation`, the Guide loop and the window event handlers. Resume from sleep → detector
-recreated (ADB reconnects). Skipped by the owner: status page, several TVs/rooms.
+recreated (ADB reconnects). **Display options in TV mode** (`Tv.TvMainDisplay`, `Tv.DeskScreensOff`, `Tv.HdrInTvMode`, all default
+off; `Platform/Screens/DisplayTopology` = QueryDisplayConfig/SetDisplayConfig without SDC_SAVE_TO_DATABASE, so
+`RestoreSaved()` (SDC_USE_DATABASE_CURRENT) always returns the user's layout; HDR via DISPLAYCONFIG advanced-color
+get/set). `BridgeController.Display.cs` applies on TV mode on, restores on off (windows move 2 s later), exit, and at
+start if `state.json` `displaysChanged`/`hdrTurnedOn` survived a crash. While the TV is main, the old main display
+stays the desk main (`DeskMainId`). Desk screens off requires automatic detection (validator). Skipped by the owner: status page, several TVs/rooms.
 
 ## Behaviour to port (from the AHK script)
 

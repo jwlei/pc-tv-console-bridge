@@ -422,7 +422,7 @@ public partial class App : Application
             return;
         }
         AppearanceSettings a = appearance ?? _controller?.Settings.Appearance ?? new AppearanceSettings();
-        ScreenLayout layout = ScreenReader.Read().ToLayout(_controller?.Settings.Tv.ScreenId ?? "", _controller?.Settings.Desk.MainScreenId);
+        ScreenLayout layout = ScreenReader.Read().ToLayout(_controller?.Settings.Tv.ScreenId ?? "", _controller?.DeskMainScreenId);
         ScreenRect area = layout.DeskMain?.WorkArea ?? WindowPlacement.WorkAreaAt(0, 0);
         _toast.ShowMessage(title, body, Theme.ToMedia(ThemePalette.For(a, kind).Hex), area, NotificationSizes.Scale(a.NotificationSize));
     }

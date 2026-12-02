@@ -81,6 +81,15 @@ public sealed record TvSettings
     /// <summary>Stop adb's background service when the app exits (it otherwise keeps running; other Android tools
     /// such as Android Studio start it again when they need it).</summary>
     public bool StopAdbOnExit { get; init; } = true;
+
+    /// <summary>While TV mode is on, the TV is Windows' main display (games that always open there start on the TV).</summary>
+    public bool TvMainDisplay { get; init; }
+
+    /// <summary>While TV mode is on, the desk screens are off (they come back when it turns off).</summary>
+    public bool DeskScreensOff { get; init; }
+
+    /// <summary>While TV mode is on, HDR is on on the TV (turned back off afterwards).</summary>
+    public bool HdrInTvMode { get; init; }
 }
 
 public sealed record DeskSettings
@@ -313,6 +322,10 @@ public static partial class SettingsValidator
             {
                 errors.Add($"Actions: \"{t.Title}\" has a choice that doesn't fit it.");
             }
+        }
+        if (s.Tv.DeskScreensOff && s.Tv.Detection == TvDetection.Manual)
+        {
+            errors.Add("TV: turning the desk screens off needs automatic detection, so they come back when the TV leaves the PC.");
         }
         if (!Enum.IsDefined(s.Games.FullResolution))
         {

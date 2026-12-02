@@ -101,6 +101,7 @@ internal sealed partial class BridgeController : IDisposable
         }
 
         LoadState();
+        RestoreDisplayOptions("left over from last time");
         UndoFullResolutionIfOff();
         ConfigureDetection(settings);
         _home = CreateHome(settings);
@@ -245,6 +246,7 @@ internal sealed partial class BridgeController : IDisposable
         _log.Write($"TV mode {(on ? "ON" : "OFF")}: {reason}");
         if (on)
         {
+            ApplyDisplayOptions();
             _ = Task.Run(LoadGameFolders);   // pick up games installed since the last time
             _notify("TV mode on", Layout().Tv is null
                 ? "Windows doesn't see the TV right now, so games stay at the desk."
@@ -253,12 +255,37 @@ internal sealed partial class BridgeController : IDisposable
         else
         {
             HideSplash();
-            int moved = MoveTvWindowsToDesk();
-            SendAllSoundToDesk();
-            _notify("TV mode off", $"{Capitalize(reason)}. Games and their sound stay at your desk" +
-                                   (moved > 0 ? $"; {moved} window(s) moved back from the TV." : "."), NotifyKind.Off);
+            if (RestoreDisplayOptions("TV mode off"))
+            {
+                _ = FinishTvModeOffAsync(reason);   // the screens are coming back: move windows once they are there
+            }
+            else
+            {
+                FinishTvModeOff(reason);
+            }
         }
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void FinishTvModeOff(string reason)
+    {
+        int moved = MoveTvWindowsToDesk();
+        SendAllSoundToDesk();
+        _notify("TV mode off", $"{Capitalize(reason)}. Games and their sound stay at your desk" +
+                               (moved > 0 ? $"; {moved} window(s) moved back from the TV." : "."), NotifyKind.Off);
+    }
+
+    private async Task FinishTvModeOffAsync(string reason)
+    {
+        try
+        {
+            await Task.Delay(2000, _stop.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        Guarded(() => FinishTvModeOff(reason));
     }
 
     // ---------- TV checks ----------
@@ -549,13 +576,13 @@ internal sealed partial class BridgeController : IDisposable
         }
     }
 
-    private ScreenLayout Layout() => ScreenReader.Read().ToLayout(_settings.Tv.ScreenId, _settings.Desk.MainScreenId);
+    private ScreenLayout Layout() => ScreenReader.Read().ToLayout(_settings.Tv.ScreenId, DeskMainId);
 
     /// <summary>Screens and every window except the app's own (its toasts and loading screen are never moved).</summary>
     private (ScreenSnapshot Screens, ScreenLayout Layout, IReadOnlyList<WindowInfo> Windows) Snap()
     {
         ScreenSnapshot screens = ScreenReader.Read();
-        ScreenLayout layout = screens.ToLayout(_settings.Tv.ScreenId, _settings.Desk.MainScreenId);
+        ScreenLayout layout = screens.ToLayout(_settings.Tv.ScreenId, DeskMainId);
         int me = Environment.ProcessId;
         return (screens, layout, [.. _windows.ReadAll(screens).Where(w => w.ProcessId != me)]);
     }
@@ -582,6 +609,10 @@ internal sealed partial class BridgeController : IDisposable
     {
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         StopSessionWatch();
+        if (!_preview)
+        {
+            RestoreDisplayOptions("exit");
+        }
         _stop.Cancel();
         StopWindowWatchers();
         _mouseTimer.Stop();

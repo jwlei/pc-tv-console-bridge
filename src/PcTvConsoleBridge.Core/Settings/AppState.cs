@@ -24,4 +24,11 @@ public sealed record AppState
 
     /// <summary>The user chose "Set up later": the first-run setup doesn't open by itself (tray → Set up… does).</summary>
     public bool SetupPostponed { get; init; }
+
+    /// <summary>The app changed the display layout for TV mode (not saved in Windows): put back at the next start if
+    /// the app didn't get to it (crash, power cut).</summary>
+    public bool DisplaysChanged { get; init; }
+
+    /// <summary>The app turned HDR on on the TV: turned back off the same way.</summary>
+    public bool HdrTurnedOn { get; init; }
 }

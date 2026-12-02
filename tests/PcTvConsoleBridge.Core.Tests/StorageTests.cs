@@ -207,6 +207,15 @@ public class HardwareIdTests
         Assert.Equal(expected, Geometry.HardwareIds.FromMonitorDeviceId(deviceId));
     }
 
+    [Theory]
+    [InlineData(@"\\?\DISPLAY#XYZ5678#5&1a2b3c&0&UID4352#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}", "XYZ5678")]
+    [InlineData(@"\\?\display#abc1234", "abc1234")]
+    [InlineData(@"\\?\DISPLAY##x", null)]
+    [InlineData(@"\\?\PCI#VEN_10DE", null)]
+    [InlineData(null, null)]
+    public void From_monitor_device_path(string? path, string? expected) =>
+        Assert.Equal(expected, Geometry.HardwareIds.FromMonitorDevicePath(path));
+
     [Fact]
     public void Desk_bounds_cover_every_screen_except_the_tv()
     {

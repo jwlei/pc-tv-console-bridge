@@ -238,7 +238,7 @@ internal sealed partial class BridgeController
     private void CheckNewWindow(nint hwnd)
     {
         ScreenSnapshot screens = ScreenReader.Read();
-        ScreenLayout layout = screens.ToLayout(_settings.Tv.ScreenId, _settings.Desk.MainScreenId);
+        ScreenLayout layout = screens.ToLayout(_settings.Tv.ScreenId, DeskMainId);
         if (_windows.Read(hwnd, screens) is not WindowInfo w || w.ProcessId == Environment.ProcessId)
         {
             return;
@@ -364,7 +364,7 @@ internal sealed partial class BridgeController
     public void MoveActiveWindow()
     {
         ScreenSnapshot screens = ScreenReader.Read();
-        ScreenLayout layout = screens.ToLayout(_settings.Tv.ScreenId, _settings.Desk.MainScreenId);
+        ScreenLayout layout = screens.ToLayout(_settings.Tv.ScreenId, DeskMainId);
         if (_windows.Read(Foreground.Window, screens) is not WindowInfo w || WindowRules.IsShellWindow(w))
         {
             return;

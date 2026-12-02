@@ -71,6 +71,13 @@ internal static class SelfTest
         }
         Line($"TV screen: {(settings.Tv.ScreenId.Length == 0 ? "not set" : layout.Tv is null ? settings.Tv.ScreenId + " NOT CONNECTED" : settings.Tv.ScreenId + " found")}");
         Line($"TV position in screen list (Playnite 'Monitor'): {(layout.Tv is null ? -1 : screens.IndexOf(layout.Tv.HardwareId))}");
+        Line($"Display configuration: active {string.Join(", ", DisplayTopology.ActiveScreens())}" +
+             (settings.Tv.ScreenId.Length == 0 ? "" : DisplayTopology.GetHdr(settings.Tv.ScreenId) switch
+             {
+                 true => "; TV HDR on",
+                 false => "; TV HDR off (supported)",
+                 null => "; TV HDR not supported or TV not on",
+             }));
         Line($"Desk area (mouse lock): {(layout.DeskBounds is ScreenRect d ? string.Create(CultureInfo.InvariantCulture, $"{d.Left},{d.Top} to {d.Right},{d.Bottom}") : "none")}");
 
         // TV (read-only questions: ping, and over ADB what is in front)
