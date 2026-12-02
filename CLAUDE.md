@@ -127,6 +127,13 @@ Security rules: asInvoker (never admin), no listening sockets, no telemetry, net
 TV; start processes with `ProcessStartInfo.ArgumentList`, never a shell; validate hosts/paths; atomic file writes;
 every external call has a timeout; logs never contain typed input.
 
+## Release-readiness work (owner's picks, 2026-12-02)
+
+Settings files are upgraded on load (`SettingsMigrations`, `SettingsStore.Open`; `version` = `SettingsMigrations.Current`,
+old file kept as `settings.json.before-upgrade`): add a step for every renamed/reshaped setting, with a test. Logs
+never contain window titles (program names only). `Tv.StopAdbOnExit` (default on) runs `adb kill-server` on exit.
+Default hotkeys avoid Oem102 (missing on US keyboards). Skipped by the owner: status page, several TVs/rooms.
+
 ## Behaviour to port (from the AHK script)
 
 Watchers: TV presence 3 s (always); Guide button 100 ms (always); sound follows windows 1 s; console home on the right
@@ -190,8 +197,8 @@ menus follow the configured monitor; close to tray = close FS + `Playnite.Deskto
 - **Games on the 300 % TV see a scaled-down screen** when they aren't per-monitor DPI aware (LEGO City Undercover is
   "system aware" at the main display's 100 % → it saw the TV as 1280×720: no 4K, blurry). Fix: Windows' per-program
   compat flag `HIGHDPIAWARE` (HKCU `…\AppCompatFlags\Layers`, = "Override high DPI scaling: Application"), from the
-  game's next start. The app adds it automatically for games on the TV (`Games.FullResolutionOnTv`, default on),
-  records them in `state.json` `fullResolutionExes`, and removes only those when the setting is off. Probes that
+  game's next start. `Games.FullResolution` = Off / Ask (default: `Ui/PromptWindow`, answers "no" kept in `state.json`
+  `fullResolutionDeclined`) / Automatic; records changed games in `fullResolutionExes`, removes only those when Off. Probes that
   measure windows must be per-monitor DPI aware themselves, or Windows scales what they read too.
 - .NET file-based scripts (`dotnet run x.cs`) disable built-in COM: add `#:property PublishAot=false` and
   `#:property BuiltInComInteropSupport=true` to probes that touch audio.

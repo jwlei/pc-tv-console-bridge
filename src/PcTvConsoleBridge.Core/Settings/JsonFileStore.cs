@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace PcTvConsoleBridge.Core.Settings;
@@ -8,6 +9,9 @@ public enum LoadOutcome
 {
     /// <summary>Read fine.</summary>
     Loaded,
+
+    /// <summary>Read fine after upgrading it from an older version (saved back; the old file kept as *.v&lt;n&gt;).</summary>
+    Upgraded,
 
     /// <summary>No file yet: defaults.</summary>
     Missing,
@@ -34,11 +38,14 @@ public sealed class JsonFileStore<T> where T : class, new()
 
     private const long MaxFileBytes = 4 * 1024 * 1024;
     private readonly Lock _lock = new();
+    private readonly Func<JsonObject, bool>? _upgrade;
 
-    public JsonFileStore(string path)
+    /// <param name="upgrade">Upgrades the raw JSON of older files; returns true when it changed something.</param>
+    public JsonFileStore(string path, Func<JsonObject, bool>? upgrade = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         Path = System.IO.Path.GetFullPath(path);
+        _upgrade = upgrade;
     }
 
     public string Path { get; }
@@ -58,10 +65,25 @@ public sealed class JsonFileStore<T> where T : class, new()
                 {
                     throw new InvalidDataException("file too large");
                 }
-                T? value = JsonSerializer.Deserialize<T>(File.ReadAllText(Path), Options);
+                string text = File.ReadAllText(Path);
+                if (_upgrade is not null && JsonNode.Parse(text, documentOptions: new JsonDocumentOptions
+                    {
+                        CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true, MaxDepth = 16,
+                    }) is JsonObject raw && _upgrade(raw))
+                {
+                    T? upgraded = raw.Deserialize<T>(Options);
+                    if (upgraded is null)
+                    {
+                        return SetAside();
+                    }
+                    File.Copy(Path, $"{Path}.before-upgrade", overwrite: true);   // the old file, just in case
+                    WriteAtomically(upgraded);
+                    return (upgraded, LoadOutcome.Upgraded);
+                }
+                T? value = JsonSerializer.Deserialize<T>(text, Options);
                 return value is null ? SetAside() : (value, LoadOutcome.Loaded);
             }
-            catch (Exception e) when (e is JsonException or InvalidDataException or NotSupportedException)
+            catch (Exception e) when (e is JsonException or InvalidDataException or NotSupportedException or InvalidOperationException)
             {
                 return SetAside();
             }
@@ -73,12 +95,17 @@ public sealed class JsonFileStore<T> where T : class, new()
         ArgumentNullException.ThrowIfNull(value);
         lock (_lock)
         {
-            string dir = System.IO.Path.GetDirectoryName(Path)!;
-            Directory.CreateDirectory(dir);
-            string temp = Path + ".tmp";
-            File.WriteAllText(temp, JsonSerializer.Serialize(value, Options));
-            File.Move(temp, Path, overwrite: true);
+            WriteAtomically(value);
         }
+    }
+
+    private void WriteAtomically(T value)
+    {
+        string dir = System.IO.Path.GetDirectoryName(Path)!;
+        Directory.CreateDirectory(dir);
+        string temp = Path + ".tmp";
+        File.WriteAllText(temp, JsonSerializer.Serialize(value, Options));
+        File.Move(temp, Path, overwrite: true);
     }
 
     private (T, LoadOutcome) SetAside()

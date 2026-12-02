@@ -163,7 +163,7 @@ internal sealed partial class BridgeController
                 onTv = true;
                 if (_reported.Add(w.Handle))
                 {
-                    _log.Write($"game/emulator window '{w.Title}' ({w.ExeName}) moved to the TV");
+                    _log.Write($"game/emulator window of {w.ExeName} moved to the TV");
                 }
             }
             if (onTv && w.IsMainWindow && !w.IsMinimized && _rules.Games.IsGame(w.ExePath))
@@ -237,7 +237,7 @@ internal sealed partial class BridgeController
         switch (_rules.DecideNewWindow(w, layout, TvMode, overlay, _movedByHand.Contains(hwnd)))
         {
             case NewWindowAction.MoveToDesk:
-                _log.Write($"TV mode off: '{w.Title}' ({w.ExeName}) opened on the TV, moved to the desk");
+                _log.Write($"TV mode off: a window of {w.ExeName} opened on the TV, moved to the desk");
                 MoveWindow(w, Side.Desk, screens, layout);
                 break;
             case NewWindowAction.MoveToTv:
@@ -294,7 +294,7 @@ internal sealed partial class BridgeController
         {
             if (_rules.ShouldPullToTv(w, layout, TvMode, false, _movedByHand.Contains(w.Handle)) && MoveWindow(w, Side.Tv, screens, layout))
             {
-                _log.Write($"game/emulator window '{w.Title}' ({w.ExeName}) moved itself off the TV: put back");
+                _log.Write($"game/emulator window of {w.ExeName} moved itself off the TV: put back");
             }
         }
         WatchHomeWindows();
@@ -528,13 +528,13 @@ internal sealed partial class BridgeController
         foreach (WindowInfo w in _home.SatelliteWindows(windows, layout, gameOnTv))
         {
             if (SatellitePlacement.Target(w, layout) is ScreenRect target &&
-                Act($"move {_home.Name}'s window '{w.Title}' to the TV", () => WindowMover.SetBounds(w.Handle, target)))
+                Act($"move {_home.Name}'s window of {w.ExeName} to the TV", () => WindowMover.SetBounds(w.Handle, target)))
             {
-                _log.Write($"{_home.Name} window '{w.Title}' opened on another screen: moved to the TV");
+                _log.Write($"{_home.Name} window of {w.ExeName} opened on another screen: moved to the TV");
             }
             if (_focusedOnce.Add(w.Handle) && (overlay is null || overlay.Handle == w.Handle))
             {
-                Act($"focus {_home.Name}'s window '{w.Title}'", () => WindowCommands.Activate(w.Handle));
+                Act($"focus {_home.Name}'s window of {w.ExeName}", () => WindowCommands.Activate(w.Handle));
             }
         }
     }

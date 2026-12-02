@@ -245,7 +245,7 @@ public partial class App : Application
     /// <summary>"--splash-test": the loading screen on the TV for 8 s, and where Windows actually put it.</summary>
     private string SplashTest()
     {
-        AppSettings settings = new JsonFileStore<AppSettings>(_paths!.SettingsFile).Load().Value;
+        AppSettings settings = SettingsStore.Open(_paths!.SettingsFile).Load().Value;
         Theme.Apply(Resources, settings.Appearance);
         ScreenSnapshot screens = ScreenReader.Read();
         if (screens.ToLayout(settings.Tv.ScreenId, settings.Desk.MainScreenId).Tv is not DisplayScreen tv)
@@ -334,7 +334,7 @@ public partial class App : Application
     [
         new("TV", ["TV:"], () => new Ui.Pages.TvPage(d)),
         new("Sound", ["Sound:"], () => new Ui.Pages.SoundPage(d)),
-        new("Games", ["Games:"], () => new Ui.Pages.GamesPage(d)),
+        new("Games", ["Games:"], () => new Ui.Pages.GamesPage(d, () => _controller?.ForgetFullResolutionAnswers())),
         new("Console home", ["Launcher:"], () => new Ui.Pages.ConsoleHomePage(d)),
         new("Actions", ["Actions:"], () => new ActionsPage(d.Current.Actions, d.Current.Tv.Detection, HomeName(d.Current),
             a => d.Update(s => s with { Actions = a }))),

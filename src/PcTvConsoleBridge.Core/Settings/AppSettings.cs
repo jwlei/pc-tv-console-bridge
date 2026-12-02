@@ -36,7 +36,7 @@ public enum AudioBackend
 /// <summary>Everything the user can set. Stored as %APPDATA%\PcTvConsoleBridge\settings.json.</summary>
 public sealed record AppSettings
 {
-    public int Version { get; init; } = 1;
+    public int Version { get; init; } = SettingsMigrations.Current;
     public TvSettings Tv { get; init; } = new();
     public DeskSettings Desk { get; init; } = new();
     public SoundSettings Sound { get; init; } = new();
@@ -77,6 +77,10 @@ public sealed record TvSettings
     public string AdbViewerActivity { get; init; } = "";
 
     public int OffDelaySeconds { get; init; } = 10;
+
+    /// <summary>Stop adb's background service when the app exits (it otherwise keeps running; other Android tools
+    /// such as Android Studio start it again when they need it).</summary>
+    public bool StopAdbOnExit { get; init; } = true;
 }
 
 public sealed record DeskSettings
@@ -114,9 +118,22 @@ public sealed record GameSettings
     /// their game closed, so you land in the console home (<see cref="Games.GameLaunchers"/>).</summary>
     public IReadOnlyList<string> LauncherExes { get; init; } = [];
 
-    /// <summary>Games that would see a scaled-down TV (e.g. 1280×720 on a 4K TV at 300 %) get Windows' "high DPI
-    /// scaling: Application" setting, so they can use the TV's full resolution (from their next start).</summary>
-    public bool FullResolutionOnTv { get; init; } = true;
+    /// <summary>Games that would see a scaled-down TV (e.g. 1280×720 on a 4K TV at 300 %) can get Windows' "high DPI
+    /// scaling: Application" setting, so they use the TV's full resolution (from their next start). It also applies
+    /// at the desk, where their text may get smaller.</summary>
+    public FullResolutionMode FullResolution { get; init; } = FullResolutionMode.Ask;
+}
+
+public enum FullResolutionMode
+{
+    /// <summary>Never change a game's scaling setting.</summary>
+    Off,
+
+    /// <summary>Ask once per game.</summary>
+    Ask,
+
+    /// <summary>Change it without asking.</summary>
+    Automatic,
 }
 
 public sealed record LauncherSettings
@@ -183,8 +200,9 @@ public sealed record ControllerSettings
 public sealed record GeneralSettings
 {
     public bool StartWithWindows { get; init; } = true;
-    public string ToggleTvModeHotkey { get; init; } = "Alt+Shift+Oem102";
-    public string MoveWindowHotkey { get; init; } = "Alt+Oem102";
+    // Keys every keyboard layout has (the "<>" key exists only on European keyboards).
+    public string ToggleTvModeHotkey { get; init; } = "Ctrl+Alt+Shift+T";
+    public string MoveWindowHotkey { get; init; } = "Ctrl+Alt+Shift+M";
     public string MouseLockHotkey { get; init; } = "Alt+Shift+Z";
     public bool ShowNotifications { get; init; } = true;
 }
@@ -292,6 +310,10 @@ public static partial class SettingsValidator
             {
                 errors.Add($"Actions: \"{t.Title}\" has a choice that doesn't fit it.");
             }
+        }
+        if (!Enum.IsDefined(s.Games.FullResolution))
+        {
+            errors.Add("Games: unknown full-resolution choice.");
         }
         if (!Enum.IsDefined(s.Appearance.NotificationSize))
         {

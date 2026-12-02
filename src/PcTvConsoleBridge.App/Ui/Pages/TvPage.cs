@@ -106,6 +106,10 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
             learn.Margin = new Thickness(0, 6, 0, 0);
             learnRow.Children.Add(learn);
             detection.Children.Add(Kit.Row("PC input", learnRow, "Shows the TV which input is the PC, so other inputs don't count."));
+            detection.Children.Add(Kit.Switch("Stop adb when the app exits",
+                "adb keeps a small background service running (on this PC only, port 5037). Turn off if you use other Android tools " +
+                "and want it kept; they start it again when needed anyway.",
+                tv.StopAdbOnExit, v => Set(x => x with { Tv = x.Tv with { StopAdbOnExit = v } })));
         }
         if (tv.Detection != TvDetection.Manual)
         {

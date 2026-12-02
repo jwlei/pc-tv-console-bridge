@@ -19,6 +19,9 @@ public sealed record AppState
     /// <summary>Games the app gave the "full resolution" compatibility flag (full paths), so it can undo exactly those.</summary>
     public IReadOnlyList<string> FullResolutionExes { get; init; } = [];
 
+    /// <summary>Games the user said "no" to when asked about full resolution (full paths): not asked again.</summary>
+    public IReadOnlyList<string> FullResolutionDeclined { get; init; } = [];
+
     /// <summary>The user chose "Set up later": the first-run setup doesn't open by itself (tray → Set up… does).</summary>
     public bool SetupPostponed { get; init; }
 }

@@ -6,7 +6,7 @@ namespace PcTvConsoleBridge.App.Ui.Pages;
 
 /// <summary>Settings → Games: which programs count as games (folders), games' own launchers, ignored programs, and full
 /// resolution on the TV.</summary>
-internal sealed class GamesPage(SettingsDraft draft) : SettingsPageBase(draft)
+internal sealed class GamesPage(SettingsDraft draft, Action? forgetAnswers = null) : SettingsPageBase(draft)
 {
     private IReadOnlyList<string>? _found;
 
@@ -49,12 +49,33 @@ internal sealed class GamesPage(SettingsDraft draft) : SettingsPageBase(draft)
             Kit.ListEditor(g.IgnoredExes, l => Set(x => x with { Games = x.Games with { IgnoredExes = l } }), "Add a program, e.g. crashhandler.exe",
                 pickToAdd: () => PickProgram("Choose the program to ignore"), check: CheckProgram)));
 
-        Root.Children.Add(Kit.Card("Full resolution on the TV", null,
-            Kit.Switch("Let games use the TV's full resolution",
-                "Games that would only see a scaled-down TV (e.g. 1280×720 on a 4K TV at 300 % scaling) get Windows' " +
-                "\"high DPI scaling: Application\" setting; they use it from their next start. Turning this off removes it again " +
-                "from the games the app changed.",
-                g.FullResolutionOnTv, v => Set(x => x with { Games = x.Games with { FullResolutionOnTv = v } }))));
+        var full = new System.Windows.Controls.StackPanel();
+        full.Children.Add(Kit.Choices(
+            [
+                (FullResolutionMode.Ask, "Ask for each game", true),
+                (FullResolutionMode.Automatic, "Automatic", true),
+                (FullResolutionMode.Off, "Off", true),
+            ],
+            g.FullResolution, m => Set(x => x with { Games = x.Games with { FullResolution = m } }), "Full resolution on the TV"));
+        full.Children.Add(Kit.Muted(
+            "Games that only see a scaled-down TV (e.g. 1280×720 on a 4K TV at 300 % scaling) can get Windows' \"high DPI scaling: " +
+            "Application\" setting, so they use the TV's full resolution from their next start. It also applies at the desk, where " +
+            "their text may get smaller. Choosing Off removes it again from the games the app changed.", 11, new System.Windows.Thickness(0, 6, 0, 0)));
+        if (g.FullResolution == FullResolutionMode.Ask && forgetAnswers is not null)
+        {
+            System.Windows.Controls.Button? forget = null;
+            forget = Kit.SmallButton("Ask again for games I said no to", () =>
+            {
+                forgetAnswers();
+                int at = full.Children.IndexOf(forget);
+                full.Children.RemoveAt(at);
+                full.Children.Insert(at, Kit.Muted("Done: those games will be asked about again.", 11, new System.Windows.Thickness(0, 8, 0, 0)));
+            });
+            forget.Margin = new System.Windows.Thickness(0, 8, 0, 0);
+            forget.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
+            full.Children.Add(forget);
+        }
+        Root.Children.Add(Kit.Card("Full resolution on the TV", null, full));
     }
 
     /// <summary>Only the file name is kept: the same game may live in another folder later.</summary>

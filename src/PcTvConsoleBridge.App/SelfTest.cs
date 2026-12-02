@@ -32,11 +32,12 @@ internal static class SelfTest
         Line("PC-TV Console Bridge self-test (read-only)");
         Line();
 
-        var settingsStore = new JsonFileStore<AppSettings>(paths.SettingsFile);
+        var settingsStore = SettingsStore.Open(paths.SettingsFile);
         (AppSettings settings, LoadOutcome outcome) = settingsStore.Load();
         Line($"Settings: {paths.SettingsFile} ({outcome switch
         {
             LoadOutcome.Loaded => "loaded",
+            LoadOutcome.Upgraded => "upgraded from an older version",
             LoadOutcome.Missing => "not created yet, using defaults",
             _ => "was broken: set aside, using defaults",
         }})");
@@ -183,7 +184,7 @@ internal static class SelfTest
     /// </summary>
     public static string RunSoundTest(AppPaths paths)
     {
-        AppSettings settings = new JsonFileStore<AppSettings>(paths.SettingsFile).Load().Value;
+        AppSettings settings = SettingsStore.Open(paths.SettingsFile).Load().Value;
         string? target = settings.Sound.TvDeviceId.Length > 0
             ? settings.Sound.TvDeviceId
             : AudioDevices.ListOutputs().FirstOrDefault(d => !d.IsDefault)?.Id;

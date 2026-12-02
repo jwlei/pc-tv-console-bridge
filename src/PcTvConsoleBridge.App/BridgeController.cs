@@ -14,6 +14,7 @@ using PcTvConsoleBridge.Platform.Audio;
 using PcTvConsoleBridge.Platform.Games;
 using PcTvConsoleBridge.Platform.Input;
 using PcTvConsoleBridge.Platform.Launchers;
+using PcTvConsoleBridge.Platform.Processes;
 using PcTvConsoleBridge.Platform.Screens;
 using PcTvConsoleBridge.Platform.Tv;
 using PcTvConsoleBridge.Platform.Windows;
@@ -61,7 +62,7 @@ internal sealed partial class BridgeController : IDisposable
         _ui = ui;
         _notify = notify;
         _preview = preview;
-        _settingsStore = new JsonFileStore<AppSettings>(paths.SettingsFile);
+        _settingsStore = SettingsStore.Open(paths.SettingsFile);
         _stateStore = new JsonFileStore<AppState>(paths.StateFile);
         _mouseTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = GuideInterval };
         _mouseTimer.Tick += (_, _) => EnforceMouseLock();
@@ -589,5 +590,18 @@ internal sealed partial class BridgeController : IDisposable
         (_audio as IDisposable)?.Dispose();
         _splash?.Close();
         _stop.Dispose();
+        StopAdbIfAsked();
+    }
+
+    /// <summary>adb leaves its background service running after "adb connect": stopped on exit unless the user wants it kept.</summary>
+    private void StopAdbIfAsked()
+    {
+        TvSettings tv = _settings.Tv;
+        if (tv.Detection != TvDetection.AndroidTvAdb || !tv.StopAdbOnExit || _preview || SafeProcess.CheckExe(tv.AdbPath) is not null)
+        {
+            return;
+        }
+        ProcessResult r = SafeProcess.Run(tv.AdbPath, ["kill-server"], TimeSpan.FromSeconds(5));
+        _log.Write(r.ExitCode == 0 ? "adb's background service stopped" : $"couldn't stop adb's background service ({r.ExitCode})");
     }
 }

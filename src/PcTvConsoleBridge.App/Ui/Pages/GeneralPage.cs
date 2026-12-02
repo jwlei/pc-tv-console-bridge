@@ -21,7 +21,7 @@ internal sealed class GeneralPage(SettingsDraft draft, AppPaths paths, Action ru
             Kit.Switch("Show notifications", "Small messages at the bottom right of your desk screen.", g.ShowNotifications,
                 v => Set(x => x with { General = x.General with { ShowNotifications = v } }))));
 
-        Root.Children.Add(Kit.Card("Hotkeys", "Format: Alt+Shift+T, Ctrl+Alt+F9, Win+F12… (Oem102 is the < key left of Z on many keyboards). " +
+        Root.Children.Add(Kit.Card("Hotkeys", "Format: Ctrl+Alt+Shift+T, Alt+F9, Win+F12… (Oem102 is the < key left of Z, only on European keyboards). " +
                                               "Leave empty for none. A hotkey another program already uses can't be taken.",
             HotkeyRow("TV mode on/off", g.ToggleTvModeHotkey, v => x => x with { General = x.General with { ToggleTvModeHotkey = v } }),
             HotkeyRow("Move window to TV / desk", g.MoveWindowHotkey, v => x => x with { General = x.General with { MoveWindowHotkey = v } }),
