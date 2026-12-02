@@ -18,7 +18,7 @@ internal sealed partial class TrayIcon : IDisposable
 
     public TrayIcon(AppearanceSettings appearance, Action openMenu)
     {
-        _icon = new Forms.NotifyIcon { Visible = false, Text = "PC-TV Console Bridge" };
+        _icon = new Forms.NotifyIcon { Visible = false, Text = "PlayBridge" };
         Apply(appearance);
         _icon.Visible = true;
         _icon.MouseUp += (_, e) =>

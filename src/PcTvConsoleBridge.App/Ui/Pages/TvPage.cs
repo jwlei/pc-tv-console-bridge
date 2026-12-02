@@ -85,7 +85,7 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
                     else
                     {
                         MessageBox.Show(Window.GetWindow(this), "adb.exe wasn't found. Download Android platform-tools, unzip them, then use Browse.",
-                            "PC-TV Console Bridge");
+                            "PlayBridge");
                     }
                 }),
                 Kit.SmallButton("Browse…", () =>

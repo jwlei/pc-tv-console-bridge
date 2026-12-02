@@ -21,7 +21,7 @@ internal sealed partial class TrayMenuWindow : Window
     public TrayMenuWindow(string status, IReadOnlyList<MenuEntry> entries)
     {
         InitializeComponent();
-        Header.Text = Text.Spaced("PC-TV Console Bridge");
+        Header.Text = Text.Spaced("PlayBridge");
         Status.Text = status;
         foreach (MenuEntry e in entries)
         {

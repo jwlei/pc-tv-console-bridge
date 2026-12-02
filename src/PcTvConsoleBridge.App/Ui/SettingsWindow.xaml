@@ -2,7 +2,7 @@
 <Window x:Class="PcTvConsoleBridge.App.Ui.SettingsWindow" x:ClassModifier="internal"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Settings - PC-TV Console Bridge"
+        Title="Settings - PlayBridge"
         WindowStyle="None" AllowsTransparency="True" Background="Transparent"
         ResizeMode="NoResize" ShowInTaskbar="True" Width="1100" SizeToContent="Height"
         WindowStartupLocation="CenterScreen">

@@ -30,5 +30,5 @@ Unsigned releases make Windows SmartScreen warn about an "unrecognised app". Fre
 ## Checks before tagging
 
 - CI and CodeQL are green on `main`.
-- `PcTvConsoleBridge.exe --selftest` on a real setup.
+- `PlayBridge.exe --selftest` on a real setup.
 - No personal data in the repository (IPs, host names, hardware IDs, user paths).

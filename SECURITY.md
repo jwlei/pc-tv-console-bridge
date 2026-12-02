@@ -17,7 +17,7 @@ prefer otherwise.
   Google's `adb.exe`, which runs a small background service that listens on this PC only (127.0.0.1:5037); the app
   stops it when it exits (Settings → TV, on by default).
 - Starts programs only from paths you configured, without a command shell, and passes each argument separately.
-- Stores settings and logs under `%APPDATA%\PcTvConsoleBridge`. Logs record decisions and program names, never what
+- Stores settings and logs under `%APPDATA%\PlayBridge`. Logs record decisions and program names, never what
   you type or window titles (which can contain private document or page names).
 - Release builds are made by GitHub Actions from this repository's code (`.github/workflows/release.yml`) and come
   with SHA-256 checksums (`SHA256SUMS.txt`) and a GitHub build attestation

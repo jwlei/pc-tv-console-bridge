@@ -68,7 +68,7 @@ internal static class SupportTools
             File.Delete(target);
         }
         using ZipArchive zip = ZipFile.Open(target, ZipArchiveMode.Create);
-        Add(zip, "about.txt", $"PC-TV Console Bridge {Version}\nWindows {Environment.OSVersion.Version}\n" +
+        Add(zip, "about.txt", $"PlayBridge {Version}\nWindows {Environment.OSVersion.Version}\n" +
                               "Replaced before saving: IP and network addresses, the TV's name, screen IDs, your user name, " +
                               "window titles and keys. Kept (needed to find problems): program names and folder paths.\n");
         Add(zip, "selftest.txt", redactor.Clean(SelfTest.Run(paths)));
@@ -114,7 +114,7 @@ internal static class SupportTools
     {
         // A generic product name only: nothing about the user or their PC is sent.
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(10) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("PcTvConsoleBridge-UpdateCheck");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("PlayBridge-UpdateCheck");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return http;
     }

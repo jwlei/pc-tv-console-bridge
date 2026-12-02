@@ -50,9 +50,9 @@ jobs:
         shell: pwsh
         run: |
           dotnet publish src/PcTvConsoleBridge.App -c Release -r ${{ matrix.rid }} -p:Version=${{ steps.version.outputs.version }} -o publish
-          $name = "PcTvConsoleBridge-${{ steps.version.outputs.version }}-${{ matrix.rid }}.exe"
+          $name = "PlayBridge-${{ steps.version.outputs.version }}-${{ matrix.rid }}.exe"
           New-Item -ItemType Directory -Force dist | Out-Null
-          Move-Item publish/PcTvConsoleBridge.exe "dist/$name"
+          Move-Item publish/PlayBridge.exe "dist/$name"
 
       # Code signing (optional): when the project is accepted by the SignPath Foundation, sign dist/*.exe here before
       # the attestation. See docs/RELEASING.md.

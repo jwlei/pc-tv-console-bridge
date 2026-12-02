@@ -1,8 +1,9 @@
-# PC–TV Console Bridge
+# PlayBridge
 
 Turn the TV connected to your Windows PC into a game console, while the PC at your desk stays yours.
+(Formerly "PC–TV Console Bridge"; settings from that name are moved over automatically.)
 
-PC–TV Console Bridge is a small tray app. It notices when your TV is actually showing the PC, and then:
+PlayBridge is a small tray app. It notices when your TV is actually showing the PC, and then:
 
 - sends your games, emulators and your **console home** (Playnite, Steam Big Picture or another launcher) to the TV,
 - plays their **sound on the TV** while your desk keeps its own sound,
@@ -56,10 +57,10 @@ console home.
 
 ## Install
 
-1. Download `PcTvConsoleBridge-<version>-win-x64.exe` (or `-win-arm64.exe`) from
+1. Download `PlayBridge-<version>-win-x64.exe` (or `-win-arm64.exe`) from
    [Releases](https://github.com/jwlei/pc-tv-console-bridge/releases).
 2. Optional but recommended: check the download (see [Security and privacy](#security-and-privacy)).
-3. Put it in a folder of its own, for example `%LOCALAPPDATA%\Programs\PcTvConsoleBridge\`, and start it.
+3. Put it in a folder of its own, for example `%LOCALAPPDATA%\Programs\PlayBridge\`, and start it.
 
 Windows SmartScreen may warn about an "unrecognised app" until the release is code-signed: choose **More info → Run
 anyway** after checking the download. The app runs with your normal rights; it never asks for administrator rights.
@@ -139,7 +140,7 @@ launcher* (Settings → Games) and the app closes it after the game, so you land
 
 | Command | What |
 |---|---|
-| `--selftest` | Checks screens, TV detection, sound, controllers and more, read-only. Pipe it: `PcTvConsoleBridge.exe --selftest \| more` |
+| `--selftest` | Checks screens, TV detection, sound, controllers and more, read-only. Pipe it: `PlayBridge.exe --selftest \| more` |
 | `--sound-test` | Tests per-app sound on the app's own process only. |
 | `--bug-report <file.zip>` | Self-test, logs and settings with personal details removed, for an issue. |
 | `--exit` | Closes the running copy cleanly (before an update). |
@@ -161,7 +162,7 @@ launcher* (Settings → Games) and the app closes it after the game, so you land
 ## Troubleshooting
 
 1. **Settings → TV → Test now** and **Settings → General → Run self-test** say what works and what doesn't.
-2. The log: tray menu → **Open log** (`%APPDATA%\PcTvConsoleBridge\logs\bridge.log`). It records decisions and
+2. The log: tray menu → **Open log** (`%APPDATA%\PlayBridge\logs\bridge.log`). It records decisions and
    program names, never what you type or window titles.
 
 | Problem | Try |
@@ -178,13 +179,13 @@ Reporting a bug: Settings → General → **Save a bug report file…** and atta
 
 ## Uninstall
 
-Settings → General → **Undo all changes and exit** (or `PcTvConsoleBridge.exe --uninstall`) removes:
+Settings → General → **Undo all changes and exit** (or `PlayBridge.exe --uninstall`) removes:
 
 - the start-with-Windows entry,
 - the full-resolution setting it gave games,
 - every program's own sound output (like the Reset button in Windows' *App volume and device preferences*),
 - adb's background service,
-- optionally your settings and logs (`%APPDATA%\PcTvConsoleBridge`).
+- optionally your settings and logs (`%APPDATA%\PlayBridge`).
 
 Then delete the program's folder. Not undone: Playnite's own Fullscreen screen and filter settings, and the TV's
 permission for this PC (TV → Developer options → *Revoke USB debugging authorisations*).
@@ -201,17 +202,17 @@ permission for this PC (TV → Developer options → *Revoke USB debugging autho
 - Releases are built by GitHub Actions from this repository, with SHA-256 checksums and a build attestation:
 
   ```powershell
-  gh attestation verify PcTvConsoleBridge-1.0.0-win-x64.exe --repo jwlei/pc-tv-console-bridge
-  Get-FileHash PcTvConsoleBridge-1.0.0-win-x64.exe   # compare with SHA256SUMS.txt
+  gh attestation verify PlayBridge-1.0.0-win-x64.exe --repo jwlei/pc-tv-console-bridge
+  Get-FileHash PlayBridge-1.0.0-win-x64.exe   # compare with SHA256SUMS.txt
   ```
 
 See [SECURITY.md](SECURITY.md) to report a problem.
 
 ## Translations
 
-The app is in English. Translations are JSON files: run `PcTvConsoleBridge.exe --export-strings de.json`, fill in
+The app is in English. Translations are JSON files: run `PlayBridge.exe --export-strings de.json`, fill in
 the empty values (keep `{0}`-style placeholders), and put the file in a `lang` folder next to the program or in
-`%APPDATA%\PcTvConsoleBridge\lang\`. Choose it in Settings → General → Language. Pull requests with translations are
+`%APPDATA%\PlayBridge\lang\`. Choose it in Settings → General → Language. Pull requests with translations are
 welcome.
 
 ## Building from source
@@ -219,7 +220,7 @@ welcome.
 ```powershell
 dotnet build PcTvConsoleBridge.slnx -c Release
 dotnet test  PcTvConsoleBridge.slnx -c Release
-dotnet publish src/PcTvConsoleBridge.App -c Release -o publish             # -> publish\PcTvConsoleBridge.exe (x64)
+dotnet publish src/PcTvConsoleBridge.App -c Release -o publish             # -> publish\PlayBridge.exe (x64)
 dotnet publish src/PcTvConsoleBridge.App -c Release -r win-arm64 -o publish-arm64
 ```
 

@@ -18,7 +18,7 @@ using PcTvConsoleBridge.Platform.Windows;
 namespace PcTvConsoleBridge.App;
 
 /// <summary>
-/// "PcTvConsoleBridge.exe --selftest": prints what the app sees and exits. Read-only: moves nothing, routes no
+/// "PlayBridge.exe --selftest": prints what the app sees and exits. Read-only: moves nothing, routes no
 /// sound, doesn't touch a running copy.
 /// </summary>
 internal static class SelfTest
@@ -29,7 +29,7 @@ internal static class SelfTest
         void Line(string s = "") => o.AppendLine(s);
         static string R(ScreenRect r) => string.Create(CultureInfo.InvariantCulture, $"{r.Width}x{r.Height} at {r.Left},{r.Top}");
 
-        Line("PC-TV Console Bridge self-test (read-only)");
+        Line("PlayBridge self-test (read-only)");
         Line();
 
         var settingsStore = SettingsStore.Open(paths.SettingsFile);
@@ -215,7 +215,7 @@ internal static class SelfTest
         }
         using var session = new SilentAudioSession();   // Windows only routes processes with an audio session
         uint me = (uint)Environment.ProcessId;
-        string exe = System.IO.Path.GetFileName(Environment.ProcessPath ?? "PcTvConsoleBridge.exe");
+        string exe = System.IO.Path.GetFileName(Environment.ProcessPath ?? "PlayBridge.exe");
         int set = native.Route(exe, target);
         int setResult = native.LastResult;
         string? readBack = native.GetForProcess(me);
@@ -246,7 +246,7 @@ internal static class SelfTest
             return native.Problem + " Choose svcl instead.";
         }
         using var session = new SilentAudioSession();
-        string exe = System.IO.Path.GetFileName(Environment.ProcessPath ?? "PcTvConsoleBridge.exe");
+        string exe = System.IO.Path.GetFileName(Environment.ProcessPath ?? "PlayBridge.exe");
         int set = native.Route(exe, target);
         string? back = native.GetForProcess((uint)Environment.ProcessId);
         native.Route(exe, null);

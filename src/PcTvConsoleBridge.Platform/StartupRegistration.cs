@@ -6,7 +6,8 @@ namespace PcTvConsoleBridge.Platform;
 public static class StartupRegistration
 {
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
-    private const string ValueName = "PcTvConsoleBridge";
+    private const string ValueName = "PlayBridge";
+    private const string LegacyValueName = "PcTvConsoleBridge";   // before the rename
 
     /// <summary>A build output (…\bin\Debug|Release\…) is a developer copy: it never registers itself.</summary>
     public static bool IsDevelopmentCopy(string exePath) =>
@@ -22,6 +23,7 @@ public static class StartupRegistration
             return "start with Windows: skipped (development copy)";
         }
         using RegistryKey key = Registry.CurrentUser.CreateSubKey(RunKey, writable: true);
+        key.DeleteValue(LegacyValueName, throwOnMissingValue: false);
         string wanted = "\"" + exePath + "\"";
         string? current = key.GetValue(ValueName) as string;
         if (enabled && current != wanted)
@@ -41,11 +43,9 @@ public static class StartupRegistration
     public static bool Remove()
     {
         using RegistryKey? key = Registry.CurrentUser.OpenSubKey(RunKey, writable: true);
-        if (key?.GetValue(ValueName) is null)
-        {
-            return false;
-        }
-        key.DeleteValue(ValueName, throwOnMissingValue: false);
-        return true;
+        bool had = key?.GetValue(ValueName) is not null || key?.GetValue(LegacyValueName) is not null;
+        key?.DeleteValue(ValueName, throwOnMissingValue: false);
+        key?.DeleteValue(LegacyValueName, throwOnMissingValue: false);
+        return had;
     }
 }

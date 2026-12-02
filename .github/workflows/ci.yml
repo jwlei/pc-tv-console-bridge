@@ -40,6 +40,6 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: PcTvConsoleBridge-${{ github.sha }}
-          path: publish/PcTvConsoleBridge.exe
+          name: PlayBridge-${{ github.sha }}
+          path: publish/PlayBridge.exe
           retention-days: 14

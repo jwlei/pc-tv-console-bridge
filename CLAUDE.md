@@ -1,4 +1,4 @@
-# PC–TV Console Bridge — development context
+# PlayBridge — development context
 
 A Windows tray app that makes a TV on the PC's HDMI output behave like a game console while the desk PC stays
 usable. It detects when the TV is actually showing the PC, sends games/emulators/the "console home" (Playnite first,
@@ -10,6 +10,11 @@ script into a C#/.NET 10 WPF tray app, in phases (below). The owner's machine de
 (git-ignored). **Never put the owner's IPs, host names, hardware IDs, device names, paths or Playnite IDs in
 committed files** — they belong in the user's `settings.json` only.
 
+**Name**: the app is **PlayBridge** (exe `PlayBridge.exe`, data `%APPDATA%\PlayBridge`, Run value `PlayBridge`,
+mutex/events `Local\PlayBridge-…`), renamed from "PC–TV Console Bridge" on 2026-12-02. Code namespaces, projects
+and the repo keep `PcTvConsoleBridge` / `pc-tv-console-bridge`. `AppIdentity.DataFolder` moves the old
+`%APPDATA%\PcTvConsoleBridge` folder over once; `StartupRegistration` removes the old Run value.
+
 ## Files
 
 | Path | What |
@@ -17,7 +22,7 @@ committed files** — they belong in the user's `settings.json` only.
 | `PcTvConsoleBridge.slnx` | Solution. `Directory.Build.props` (shared settings, warnings = errors), `Directory.Packages.props` (all NuGet versions), `global.json` (SDK 10.0.1xx+). |
 | `src/PcTvConsoleBridge.Core/` | Decision logic only, no Windows APIs → fully unit-tested. |
 | `src/PcTvConsoleBridge.Platform/` | Thin Windows layer: screens by hardware ID, window snapshots/moves/events, XInput Guide, per-app sound (native + svcl), `SafeProcess`, game-folder finder. |
-| `src/PcTvConsoleBridge.App/` | WPF tray app (`PcTvConsoleBridge.exe`): UI, theme (`Theme/Colors.xaml`), `--selftest`, `--sound-test`, `--icon-sheet <png>`, `--render-ui <folder>` (renders windows to PNG offscreen — use it to *see* UI changes). |
+| `src/PcTvConsoleBridge.App/` | WPF tray app (`PlayBridge.exe`): UI, theme (`Theme/Colors.xaml`), `--selftest`, `--sound-test`, `--icon-sheet <png>`, `--render-ui <folder>` (renders windows to PNG offscreen — use it to *see* UI changes). |
 | `tests/PcTvConsoleBridge.Core.Tests/` | xUnit tests for Core. |
 | `src/tv-mode.ahk` + `.ini` | **Private, git-ignored.** The legacy AutoHotkey script that still runs the owner's TV daily (started at logon by `Startup\TV Mode.lnk` → this path). Reference implementation for the port; retired at phase 4. |
 | `design/loading-screen/` | Loading-screen designs. Chosen: `LightSweepEta.dc.html` — also the source of the whole UI style. |
@@ -32,8 +37,8 @@ committed files** — they belong in the user's `settings.json` only.
 - Publish the single exe: `dotnet publish src/PcTvConsoleBridge.App -c Release -o publish`.
 - Self-test (read-only, safe next to a running copy): `& <exe> --selftest | Out-String` (pipe it: it's a windowed exe).
   `--sound-test` checks per-app routing on the app's own process only (set → read back → clear).
-  Exe: `src/PcTvConsoleBridge.App/bin/Release/net10.0-windows10.0.19041.0/win-x64/PcTvConsoleBridge.exe`.
-- Settings: `%APPDATA%\PcTvConsoleBridge\settings.json` (the owner's was hand-made from the AHK values on 2026-12-02),
+  Exe: `src/PcTvConsoleBridge.App/bin/Release/net10.0-windows10.0.19041.0/win-x64/PlayBridge.exe`.
+- Settings: `%APPDATA%\PlayBridge\settings.json` (the owner's was hand-made from the AHK values on 2026-12-02),
   `state.json`, `logs\bridge.log`.
 - The owner tests on the real TV; ask them to do the physical step (switch input, press Xbox button) and read the log.
 - Owner preferences: finish with a short "What I found / What I did / What to learn" summary; never leave background
@@ -56,17 +61,17 @@ Phases, each ends with a test on the owner's TV:
 3. Detectors (`ITvDetector`: AndroidTvAdb / PingOnly / Manual) + tray menu. **(done, awaiting the owner's TV test)**
    `BridgeController` (App) runs the TV check (3 s) and Guide loop (100 ms) off the UI thread, decisions on the UI
    thread. **Preview mode**: window/sound/console-home actions only log `[preview] would …` while the AHK script still
-   does them — compare `%APPDATA%\PcTvConsoleBridge\logs\bridge.log` with `%TEMP%\tv-mode.log`. Tray menu, toasts:
+   does them — compare `%APPDATA%\PlayBridge\logs\bridge.log` with `%TEMP%\tv-mode.log`. Tray menu, toasts:
    WPF windows in the splash style (`Ui/`); tray icon drawn at runtime (TV outline, filled = TV mode on).
 4. `PlayniteProfile` (`ILauncherProfile`) with full parity → retire the AHK script. **(built 2026-12-02)**
    `IConsoleHome` (Core/Launchers) + `PlayniteRules`/`PlayniteConfig` (pure, tested) + `PlayniteHome` (Platform).
    `BridgeController` is split: `.cs` (detection, TV mode, toggles, state), `.Windows.cs` (moves, new windows,
    keep-active, console home, loading screen), `.Sound.cs`. `--preview` = log-only. `--import-legacy <tv-mode.ini>`
    merged the AHK's spots/routes into state.json.
-   **Live copy**: `%LOCALAPPDATA%\Programs\PcTvConsoleBridge\PcTvConsoleBridge.exe` (published; registers itself
-   in HKCU Run). Update it: `& "$env:LOCALAPPDATA\Programs\PcTvConsoleBridge\PcTvConsoleBridge.exe" --exit` (closes
+   **Live copy**: `%LOCALAPPDATA%\Programs\PlayBridge\PlayBridge.exe` (published; registers itself
+   in HKCU Run). Update it: `& "$env:LOCALAPPDATA\Programs\PlayBridge\PlayBridge.exe" --exit` (closes
    the running copy cleanly and waits) → `dotnet publish src/PcTvConsoleBridge.App -c Release -o
-   "$env:LOCALAPPDATA\Programs\PcTvConsoleBridge"` → start it. Dev builds in bin\ never register for start-up.
+   "$env:LOCALAPPDATA\Programs\PlayBridge"` → start it. Dev builds in bin\ never register for start-up.
    The AHK script was deleted on 2026-12-02 (backup: Documents\pc-tv-console-bridge-legacy-script-backup.zip);
    `Startup\Playnite Guide.ahk.lnk.disabled` = the owner's old Guide-button script, disabled (it conflicted).
 5. Settings window, first-run wizard, import of the owner's current values. **(built 2026-12-02)**
@@ -172,7 +177,7 @@ from a game, game launchers), `.Sound.cs`, `.Session.cs` (pause, sleep); separat
 `FullResolutionService`, `DisplayOptionsService`, `UndoChanges`, `SupportTools`. **Translations** (gettext-style, Core `Localization`, tested): the English
 text is the key; `Tr()` is applied in UiKit (cards, rows, switches, choices, buttons, muted/body text), Actions and
 Appearance pages, tray menu, page names, setup steps, notifications and the default loading-screen texts. Files:
-`lang\<code>.json` next to the exe or in %APPDATA%\PcTvConsoleBridge\lang; `General.Language` ("" = Windows'
+`lang\<code>.json` next to the exe or in %APPDATA%\PlayBridge\lang; `General.Language` ("" = Windows'
 language). `--export-strings <file> [--language xx]` renders every window offscreen and writes all texts seen
 (check it for device names before sharing: the Sound page lists real outputs); `--render-ui … --language xx`.
 New UI text: pass it through the kit (or `Tr`), and use `Tr("… {0} …", value)` for texts with values. Skipped by the owner: status page, several TVs/rooms.

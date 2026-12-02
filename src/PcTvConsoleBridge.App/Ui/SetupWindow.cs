@@ -57,7 +57,7 @@ internal sealed class SetupWindow : Window
                 _later?.Invoke();
             }
         };
-        Title = "Set up - PC-TV Console Bridge";
+        Title = "Set up - PlayBridge";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
         Background = System.Windows.Media.Brushes.Transparent;
@@ -216,7 +216,7 @@ internal sealed class SetupWindow : Window
     {
         var p = new StackPanel();
         p.Children.Add(_kit.Card("Welcome", null,
-            _kit.Body("PC-TV Console Bridge turns the TV on your PC's HDMI output into a game console, while your desk stays yours."),
+            _kit.Body("PlayBridge turns the TV on your PC's HDMI output into a game console, while your desk stays yours."),
             _kit.Muted("When the TV shows the PC, your games, emulators and console home (Playnite, Steam Big Picture …) go to the TV with their sound. " +
                        "When it switches away, everything comes back to your desk.", 12, new Thickness(0, 8, 0, 0)),
             _kit.Muted("This takes a couple of minutes: which screen is the TV, how the app can tell it shows the PC, where sound " +

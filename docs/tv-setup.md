@@ -1,6 +1,6 @@
 # Setting up your TV
 
-PC–TV Console Bridge needs to know **when the TV is showing the PC**. HDMI can't tell (TVs keep the connection
+PlayBridge needs to know **when the TV is showing the PC**. HDMI can't tell (TVs keep the connection
 alive when they're off or on another input), so the app asks the TV over your home network, or over HDMI-CEC.
 
 Pick the section for your TV. Settings → TV → **Test now** tells you whether it works.

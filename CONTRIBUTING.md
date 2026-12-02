@@ -6,7 +6,7 @@ are all welcome.
 ## Reporting a bug
 
 Use the [bug report form](https://github.com/jwlei/pc-tv-console-bridge/issues/new/choose) and attach the file from
-Settings → General → **Save a bug report file…** (or `PcTvConsoleBridge.exe --bug-report report.zip`). It contains the
+Settings → General → **Save a bug report file…** (or `PlayBridge.exe --bug-report report.zip`). It contains the
 self-test, logs and settings with IP and network addresses, the TV's name, screen IDs, your user name, window titles
 and keys removed; program names and folder paths stay. Have a look before you attach it.
 
@@ -31,7 +31,7 @@ Guidelines:
 - **Settings**: a renamed or reshaped setting needs a step in `SettingsMigrations` (with a test).
 - **UI text** goes through the UI kit or `Localization.Tr(...)` so it can be translated; texts with values use
   `Tr("Starting {0}", name)`.
-- Look at your UI change: `PcTvConsoleBridge.exe --render-ui out` and open the PNG files.
+- Look at your UI change: `PlayBridge.exe --render-ui out` and open the PNG files.
 
 ## Building and testing
 
@@ -42,6 +42,6 @@ dotnet test tests/PcTvConsoleBridge.Core.Tests -c Release --filter "FullyQualifi
 
 ## Translations
 
-`PcTvConsoleBridge.exe --export-strings xx.json` writes every text with an empty translation. Fill them in (keep
+`PlayBridge.exe --export-strings xx.json` writes every text with an empty translation. Fill them in (keep
 `{0}` placeholders and leave out anything that is a device or program name), save it as `lang/<code>.json` and open a
 pull request.

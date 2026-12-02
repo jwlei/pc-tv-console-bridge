@@ -9,7 +9,7 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!-- WFO0003 wants WinForms' own DPI setting; this is a WPF app: per-monitor DPI stays in app.manifest. -->
     <NoWarn>$(NoWarn);WFO0003</NoWarn>
-    <AssemblyName>PcTvConsoleBridge</AssemblyName>
+    <AssemblyName>PlayBridge</AssemblyName>
     <RootNamespace>PcTvConsoleBridge.App</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
 
