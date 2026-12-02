@@ -158,6 +158,7 @@ internal sealed partial class BridgeController
             if (onTv && w.IsMainWindow && !w.IsMinimized && _rules.Games.IsGame(w.ExePath))
             {
                 EnsureFullResolution(w, screens);
+                _gameWindowsOnTv[w.Handle] = w.ProcessId;
             }
         }
     }
@@ -215,6 +216,10 @@ internal sealed partial class BridgeController
 
     private void Forget(nint hwnd)
     {
+        if (_gameWindowsOnTv.Remove(hwnd, out int gamePid))
+        {
+            OnGameWindowClosed(gamePid);
+        }
         _movedByHand.Remove(hwnd);
         _reported.Remove(hwnd);
         _focusedOnce.Remove(hwnd);
@@ -309,7 +314,7 @@ internal sealed partial class BridgeController
         bool starting = await _home.OpenAsync(TvScreenIndex(), _stop.Token);
         if (starting && TvMode)
         {
-            ShowSplash($"Starting {_home.Name}");
+            ShowSplash(SplashMode.Start);
         }
     }
 
@@ -439,18 +444,37 @@ internal sealed partial class BridgeController
         }
     }
 
-    // ---------- loading screen ----------
+    // ---------- loading screens ----------
 
-    private void ShowSplash(string title)
+    private enum SplashMode
     {
-        if (Layout().Tv is not DisplayScreen tv)
+        Start,
+        Return,
+    }
+
+    private static readonly TimeSpan ReturnSplashTimeout = TimeSpan.FromSeconds(20);
+    private SplashMode _splashMode;
+
+    /// <summary>"Starting Playnite" (a real start) or "Back to Playnite" (a game on the TV just closed).</summary>
+    private void ShowSplash(SplashMode mode)
+    {
+        if (_home is null || Layout().Tv is not DisplayScreen tv)
+        {
+            return;
+        }
+        bool wanted = mode == SplashMode.Start ? _settings.Launcher.LoadingScreenOnStart : _settings.Launcher.LoadingScreenOnReturn;
+        if (!wanted)
         {
             return;
         }
         _splash ??= new TvSplashWindow();
         _splashFailed = false;
-        _log.Write(_splash.ShowOn(tv.Bounds, "Let's play", title, progress: true)
-            ? $"loading screen on the TV ({tv.Bounds.Width}x{tv.Bounds.Height} at {tv.Bounds.Left},{tv.Bounds.Top})"
+        _splashMode = mode;
+        (string title, string sub, TimeSpan expected) = mode == SplashMode.Start
+            ? ("Let's play", $"Starting {_home.Name}", TimeSpan.FromSeconds(10))
+            : ("Let's play", $"Back to {_home.Name}", TimeSpan.FromSeconds(4));
+        _log.Write(_splash.ShowOn(tv.Bounds, title, sub, progress: true, expected)
+            ? $"loading screen ({(mode == SplashMode.Start ? "start" : "back from a game")}) on the TV ({tv.Bounds.Width}x{tv.Bounds.Height} at {tv.Bounds.Left},{tv.Bounds.Top})"
             : "loading screen: Windows wouldn't place it exactly on the TV, so it isn't shown");
     }
 
@@ -467,6 +491,17 @@ internal sealed partial class BridgeController
     {
         if (_splash is not { IsVisible: true } || _home is null)
         {
+            return;
+        }
+        if (_splashMode == SplashMode.Return)
+        {
+            // Back to the console home: done when it is in front, when another game opens on the TV, or after 20 s.
+            bool homeInFront = _windows.Read(Foreground.Window, ScreenReader.Read()) is WindowInfo fg && _home.IsMainWindow(fg);
+            bool gameOnTv = _rules.IsGameOnTv(windows, layout);
+            if (homeInFront || gameOnTv || DateTime.UtcNow - _splash.ShownAt > ReturnSplashTimeout)
+            {
+                HideSplash();
+            }
             return;
         }
         if (windows.Any(w => _home.IsMainWindow(w) && w.IsVisible && !w.IsMinimized && layout.IsTv(w.ScreenId)))
@@ -494,5 +529,42 @@ internal sealed partial class BridgeController
             return;
         }
         HideSplash();
+    }
+
+    // ---------- back from a game ----------
+
+    /// <summary>Game windows seen on the TV (window → process), to notice when a game closes.</summary>
+    private readonly Dictionary<nint, int> _gameWindowsOnTv = [];
+
+    /// <summary>A game window on the TV closed. If the game is gone and the console home will come back, cover the
+    /// gap (the bare desktop) with the "Back to …" loading screen.</summary>
+    private async void OnGameWindowClosed(int pid)
+    {
+        try
+        {
+            await Task.Delay(400, _stop.Token);   // let the console home come forward by itself first
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        Guarded(() =>
+        {
+            if (!TvMode || _home is null || !_home.IsRunning() || _gameWindowsOnTv.ContainsValue(pid))
+            {
+                return;   // not in TV mode, nothing to return to, or the game still has a window on the TV
+            }
+            (ScreenSnapshot screens, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
+            if (_rules.IsGameOnTv(windows, layout))
+            {
+                return;   // another game is on the TV
+            }
+            if (_windows.Read(Foreground.Window, screens) is WindowInfo fg && _home.IsMainWindow(fg))
+            {
+                return;   // already back: nothing to cover
+            }
+            _log.Write($"a game on the TV closed: back to {_home.Name}");
+            ShowSplash(SplashMode.Return);
+        });
     }
 }

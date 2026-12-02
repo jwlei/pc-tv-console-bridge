@@ -115,6 +115,12 @@ public sealed record LauncherSettings
 {
     public LauncherKind Kind { get; init; } = LauncherKind.None;
 
+    /// <summary>Loading screen on the TV while the console home starts.</summary>
+    public bool LoadingScreenOnStart { get; init; } = true;
+
+    /// <summary>Loading screen on the TV between quitting a game and the console home being back in front.</summary>
+    public bool LoadingScreenOnReturn { get; init; } = true;
+
     public PlayniteSettings Playnite { get; init; } = new();
     public CustomLauncherSettings Custom { get; init; } = new();
 }

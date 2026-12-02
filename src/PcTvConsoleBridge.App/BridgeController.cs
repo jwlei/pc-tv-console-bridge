@@ -305,6 +305,11 @@ internal sealed partial class BridgeController : IDisposable
         }
     }
 
+    /// <summary>Settings → Actions → loading screens changed.</summary>
+    public void UpdateLoadingScreens(bool onStart, bool onReturn) =>
+        SaveSettings(_settings with { Launcher = _settings.Launcher with { LoadingScreenOnStart = onStart, LoadingScreenOnReturn = onReturn } },
+            $"loading screens: start {(onStart ? "on" : "off")}, back from a game {(onReturn ? "on" : "off")}");
+
     /// <summary>Settings → Actions changed: takes effect at once.</summary>
     public void UpdateActions(ActionSettings actions) =>
         SaveSettings(_settings with { Actions = actions }, "actions changed");

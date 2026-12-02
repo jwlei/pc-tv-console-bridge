@@ -226,7 +226,8 @@ public partial class App : Application
     /// <summary>The settings pages, each created fresh from the current settings when it is opened.</summary>
     private SettingsPage[] SettingsPages(BridgeController c) =>
     [
-        new("Actions", () => new ActionsPage(c.Settings.Actions, c.Settings.Tv.Detection, c.ConsoleHomeName, c.UpdateActions)),
+        new("Actions", () => new ActionsPage(c.Settings.Actions, c.Settings.Tv.Detection, c.ConsoleHomeName, c.UpdateActions,
+            c.Settings.Launcher.LoadingScreenOnStart, c.Settings.Launcher.LoadingScreenOnReturn, c.UpdateLoadingScreens)),
         new("Appearance", () => new AppearancePage(c.Settings.Appearance, ApplyAppearance,
             a => Notify("Test notification", "This is how notifications look with your theme.", NotifyKind.Info, a, force: true))),
     ];
