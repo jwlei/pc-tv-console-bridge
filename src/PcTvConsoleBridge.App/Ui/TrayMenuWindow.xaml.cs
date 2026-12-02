@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
+using static PcTvConsoleBridge.Core.Localization;
 
 namespace PcTvConsoleBridge.App.Ui;
 
@@ -45,7 +46,7 @@ internal sealed partial class TrayMenuWindow : Window
 
     private Button Row(MenuEntry e)
     {
-        var label = new TextBlock { Text = e.Label, Style = (Style)FindResource("Body"), TextWrapping = TextWrapping.NoWrap };
+        var label = new TextBlock { Text = Tr(e.Label), Style = (Style)FindResource("Body"), TextWrapping = TextWrapping.NoWrap };
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });

@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using PcTvConsoleBridge.Core.Settings;
+using static PcTvConsoleBridge.Core.Localization;
 
 namespace PcTvConsoleBridge.App.Ui;
 
@@ -201,7 +202,9 @@ internal sealed class ActionsPage : UserControl
         return b;
     }
 
-    private TextBlock Muted(string text, double left, double top, double bottom) =>
+    private TextBlock Muted(string untranslated, double left, double top, double bottom) => MutedText(Tr(untranslated), left, top, bottom);
+
+    private TextBlock MutedText(string text, double left, double top, double bottom) =>
         new() { Text = text, Style = Res<Style>("Muted"), FontSize = 11, Margin = new Thickness(left, top, 0, bottom) };
 
     private T Res<T>(string key) => (T)FindResource(key);

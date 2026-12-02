@@ -6,6 +6,7 @@ using PcTvConsoleBridge.Core;
 using PcTvConsoleBridge.Core.Settings;
 using PcTvConsoleBridge.Platform.Screens;
 using PcTvConsoleBridge.Platform.Tv;
+using static PcTvConsoleBridge.Core.Localization;
 
 namespace PcTvConsoleBridge.App.Ui;
 
@@ -142,7 +143,7 @@ internal sealed class SetupWindow : Window
     private void Show(int index)
     {
         _index = index;
-        _stepTitle.Text = $"Step {index + 1} of {_steps.Length} · {_steps[index].Title}";
+        _stepTitle.Text = Tr("Step {0} of {1} · {2}", index + 1, _steps.Length, Tr(_steps[index].Title));
         _progress.Children.Clear();
         for (int i = 0; i < _steps.Length; i++)
         {

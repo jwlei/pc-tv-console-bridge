@@ -24,6 +24,7 @@ internal sealed class GeneralPage(SettingsDraft draft, AppPaths paths, Action ru
                 v => Set(x => x with { General = x.General with { StartWithWindows = v } })),
             Kit.Switch("Show notifications", "Small messages at the bottom right of your desk screen.", g.ShowNotifications,
                 v => Set(x => x with { General = x.General with { ShowNotifications = v } })),
+            LanguageRow(g),
             Kit.Switch("Check for new versions",
                 "Once a day, asks GitHub (api.github.com) for the latest release and tells you when there is a newer one. " +
                 "Nothing about you or your PC is sent.", g.CheckForUpdates,
@@ -185,6 +186,31 @@ internal sealed class GeneralPage(SettingsDraft draft, AppPaths paths, Action ru
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
         {
             return "Couldn't do it: " + e.Message;
+        }
+    }
+
+    private Grid LanguageRow(GeneralSettings g)
+    {
+        IReadOnlyList<string> available = Languages.Available(paths);
+        var choices = new List<(string Value, string Label, bool Enabled)> { ("", "Windows' language", true), ("en", "English", true) };
+        choices.AddRange(available.Where(c => c != "en").Select(c => (c, CultureName(c), true)));
+        var panel = new StackPanel();
+        panel.Children.Add(Kit.Choices(choices, g.Language, v => Set(x => x with { General = x.General with { Language = v } }), "Language"));
+        panel.Children.Add(Kit.Muted(available.Count == 0
+            ? "Only English so far. Translations are JSON files in a “lang” folder (see the README); windows opened after a change use the new language."
+            : "Windows opened after a change use the new language.", 11));
+        return Kit.Row("Language", panel);
+    }
+
+    private static string CultureName(string code)
+    {
+        try
+        {
+            return System.Globalization.CultureInfo.GetCultureInfo(code).NativeName;
+        }
+        catch (System.Globalization.CultureNotFoundException)
+        {
+            return code;
         }
     }
 }

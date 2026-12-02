@@ -164,7 +164,13 @@ and folder paths kept), opt-in daily update check (`General.CheckForUpdates`, Gi
 User-Agent, release page URL must be this repo's) → toast + tray "Get version X…". **Structure**: `BridgeController` partials = `.cs` (detection,
 TV mode, actions, state), `.Windows.cs` (moves, events, keep-active), `.Home.cs` (console home, loading screens, back
 from a game, game launchers), `.Sound.cs`, `.Session.cs` (pause, sleep); separate classes with explicit inputs:
-`FullResolutionService`, `DisplayOptionsService`, `UndoChanges`, `SupportTools`. Skipped by the owner: status page, several TVs/rooms.
+`FullResolutionService`, `DisplayOptionsService`, `UndoChanges`, `SupportTools`. **Translations** (gettext-style, Core `Localization`, tested): the English
+text is the key; `Tr()` is applied in UiKit (cards, rows, switches, choices, buttons, muted/body text), Actions and
+Appearance pages, tray menu, page names, setup steps, notifications and the default loading-screen texts. Files:
+`lang\<code>.json` next to the exe or in %APPDATA%\PcTvConsoleBridge\lang; `General.Language` ("" = Windows'
+language). `--export-strings <file> [--language xx]` renders every window offscreen and writes all texts seen
+(check it for device names before sharing: the Sound page lists real outputs); `--render-ui … --language xx`.
+New UI text: pass it through the kit (or `Tr`), and use `Tr("… {0} …", value)` for texts with values. Skipped by the owner: status page, several TVs/rooms.
 
 ## Behaviour to port (from the AHK script)
 

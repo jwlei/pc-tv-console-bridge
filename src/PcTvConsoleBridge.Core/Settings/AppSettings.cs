@@ -248,6 +248,9 @@ public sealed record GeneralSettings
 
     /// <summary>Once a day, ask GitHub whether a newer version exists (off unless the user turns it on).</summary>
     public bool CheckForUpdates { get; init; }
+
+    /// <summary>Language of the app's text ("de", "fr"…); empty = Windows' language when a translation exists, else English.</summary>
+    public string Language { get; init; } = "";
 }
 
 /// <summary>Checks settings before they are used or saved. Messages are shown next to the field.</summary>
@@ -460,8 +463,8 @@ public static class LoadingScreenText
     {
         ArgumentNullException.ThrowIfNull(launcher);
         (string title, string text) = starting
-            ? (Or(launcher.StartTitle, DefaultTitle), Or(launcher.StartText, DefaultStartText))
-            : (Or(launcher.ReturnTitle, DefaultTitle), Or(launcher.ReturnText, DefaultReturnText));
+            ? (Or(launcher.StartTitle, Localization.Tr(DefaultTitle)), Or(launcher.StartText, Localization.Tr(DefaultStartText)))
+            : (Or(launcher.ReturnTitle, Localization.Tr(DefaultTitle)), Or(launcher.ReturnText, Localization.Tr(DefaultReturnText)));
         return (Fill(title, homeName), Fill(text, homeName));
     }
 

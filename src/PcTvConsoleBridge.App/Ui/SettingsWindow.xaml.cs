@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using static PcTvConsoleBridge.Core.Localization;
 
 namespace PcTvConsoleBridge.App.Ui;
 
@@ -106,7 +107,7 @@ internal sealed partial class SettingsWindow : Window
             });
             label.Children.Add(new TextBlock
             {
-                Text = p.Name + (problem ? "  •" : ""),
+                Text = Tr(p.Name) + (problem ? "  •" : ""),
                 Style = (Style)FindResource("Body"),
                 Margin = new Thickness(14, 0, 0, 0),
                 Foreground = on ? (Brush)FindResource("TextBrush") : (Brush)FindResource("MutedTextBrush"),

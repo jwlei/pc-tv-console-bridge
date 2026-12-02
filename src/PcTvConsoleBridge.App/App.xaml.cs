@@ -24,6 +24,7 @@ public partial class App : Application
     private TrayIcon? _tray;
     private Hotkeys? _hotkeys;
     private ToastWindow? _toast;
+    private string _language = "";
     private (Version Version, string Url)? _update;
     private System.Windows.Threading.DispatcherTimer? _updateTimer;
     private ControllerNavigator? _navigator;
@@ -62,9 +63,20 @@ public partial class App : Application
             Shutdown(0);
             return;
         }
+        int strings = Array.FindIndex(e.Args, a => a.Equals("--export-strings", StringComparison.OrdinalIgnoreCase));
+        if (strings >= 0 && strings + 1 < e.Args.Length)
+        {
+            // Every window is drawn offscreen, so every text is seen once; then they are written for translators.
+            Languages.Load(_paths, e.Args.SkipWhile(a => !a.Equals("--language", StringComparison.OrdinalIgnoreCase)).Skip(1).FirstOrDefault() ?? "");
+            UiSnapshots.Save(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pctv-strings-" + Guid.NewGuid().ToString("N")), Resources);
+            System.IO.File.WriteAllText(System.IO.Path.GetFullPath(e.Args[strings + 1]), Core.Localization.Template());
+            Shutdown(0);
+            return;
+        }
         int render = Array.FindIndex(e.Args, a => a.Equals("--render-ui", StringComparison.OrdinalIgnoreCase));
         if (render >= 0 && render + 1 < e.Args.Length)
         {
+            Languages.Load(_paths, e.Args.SkipWhile(a => !a.Equals("--language", StringComparison.OrdinalIgnoreCase)).Skip(1).FirstOrDefault() ?? "en");
             UiSnapshots.Save(System.IO.Path.GetFullPath(e.Args[render + 1]), Resources);
             Shutdown(0);
             return;
@@ -137,6 +149,7 @@ public partial class App : Application
         bool preview = e.Args.Contains("--preview", StringComparer.OrdinalIgnoreCase);
         _controller = new BridgeController(_paths, _log, Dispatcher, Notify, preview);
         _controller.Start();
+        Languages.Load(_paths, _controller.Settings.General.Language);
         Theme.Apply(Resources, _controller.Settings.Appearance);
         _tray = new TrayIcon(_controller.Settings.Appearance, ToggleMenu);
         _controller.Changed += (_, _) => _tray.Update(_controller.TvMode,
@@ -401,6 +414,11 @@ public partial class App : Application
     /// <summary>New settings were applied: theme, tray icon and hotkeys follow at once.</summary>
     private void OnSettingsApplied(AppSettings s)
     {
+        if (s.General.Language != _language)
+        {
+            _language = s.General.Language;
+            Languages.Load(_paths!, s.General.Language);   // windows opened from now on use it
+        }
         Theme.Apply(Resources, s.Appearance);
         _tray?.Apply(s.Appearance);
         _hotkeys?.Dispose();
@@ -454,7 +472,7 @@ public partial class App : Application
         AppearanceSettings a = appearance ?? _controller?.Settings.Appearance ?? new AppearanceSettings();
         ScreenLayout layout = ScreenReader.Read().ToLayout(_controller?.Settings.Tv.ScreenId ?? "", _controller?.DeskMainScreenId);
         ScreenRect area = layout.DeskMain?.WorkArea ?? WindowPlacement.WorkAreaAt(0, 0);
-        _toast.ShowMessage(title, body, Theme.ToMedia(ThemePalette.For(a, kind).Hex), area, NotificationSizes.Scale(a.NotificationSize));
+        _toast.ShowMessage(Core.Localization.Tr(title), Core.Localization.Tr(body), Theme.ToMedia(ThemePalette.For(a, kind).Hex), area, NotificationSizes.Scale(a.NotificationSize));
     }
 
     /// <summary>Settings → General → "Undo all changes": stop everything, take the changes back, show what was done,

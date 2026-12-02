@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Effects;
+using static PcTvConsoleBridge.Core.Localization;
 
 namespace PcTvConsoleBridge.App.Ui;
 
@@ -18,16 +19,16 @@ internal sealed class UiKit(FrameworkElement owner)
     public Brush Brush(string key) => Res<Brush>(key);
 
     public TextBlock Muted(string text, double size = 11, Thickness? margin = null) =>
-        new() { Text = text, Style = Res<Style>("Muted"), FontSize = size, Margin = margin ?? new Thickness(0, 4, 0, 0) };
+        new() { Text = Tr(text), Style = Res<Style>("Muted"), FontSize = size, Margin = margin ?? new Thickness(0, 4, 0, 0) };
 
     public TextBlock Body(string text, bool bold = false) =>
-        new() { Text = text, Style = Res<Style>("Body"), FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal };
+        new() { Text = Tr(text), Style = Res<Style>("Body"), FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal };
 
     /// <summary>A framed group with a title and an optional description.</summary>
     public Border Card(string title, string? description, params UIElement[] children)
     {
         var body = new StackPanel();
-        body.Children.Add(new TextBlock { Text = title, Style = Res<Style>("Body"), FontWeight = FontWeights.SemiBold, FontSize = 14 });
+        body.Children.Add(new TextBlock { Text = Tr(title), Style = Res<Style>("Body"), FontWeight = FontWeights.SemiBold, FontSize = 14 });
         if (description is not null)
         {
             body.Children.Add(Muted(description, 11, new Thickness(0, 4, 0, 8)));
@@ -53,7 +54,7 @@ internal sealed class UiKit(FrameworkElement owner)
         var grid = new Grid { Margin = new Thickness(0, 8, 0, 0) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(LabelWidth) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        var labelText = new TextBlock { Text = label, Style = Res<Style>("Muted"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 10, 0) };
+        var labelText = new TextBlock { Text = Tr(label), Style = Res<Style>("Muted"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 10, 0) };
         grid.Children.Add(labelText);
         var right = new StackPanel();
         right.Children.Add(content);
@@ -91,7 +92,7 @@ internal sealed class UiKit(FrameworkElement owner)
                     CornerRadius = new CornerRadius(6),
                     BorderThickness = new Thickness(1),
                     BorderBrush = on ? Brush("AccentBrush") : Brush("TrackBrush"),
-                    Child = new TextBlock { Text = label, Style = Res<Style>("Body"), Foreground = on ? Brush("TextBrush") : Brush("MutedTextBrush") },
+                    Child = new TextBlock { Text = Tr(label), Style = Res<Style>("Body"), Foreground = on ? Brush("TextBrush") : Brush("MutedTextBrush") },
                 },
             };
             System.Windows.Automation.AutomationProperties.SetName(b, $"{name}: {label}{(on ? ", selected" : "")}");
@@ -116,7 +117,7 @@ internal sealed class UiKit(FrameworkElement owner)
                 CornerRadius = new CornerRadius(6),
                 BorderThickness = new Thickness(1),
                 BorderBrush = on ? Brush("AccentBrush") : Brush("TrackBrush"),
-                Child = new TextBlock { Text = label, Style = Res<Style>("Body"), FontSize = 12, Foreground = on ? Brush("TextBrush") : Brush("MutedTextBrush") },
+                Child = new TextBlock { Text = Tr(label), Style = Res<Style>("Body"), FontSize = 12, Foreground = on ? Brush("TextBrush") : Brush("MutedTextBrush") },
             },
         };
         System.Windows.Automation.AutomationProperties.SetName(b, $"{name}: {label}, {(on ? "on" : "off")}");
@@ -131,7 +132,7 @@ internal sealed class UiKit(FrameworkElement owner)
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var left = new StackPanel();
-        left.Children.Add(new TextBlock { Text = label, Style = Res<Style>("Body"), TextWrapping = TextWrapping.Wrap });
+        left.Children.Add(new TextBlock { Text = Tr(label), Style = Res<Style>("Body"), TextWrapping = TextWrapping.Wrap });
         if (hint is not null)
         {
             left.Children.Add(Muted(hint, 11, new Thickness(0, 2, 0, 0)));

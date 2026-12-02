@@ -3,6 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using PcTvConsoleBridge.Core.Settings;
+using static PcTvConsoleBridge.Core.Localization;
 
 
 namespace PcTvConsoleBridge.App.Ui;
@@ -128,13 +129,13 @@ internal sealed partial class AppearancePage : UserControl
     }
 
     private void Section(string title) =>
-        Options.Children.Add(new TextBlock { Text = Text.Spaced(title), Style = (Style)FindResource("Heading"), Margin = new Thickness(0, 18, 0, 10) });
+        Options.Children.Add(new TextBlock { Text = Text.Spaced(Tr(title)), Style = (Style)FindResource("Heading"), Margin = new Thickness(0, 18, 0, 10) });
 
     private Button ModeCard(ColorMode mode, string title, string text)
     {
         bool selected = _a.Mode == mode;
         var content = new StackPanel { Width = 170 };
-        content.Children.Add(new TextBlock { Text = title, Style = (Style)FindResource("Body"), FontWeight = FontWeights.SemiBold });
+        content.Children.Add(new TextBlock { Text = Tr(title), Style = (Style)FindResource("Body"), FontWeight = FontWeights.SemiBold });
         content.Children.Add(new TextBlock { Text = text, Style = (Style)FindResource("Muted"), FontSize = 11, Margin = new Thickness(0, 4, 0, 0) });
         return Card(content, selected, () => Change(_a with { Mode = mode }), $"{title}{(selected ? ", selected" : "")}");
     }
