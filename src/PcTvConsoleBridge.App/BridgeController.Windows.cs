@@ -1,5 +1,6 @@
 using System.Windows.Threading;
 using PcTvConsoleBridge.App.Ui;
+using PcTvConsoleBridge.Core.Games;
 using PcTvConsoleBridge.Core.Geometry;
 using PcTvConsoleBridge.Core.Launchers;
 using PcTvConsoleBridge.Core.Placement;
@@ -169,7 +170,28 @@ internal sealed partial class BridgeController
             {
                 EnsureFullResolution(w, screens);
                 _gameWindowsOnTv[w.Handle] = w.ProcessId;
+                _launchers.Seen(w);
             }
+        }
+        CloseFinishedLaunchers(windows);
+    }
+
+    /// <summary>Games' own launchers that came back after their game closed: closed, so the console home returns.</summary>
+    private void CloseFinishedLaunchers(IReadOnlyList<WindowInfo> windows)
+    {
+        if (!TvMode)
+        {
+            return;
+        }
+        foreach (WindowInfo w in _launchers.ToClose(windows, Now))
+        {
+            _log.Write($"{w.ExeName} (a game's launcher) came back after its game closed: closing it");
+            Act($"close the launcher {w.ExeName}", () => WindowCommands.Close(w.Handle));
+        }
+        if (_launcherPidsCheckedAt is null || Now - _launcherPidsCheckedAt.Value > TimeSpan.FromSeconds(30))
+        {
+            _launcherPidsCheckedAt = Now;
+            _launchers.ForgetExcept(windows.Select(w => w.ProcessId).ToHashSet());
         }
     }
 
@@ -223,6 +245,7 @@ internal sealed partial class BridgeController
                 SyncSound(force: false);
                 break;
         }
+        CloseFinishedLaunchers(Snap().Windows);   // a launcher shown again after its game closed
     }
 
     private readonly Dictionary<nint, DateTime> _movedAt = [];
@@ -282,6 +305,7 @@ internal sealed partial class BridgeController
         _movedAt.Remove(hwnd);
         if (_gameWindowsOnTv.Remove(hwnd, out int gamePid))
         {
+            _launchers.GameWindowClosed(hwnd, Now);
             OnGameWindowClosed(gamePid);
         }
         _movedByHand.Remove(hwnd);
@@ -605,6 +629,8 @@ internal sealed partial class BridgeController
 
     /// <summary>Game windows seen on the TV (window → process), to notice when a game closes.</summary>
     private readonly Dictionary<nint, int> _gameWindowsOnTv = [];
+    private GameLaunchers _launchers = new([]);
+    private TimeSpan? _launcherPidsCheckedAt;
 
     /// <summary>A game window on the TV closed. If the game is gone and the console home will come back, cover the
     /// gap (the bare desktop) with the "Back to …" loading screen.</summary>
@@ -620,6 +646,7 @@ internal sealed partial class BridgeController
         }
         Guarded(() =>
         {
+            CloseFinishedLaunchers(Snap().Windows);   // the game's launcher is still open: it goes too
             if (!TvMode || _home is null || !_home.IsRunning() || _gameWindowsOnTv.ContainsValue(pid))
             {
                 return;   // not in TV mode, nothing to return to, or the game still has a window on the TV

@@ -91,6 +91,11 @@ Phases, each ends with a test on the owner's TV:
    Loading screens (switches, title + line below for "starting" and "back from a game", live preview) live on the
    Console home page; texts in `LauncherSettings.StartTitle/StartText/ReturnTitle/ReturnText`, empty = defaults,
    `{home}` = the home's name (`LoadingScreenText`, `ConsoleHomeNames`, Core, tested).
+   **Game launchers** (`Games.LauncherExes`, `Core/Games/GameLaunchers`, tested): games that open their own launcher
+   and go back to it on quit (owner's example: a kart game's launcher). Counted as games anywhere; a launcher process's
+   first main window = its launcher window; when another game window on the TV closes, launcher windows still open
+   or shown again within 15 s get WM_CLOSE (once), so Playnite returns. Settings → Games has Browse… for both lists
+   (file names only).
 7. Loading screen ("LET'S PLAY", learned ETA) in WPF.
 8. Detailed README, release workflow (checksums + build attestation), v1.0.0.
 

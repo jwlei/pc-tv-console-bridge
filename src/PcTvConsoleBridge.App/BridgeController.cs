@@ -495,8 +495,12 @@ internal sealed partial class BridgeController : IDisposable
         try
         {
             IReadOnlyList<string> found = _settings.Games.AutoDetect ? GameFolderFinder.Find() : [];
-            var catalog = new GameCatalog(found.Concat(_settings.Games.ExtraFolders), _settings.Games.IgnoredExes);
-            _ui.Invoke(() => _rules = new WindowRules(catalog));
+            var catalog = new GameCatalog(found.Concat(_settings.Games.ExtraFolders), _settings.Games.IgnoredExes, _settings.Games.LauncherExes);
+            _ui.Invoke(() =>
+            {
+                _rules = new WindowRules(catalog);
+                _launchers = new GameLaunchers(_settings.Games.LauncherExes);
+            });
             _log.Write($"game folders: {catalog.Roots.Count}");
         }
 #pragma warning disable CA1031 // keep running with no game folders rather than crash

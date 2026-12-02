@@ -97,7 +97,7 @@ internal static class SelfTest
 
         // Games
         IReadOnlyList<string> found = settings.Games.AutoDetect ? GameFolderFinder.Find() : [];
-        var catalog = new GameCatalog(found.Concat(settings.Games.ExtraFolders), settings.Games.IgnoredExes);
+        var catalog = new GameCatalog(found.Concat(settings.Games.ExtraFolders), settings.Games.IgnoredExes, settings.Games.LauncherExes);
         Line();
         Line($"Game folders: {catalog.Roots.Count} ({found.Count} found automatically)");
         foreach (string root in catalog.Roots)

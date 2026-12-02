@@ -110,6 +110,10 @@ public sealed record GameSettings
     public IReadOnlyList<string> ExtraFolders { get; init; } = [];
     public IReadOnlyList<string> IgnoredExes { get; init; } = [.. Games.GameCatalog.DefaultIgnoredExes];
 
+    /// <summary>Games' own launchers (program file names): treated as games, and closed when they come back after
+    /// their game closed, so you land in the console home (<see cref="Games.GameLaunchers"/>).</summary>
+    public IReadOnlyList<string> LauncherExes { get; init; } = [];
+
     /// <summary>Games that would see a scaled-down TV (e.g. 1280×720 on a 4K TV at 300 %) get Windows' "high DPI
     /// scaling: Application" setting, so they can use the TV's full resolution (from their next start).</summary>
     public bool FullResolutionOnTv { get; init; } = true;
@@ -304,6 +308,17 @@ public static partial class SettingsValidator
                 errors.Add($"Hotkeys: \"{text}\" ({name}) isn't a valid hotkey, e.g. Alt+Shift+T.");
             }
         }
+        foreach (string exe in s.Games.IgnoredExes.Concat(s.Games.LauncherExes))
+        {
+            if (!IsExeFileName(exe))
+            {
+                errors.Add($"Games: \"{exe}\" isn't a program file name such as game.exe.");
+            }
+        }
+        foreach (string exe in s.Games.LauncherExes.Intersect(s.Games.IgnoredExes, StringComparer.OrdinalIgnoreCase))
+        {
+            errors.Add($"Games: \"{exe}\" can't be both ignored and a game launcher.");
+        }
         foreach (string folder in s.Games.ExtraFolders)
         {
             if (Games.GameCatalog.NormalizeRoot(folder) is null)
@@ -313,6 +328,11 @@ public static partial class SettingsValidator
         }
         return errors;
     }
+
+    /// <summary>A program's file name only (no folder), e.g. game.exe.</summary>
+    public static bool IsExeFileName(string? name) =>
+        !string.IsNullOrWhiteSpace(name) && name.Length <= 260 && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+        && name.IndexOfAny(Path.GetInvalidFileNameChars()) < 0;
 
     /// <summary>A DNS name or an IP address; nothing a command line could misread.</summary>
     public static bool IsValidHost(string? host) =>

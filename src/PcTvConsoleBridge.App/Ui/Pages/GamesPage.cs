@@ -4,7 +4,8 @@ using PcTvConsoleBridge.Platform.Games;
 
 namespace PcTvConsoleBridge.App.Ui.Pages;
 
-/// <summary>Settings → Games: which programs count as games (folders), ignored helpers, and full resolution on the TV.</summary>
+/// <summary>Settings → Games: which programs count as games (folders), games' own launchers, ignored programs, and full
+/// resolution on the TV.</summary>
 internal sealed class GamesPage(SettingsDraft draft) : SettingsPageBase(draft)
 {
     private IReadOnlyList<string>? _found;
@@ -38,9 +39,15 @@ internal sealed class GamesPage(SettingsDraft draft) : SettingsPageBase(draft)
                 pickToAdd: () => UiKit.PickFolder("Choose a game folder"),
                 check: t => GameCatalog.NormalizeRoot(t) is null ? "A whole drive can't be a game folder." : null)));
 
-        Root.Children.Add(Kit.Card("Helpers to ignore", "Programs inside game folders that are never moved (crash reporters…).",
+        Root.Children.Add(Kit.Card("Game launchers",
+            "Games that open their own launcher first (press Play there) and go back to it when you quit. The launcher is kept on " +
+            "the TV like a game, and closed when it comes back after the game, so you land in the console home.",
+            Kit.ListEditor(g.LauncherExes, l => Set(x => x with { Games = x.Games with { LauncherExes = l } }), "Add a launcher program, e.g. launcher.exe",
+                pickToAdd: () => PickProgram("Choose the game's launcher program"), check: CheckProgram)));
+
+        Root.Children.Add(Kit.Card("Programs to ignore", "Programs inside game folders that are never moved or treated as games (crash reporters, tools…).",
             Kit.ListEditor(g.IgnoredExes, l => Set(x => x with { Games = x.Games with { IgnoredExes = l } }), "Add a program, e.g. crashhandler.exe",
-                check: t => t.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? null : "Enter a program file name such as helper.exe.")));
+                pickToAdd: () => PickProgram("Choose the program to ignore"), check: CheckProgram)));
 
         Root.Children.Add(Kit.Card("Full resolution on the TV", null,
             Kit.Switch("Let games use the TV's full resolution",
@@ -49,6 +56,15 @@ internal sealed class GamesPage(SettingsDraft draft) : SettingsPageBase(draft)
                 "from the games the app changed.",
                 g.FullResolutionOnTv, v => Set(x => x with { Games = x.Games with { FullResolutionOnTv = v } }))));
     }
+
+    /// <summary>Only the file name is kept: the same game may live in another folder later.</summary>
+    private static string? PickProgram(string title) =>
+        UiKit.PickExe(title, null) is string path ? System.IO.Path.GetFileName(path) : null;
+
+    private string? CheckProgram(string name) =>
+        !SettingsValidator.IsExeFileName(name) ? "Enter a program file name such as game.exe (no folder)."
+        : S.Games.LauncherExes.Concat(S.Games.IgnoredExes).Contains(name, StringComparer.OrdinalIgnoreCase) ? "It's already in a list on this page."
+        : null;
 
     private async Task FindAsync()
     {

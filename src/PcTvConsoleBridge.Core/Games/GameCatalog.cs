@@ -18,9 +18,13 @@ public sealed class GameCatalog
     private readonly string[] _roots;
     private readonly HashSet<string> _ignoredExes;
 
-    public GameCatalog(IEnumerable<string> roots, IEnumerable<string>? ignoredExes = null)
+    private readonly HashSet<string> _alsoGames;
+
+    /// <param name="alsoGames">Program file names that count as games wherever they are (games' own launchers).</param>
+    public GameCatalog(IEnumerable<string> roots, IEnumerable<string>? ignoredExes = null, IEnumerable<string>? alsoGames = null)
     {
         ArgumentNullException.ThrowIfNull(roots);
+        _alsoGames = new HashSet<string>(alsoGames ?? [], StringComparer.OrdinalIgnoreCase);
         _roots = [.. roots.Select(NormalizeRoot).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase)];
         _ignoredExes = new HashSet<string>(ignoredExes ?? DefaultIgnoredExes, StringComparer.OrdinalIgnoreCase);
     }
@@ -35,9 +39,14 @@ public sealed class GameCatalog
             return false;
         }
         string path = exePath.Replace('/', '\\');
-        if (_ignoredExes.Contains(Windows.WindowInfo.ExeNameOf(path)))
+        string exe = Windows.WindowInfo.ExeNameOf(path);
+        if (_ignoredExes.Contains(exe))
         {
             return false;
+        }
+        if (_alsoGames.Contains(exe))
+        {
+            return true;
         }
         foreach (string root in _roots)
         {
