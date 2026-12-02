@@ -25,6 +25,10 @@ internal sealed partial class BridgeController
         {
             return;
         }
+        if (_settings.Games.NoFullResolutionExes.Contains(w.ExeName, StringComparer.OrdinalIgnoreCase))
+        {
+            return;   // the user chose so for this program
+        }
         ScreenDetails? tv = screens.Screens.FirstOrDefault(s => string.Equals(s.Screen.HardwareId, _settings.Tv.ScreenId, StringComparison.OrdinalIgnoreCase));
         int mainScale = screens.Primary?.ScalePercent ?? 100;
         if (tv is null)

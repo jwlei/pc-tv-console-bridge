@@ -94,8 +94,10 @@ Phases, each ends with a test on the owner's TV:
    **Game launchers** (`Games.LauncherExes`, `Core/Games/GameLaunchers`, tested): games that open their own launcher
    and go back to it on quit (owner's example: a kart game's launcher). Counted as games anywhere; a launcher process's
    first main window = its launcher window; when another game window on the TV closes, launcher windows still open
-   or shown again within 15 s get WM_CLOSE (once), so Playnite returns. Settings → Games has Browse… for both lists
-   (file names only).
+   or shown again within 15 s get WM_CLOSE (once), so Playnite returns. Edited in Settings → Games → "Per-program
+   options" (`ProgramOptions`, Core, tested: one row per program with Stays at the desk = `Games.IgnoredExes`, Game
+   launcher = `LauncherExes`, Sound stays = `Sound.IgnoredExes` (Windows' own defaults hidden), No full resolution =
+   `Games.NoFullResolutionExes`; the lists stay the source of truth).
    **Setup** (`Ui/SetupWindow`): progress bar of thin segments; "Set up later" on every step (also Esc/close) →
    `state.json` `setupPostponed` (no auto-open; tray menu shows "Set up…" while it's a first run, toast says so);
    "Skip this step" restores that step's part (TV+Desk / Sound / Launcher) from the settings before the setup; Done

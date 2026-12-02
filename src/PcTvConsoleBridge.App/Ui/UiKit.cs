@@ -94,6 +94,29 @@ internal sealed class UiKit(FrameworkElement owner)
         return row;
     }
 
+    /// <summary>A chip that can be on or off on its own (several in a row can be on), framed in the accent color when on.</summary>
+    public Button Toggle(string label, bool on, Action<bool> set, string name, string? tooltip = null)
+    {
+        var b = new Button
+        {
+            Style = Res<Style>("MenuRow"),
+            Padding = new Thickness(0),
+            Margin = new Thickness(0, 0, 6, 4),
+            ToolTip = tooltip,
+            Content = new Border
+            {
+                Padding = new Thickness(10, 4, 10, 4),
+                CornerRadius = new CornerRadius(6),
+                BorderThickness = new Thickness(1),
+                BorderBrush = on ? Brush("AccentBrush") : Brush("TrackBrush"),
+                Child = new TextBlock { Text = label, Style = Res<Style>("Body"), FontSize = 12, Foreground = on ? Brush("TextBrush") : Brush("MutedTextBrush") },
+            },
+        };
+        System.Windows.Automation.AutomationProperties.SetName(b, $"{name}: {label}, {(on ? "on" : "off")}");
+        b.Click += (_, _) => set(!on);
+        return b;
+    }
+
     /// <summary>An on/off line with the loading-screen switch (a lit 3 px bar when on).</summary>
     public Button Switch(string label, string? hint, bool on, Action<bool> set)
     {

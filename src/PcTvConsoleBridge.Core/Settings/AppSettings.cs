@@ -118,6 +118,9 @@ public sealed record GameSettings
     /// their game closed, so you land in the console home (<see cref="Games.GameLaunchers"/>).</summary>
     public IReadOnlyList<string> LauncherExes { get; init; } = [];
 
+    /// <summary>Programs never given the full-resolution setting (file names).</summary>
+    public IReadOnlyList<string> NoFullResolutionExes { get; init; } = [];
+
     /// <summary>Games that would see a scaled-down TV (e.g. 1280×720 on a 4K TV at 300 %) can get Windows' "high DPI
     /// scaling: Application" setting, so they use the TV's full resolution (from their next start). It also applies
     /// at the desk, where their text may get smaller.</summary>
@@ -334,7 +337,7 @@ public static partial class SettingsValidator
                 errors.Add($"Hotkeys: \"{text}\" ({name}) isn't a valid hotkey, e.g. Alt+Shift+T.");
             }
         }
-        foreach (string exe in s.Games.IgnoredExes.Concat(s.Games.LauncherExes))
+        foreach (string exe in s.Games.IgnoredExes.Concat(s.Games.LauncherExes).Concat(s.Games.NoFullResolutionExes))
         {
             if (!IsExeFileName(exe))
             {

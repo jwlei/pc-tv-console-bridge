@@ -9,6 +9,7 @@ namespace PcTvConsoleBridge.App.Ui.Pages;
 internal sealed class GamesPage(SettingsDraft draft, Action? forgetAnswers = null) : SettingsPageBase(draft)
 {
     private IReadOnlyList<string>? _found;
+    private string? _pendingProgram;
 
     protected override void Build()
     {
@@ -39,15 +40,9 @@ internal sealed class GamesPage(SettingsDraft draft, Action? forgetAnswers = nul
                 pickToAdd: () => UiKit.PickFolder("Choose a game folder"),
                 check: t => GameCatalog.NormalizeRoot(t) is null ? "A whole drive can't be a game folder." : null)));
 
-        Root.Children.Add(Kit.Card("Game launchers",
-            "Games that open their own launcher first (press Play there) and go back to it when you quit. The launcher is kept on " +
-            "the TV like a game, and closed when it comes back after the game, so you land in the console home.",
-            Kit.ListEditor(g.LauncherExes, l => Set(x => x with { Games = x.Games with { LauncherExes = l } }), "Add a launcher program, e.g. launcher.exe",
-                pickToAdd: () => PickProgram("Choose the game's launcher program"), check: CheckProgram)));
-
-        Root.Children.Add(Kit.Card("Programs to ignore", "Programs inside game folders that are never moved or treated as games (crash reporters, tools…).",
-            Kit.ListEditor(g.IgnoredExes, l => Set(x => x with { Games = x.Games with { IgnoredExes = l } }), "Add a program, e.g. crashhandler.exe",
-                pickToAdd: () => PickProgram("Choose the program to ignore"), check: CheckProgram)));
+        Root.Children.Add(Kit.Card("Per-program options",
+            "Choices for single programs, e.g. a game you play at the desk, or one whose launcher opens first.",
+            ProgramOptionsEditor()));
 
         var full = new System.Windows.Controls.StackPanel();
         full.Children.Add(Kit.Choices(
@@ -78,14 +73,93 @@ internal sealed class GamesPage(SettingsDraft draft, Action? forgetAnswers = nul
         Root.Children.Add(Kit.Card("Full resolution on the TV", null, full));
     }
 
+    private System.Windows.Controls.StackPanel ProgramOptionsEditor()
+    {
+        var panel = new System.Windows.Controls.StackPanel();
+        IReadOnlyList<ProgramOption> options = ProgramOptions.From(S);
+        if (_pendingProgram is not null && options.Any(p => string.Equals(p.Exe, _pendingProgram, StringComparison.OrdinalIgnoreCase)))
+        {
+            _pendingProgram = null;   // it has an option now: it's in the lists
+        }
+        IEnumerable<ProgramOption> rows = _pendingProgram is null ? options
+            : [.. options, new ProgramOption(_pendingProgram, StaysAtDesk: false, IsLauncher: false, SoundStays: false, NoFullResolution: false)];
+        foreach (ProgramOption o in rows)
+        {
+            var row = new System.Windows.Controls.Grid { Margin = new System.Windows.Thickness(0, 4, 0, 4) };
+            row.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition { Width = new System.Windows.GridLength(200) });
+            row.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition { Width = new System.Windows.GridLength(1, System.Windows.GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition { Width = System.Windows.GridLength.Auto });
+            row.Children.Add(new System.Windows.Controls.TextBlock
+            {
+                Text = o.Exe, Style = (System.Windows.Style)FindResource("Body"), VerticalAlignment = System.Windows.VerticalAlignment.Center,
+                TextTrimming = System.Windows.TextTrimming.CharacterEllipsis, ToolTip = o.Exe,
+            });
+            var chips = new System.Windows.Controls.WrapPanel();
+            chips.Children.Add(Kit.Toggle("Stays at the desk", o.StaysAtDesk, v => Set(x => ProgramOptions.With(x, o with { StaysAtDesk = v })), o.Exe,
+                "Never moved to the TV or treated as a game (crash reporters, tools, games you play at the desk)."));
+            chips.Children.Add(Kit.Toggle("Game launcher", o.IsLauncher, v => Set(x => ProgramOptions.With(x, o with { IsLauncher = v })), o.Exe,
+                "Opens first and comes back when the game quits: kept on the TV, closed after its game so the console home returns."));
+            chips.Children.Add(Kit.Toggle("Sound stays", o.SoundStays, v => Set(x => ProgramOptions.With(x, o with { SoundStays = v })), o.Exe,
+                "Its sound is never moved to or from the TV."));
+            chips.Children.Add(Kit.Toggle("No full resolution", o.NoFullResolution, v => Set(x => ProgramOptions.With(x, o with { NoFullResolution = v })), o.Exe,
+                "Never given Windows' full-resolution scaling setting."));
+            System.Windows.Controls.Grid.SetColumn(chips, 1);
+            row.Children.Add(chips);
+            var remove = Kit.SmallButton("✕", () =>
+            {
+                if (!o.Any)
+                {
+                    _pendingProgram = null;
+                }
+                Set(x => ProgramOptions.Remove(x, o.Exe));
+            });
+            System.Windows.Automation.AutomationProperties.SetName(remove, "Remove " + o.Exe);
+            System.Windows.Controls.Grid.SetColumn(remove, 2);
+            row.Children.Add(remove);
+            panel.Children.Add(row);
+        }
+        var input = Kit.Field("", _ => { }, "Add a program", double.NaN);
+        var error = Kit.Muted("", 11);
+        void Add(string? name)
+        {
+            name = name?.Trim();
+            if (string.IsNullOrEmpty(name))
+            {
+                return;
+            }
+            if (!SettingsValidator.IsExeFileName(name))
+            {
+                error.Text = "Enter a program file name such as game.exe (no folder).";
+                return;
+            }
+            if (ProgramOptions.From(S).Any(p => string.Equals(p.Exe, name, StringComparison.OrdinalIgnoreCase)) ||
+                string.Equals(_pendingProgram, name, StringComparison.OrdinalIgnoreCase))
+            {
+                error.Text = "It's already in the list.";
+                return;
+            }
+            _pendingProgram = name;   // shown with every option off until one is picked
+            Rebuild();
+        }
+        input.KeyDown += (_, k) =>
+        {
+            if (k.Key == System.Windows.Input.Key.Enter)
+            {
+                Add(input.Text);
+            }
+        };
+        var addRow = UiKit.FieldWithButtons(input, Kit.SmallButton("Add", () => Add(input.Text)),
+            Kit.SmallButton("Browse…", () => Add(PickProgram("Choose the program"))));
+        addRow.Margin = new System.Windows.Thickness(0, 8, 0, 0);
+        panel.Children.Add(addRow);
+        panel.Children.Add(Kit.Muted("Add a program (e.g. game.exe), then pick its options. A program with no option left is removed.", 11));
+        panel.Children.Add(error);
+        return panel;
+    }
+
     /// <summary>Only the file name is kept: the same game may live in another folder later.</summary>
     private static string? PickProgram(string title) =>
         UiKit.PickExe(title, null) is string path ? System.IO.Path.GetFileName(path) : null;
-
-    private string? CheckProgram(string name) =>
-        !SettingsValidator.IsExeFileName(name) ? "Enter a program file name such as game.exe (no folder)."
-        : S.Games.LauncherExes.Concat(S.Games.IgnoredExes).Contains(name, StringComparer.OrdinalIgnoreCase) ? "It's already in a list on this page."
-        : null;
 
     private async Task FindAsync()
     {

@@ -19,6 +19,7 @@ internal static class UiSnapshots
             Tv = new TvSettings { Detection = TvDetection.AndroidTvAdb, Host = "living-room-tv", AdbPath = @"C:\platform-tools\adb.exe",
                                   AdbInputSetting = "vendor_tv_input_current", PcInputId = "15" },
             Launcher = new LauncherSettings { Kind = LauncherKind.Playnite },
+            Games = new GameSettings { LauncherExes = ["kartlauncher.exe"], NoFullResolutionExes = ["strategy.exe"] },
             Appearance = new AppearanceSettings { Mode = ColorMode.OneColor, Accent = "Magenta", TrayIcon = "Gamepad" },
         };
         Theme.Apply(resources, sample.Appearance);
