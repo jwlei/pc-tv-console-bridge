@@ -80,8 +80,17 @@ session events. WPF everywhere (no WebView2).
 **Appearance** (added 2026-12-02, owner's request): `AppearanceSettings` — color mode `OneColor` (one accent) or
 `PerAction` (on / off / info colors; problems always Amber); 10 muted palette colors (`ThemePalette`, tests enforce
 ≥4.5:1 contrast on #0A0A0F and ≤60 % saturation); 10 tray icon designs (`TrayIcons`, drawn by `Ui/TrayIconArt`).
-Accent frames/glows toasts, menu frame and switches (`AccentFrameBrush`, `OnBrush` dynamic resources). Edited in the
-Appearance window (tray menu), saved immediately, live preview.
+Accent frames/glows toasts, menu frame and switches (`AccentFrameBrush`, `OnBrush` dynamic resources). Edited on the
+Appearance page, saved immediately, live preview.
+**Actions** (added 2026-12-02, owner's request, must stay universal): `ActionSettings` (Core/Settings/Actions.cs) —
+per `ActionTrigger` (TV switches to the PC, TV switches to another input, TV turns off, Xbox button, Xbox button held
+1 s) the user picks TV mode / console home / mouse lock actions + conditions. `TriggerInfo.All` describes triggers
+and which `TvDetection` can notice them; `TriggerChoices` lists valid choices per trigger; `ActionPlanner.Plan` (pure,
+tested) decides; `BridgeController.RunTrigger` executes. Defaults = the original script. The Actions page is built
+from those lists (new triggers/choices appear by themselves), uses the console home's own name, hides home rows when
+none is set up and greys out triggers the detection method can't notice. Replaced `Launcher.OpenOnSwitchToPc`,
+`Launcher.RequireController`, `Controller.GuideButtonOpensHome`.
+**Settings window** (`Ui/SettingsWindow`): pages on the left (Actions, Appearance so far; the rest in phase 5).
 
 Security rules: asInvoker (never admin), no listening sockets, no telemetry, network only ping + ADB to the configured
 TV; start processes with `ProcessStartInfo.ArgumentList`, never a shell; validate hosts/paths; atomic file writes;
@@ -144,7 +153,12 @@ menus follow the configured monitor; close to tray = close FS + `Playnite.Deskto
   XAML windows need `x:ClassModifier="internal"`, WFO0003 is suppressed (DPI stays in app.manifest for WPF).
 - WPF has no letter-spacing: headings use `Text.Spaced()` (thin spaces). Fonts are still Segoe UI; Space Grotesk/Inter
   get bundled with the settings window (phase 5).
-- Never name a type `ThemeMode` in App: WPF has `System.Windows.ThemeMode` and `Window.ThemeMode` (hence `ColorMode`).
+- **The TV runs at 300 % scaling, the desks at 100 %.** Moving a WPF window across screens triggers a DPI change
+  and WPF rescales it (the TV loading screen became 3× the TV, across every screen). Always place our own windows
+  with `WindowPlacement.SetBounds` (sets, reads back, sets again) before showing them. Windows also reorders the
+  screen list when the TV turns on (TV was index 1, then 2): always look the index up at the moment it's needed.
+- Never name a type `ThemeMode` or `Trigger` in Core: WPF has `System.Windows.ThemeMode`, `Window.ThemeMode` and
+  `System.Windows.Trigger` (hence `ColorMode`, `ActionTrigger`).
 - Never initialise a timestamp to `TimeSpan.MinValue`: `now - MinValue` overflows (it killed the Guide loop once).
   Use `TimeSpan?`. Background loops catch, log (throttled) and continue.
 - WPF projects don't include `System.IO` in implicit usings (`Path` clashes with `System.Windows.Shapes.Path`).

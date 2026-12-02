@@ -1,6 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using PcTvConsoleBridge.Core.Settings;
@@ -12,38 +11,21 @@ namespace PcTvConsoleBridge.App.Ui;
 /// Theme and tray icon, with a live preview of notifications and the tray icon. Every click is applied and saved at
 /// once (through <paramref name="save"/>); the preview redraws.
 /// </summary>
-internal sealed partial class AppearanceWindow : Window
+internal sealed partial class AppearancePage : UserControl
 {
     private readonly Action<AppearanceSettings> _save;
     private readonly Action<AppearanceSettings> _testNotification;
     private AppearanceSettings _a;
 
-    public AppearanceWindow(AppearanceSettings current, Action<AppearanceSettings> save, Action<AppearanceSettings> testNotification)
+    public AppearancePage(AppearanceSettings current, Action<AppearanceSettings> save, Action<AppearanceSettings> testNotification)
     {
         InitializeComponent();
         _a = current;
         _save = save;
         _testNotification = testNotification;
-        Header.Text = Text.Spaced("Appearance");
         PreviewHeader.Text = Text.Spaced("Preview");
         TestButton.Content = new TextBlock { Text = "Show a real notification", Style = (Style)FindResource("Body") };
         TestButton.Click += (_, _) => _testNotification(_a);
-        CloseButton.Click += (_, _) => Close();
-        TitleBar.MouseLeftButtonDown += (_, e) =>
-        {
-            if (e.ButtonState == MouseButtonState.Pressed)
-            {
-                DragMove();
-            }
-        };
-        KeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape)
-            {
-                Close();
-            }
-        };
-        Loaded += (_, _) => Scroll.MaxHeight = SystemParameters.WorkArea.Height * 0.85 - 90;
         Build();
     }
 

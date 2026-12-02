@@ -1,0 +1,20 @@
+<!-- Settings → Appearance: color mode, colors, tray icon, with a live preview on the right. -->
+<UserControl x:Class="PcTvConsoleBridge.App.Ui.AppearancePage" x:ClassModifier="internal"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="28" />
+            <ColumnDefinition Width="300" />
+        </Grid.ColumnDefinitions>
+        <StackPanel x:Name="Options" Grid.Column="0" />
+        <StackPanel Grid.Column="2">
+            <TextBlock x:Name="PreviewHeader" Style="{StaticResource Heading}" Margin="0,8,0,10" />
+            <StackPanel x:Name="Preview" />
+            <Button x:Name="TestButton" Style="{StaticResource MenuRow}" Margin="0,8,0,0" HorizontalAlignment="Left" />
+            <TextBlock Style="{StaticResource Muted}" Margin="0,14,0,0" FontSize="11"
+                       Text="Changes are saved straight away." />
+        </StackPanel>
+    </Grid>
+</UserControl>

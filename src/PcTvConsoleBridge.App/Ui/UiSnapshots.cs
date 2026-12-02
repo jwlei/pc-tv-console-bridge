@@ -18,9 +18,20 @@ internal static class UiSnapshots
         foreach ((string name, AppearanceSettings a) in new[] { ("appearance-magenta", magenta), ("appearance-per-action", perAction) })
         {
             Theme.Apply(resources, a);
-            var w = new AppearanceWindow(a, _ => { }, _ => { });
-            Render(Detach(w), 900, System.IO.Path.Combine(folder, name + ".png"));
-            w.Close();
+            SettingsPage[] pages = [new("Actions", () => new UIElement()), new("Appearance", () => new AppearancePage(a, _ => { }, _ => { }))];
+            Snapshot(new SettingsWindow(pages, "Appearance"), System.IO.Path.Combine(folder, name + ".png"));
+        }
+
+        // Actions: the owner-like setup (Android TV + Playnite) and a minimal one (ping only, no console home).
+        Theme.Apply(resources, magenta);
+        foreach ((string name, TvDetection detection, string? home) in new[]
+                 {
+                     ("actions-android-playnite", TvDetection.AndroidTvAdb, (string?)"Playnite"),
+                     ("actions-ping-no-home", TvDetection.PingOnly, null),
+                 })
+        {
+            SettingsPage[] pages = [new("Actions", () => new ActionsPage(new ActionSettings(), detection, home, _ => { })), new("Appearance", () => new UIElement())];
+            Snapshot(new SettingsWindow(pages, "Actions"), System.IO.Path.Combine(folder, name + ".png"));
         }
 
         Theme.Apply(resources, magenta);
@@ -54,6 +65,14 @@ internal static class UiSnapshots
         card.Set("TV mode on", "Games from your libraries go to the TV.", Theme.ToMedia(ThemePalette.Find("Magenta")!.Hex));
         card.StillBar(0.6);
         Render(card, 380, System.IO.Path.Combine(folder, "toast.png"));
+    }
+
+    /// <summary>A whole settings window, full height (no scrolling), without showing it.</summary>
+    private static void Snapshot(SettingsWindow w, string path)
+    {
+        w.Scroll.VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled;
+        Render(Detach(w), 1100, path);
+        w.Close();
     }
 
     private static UIElement Detach(Window w)

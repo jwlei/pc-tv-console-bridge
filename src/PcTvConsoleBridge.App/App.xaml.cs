@@ -25,7 +25,7 @@ public partial class App : Application
     private Hotkeys? _hotkeys;
     private ToastWindow? _toast;
     private TrayMenuWindow? _menu;
-    private AppearanceWindow? _appearance;
+    private SettingsWindow? _settingsWindow;
     private AppPaths? _paths;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -198,8 +198,8 @@ public partial class App : Application
             new("Sound follows windows", c.ToggleSoundFollows, c.Settings.Sound.FollowWindows),
             MenuEntry.Divider,
             new("Open log", () => SafeProcess.Start(System.IO.Path.Combine(Environment.SystemDirectory, "notepad.exe"), [logFile])),
-            new("Appearance…", OpenAppearance, Hint: "Theme colors and tray icon"),
-            new("Settings…", () => { }, Hint: "Coming in a later version", Enabled: false),
+            new("Settings…", () => OpenSettings("Actions"), Hint: "What the Xbox button and the TV do"),
+            new("Appearance…", () => OpenSettings("Appearance"), Hint: "Theme colors and tray icon"),
             MenuEntry.Divider,
             new("Exit", ExitApp),
         ];
@@ -208,19 +208,28 @@ public partial class App : Application
         _menu.Show();
     }
 
-    private void OpenAppearance()
+    private void OpenSettings(string page)
     {
-        if (_appearance is not null)
+        if (_settingsWindow is not null)
         {
-            _appearance.Activate();
+            _settingsWindow.ShowPage(page);
+            _settingsWindow.Activate();
             return;
         }
-        _appearance = new AppearanceWindow(_controller!.Settings.Appearance, ApplyAppearance,
-            a => Notify("Test notification", "This is how notifications look with your theme.", NotifyKind.Info, a, force: true));
-        _appearance.Closed += (_, _) => _appearance = null;
-        _appearance.Show();
-        _appearance.Activate();
+        BridgeController c = _controller!;
+        _settingsWindow = new SettingsWindow(SettingsPages(c), page);
+        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsWindow.Show();
+        _settingsWindow.Activate();
     }
+
+    /// <summary>The settings pages, each created fresh from the current settings when it is opened.</summary>
+    private SettingsPage[] SettingsPages(BridgeController c) =>
+    [
+        new("Actions", () => new ActionsPage(c.Settings.Actions, c.Settings.Tv.Detection, c.ConsoleHomeName, c.UpdateActions)),
+        new("Appearance", () => new AppearancePage(c.Settings.Appearance, ApplyAppearance,
+            a => Notify("Test notification", "This is how notifications look with your theme.", NotifyKind.Info, a, force: true))),
+    ];
 
     private void ApplyAppearance(AppearanceSettings a)
     {

@@ -45,6 +45,9 @@ public sealed record AppSettings
     public ControllerSettings Controller { get; init; } = new();
     public GeneralSettings General { get; init; } = new();
     public AppearanceSettings Appearance { get; init; } = new();
+
+    /// <summary>What happens on each trigger (TV switches, Xbox button…).</summary>
+    public ActionSettings Actions { get; init; } = new();
 }
 
 public sealed record TvSettings
@@ -108,12 +111,6 @@ public sealed record LauncherSettings
 {
     public LauncherKind Kind { get; init; } = LauncherKind.None;
 
-    /// <summary>Open the console home when the TV switches to the PC.</summary>
-    public bool OpenOnSwitchToPc { get; init; } = true;
-
-    /// <summary>…but only with a controller connected (so watching a movie isn't disturbed).</summary>
-    public bool RequireController { get; init; } = true;
-
     public PlayniteSettings Playnite { get; init; } = new();
     public CustomLauncherSettings Custom { get; init; } = new();
 }
@@ -141,9 +138,6 @@ public sealed record CustomLauncherSettings
 
 public sealed record ControllerSettings
 {
-    /// <summary>Xbox (Guide) button: TV mode on + console home to the front.</summary>
-    public bool GuideButtonOpensHome { get; init; } = true;
-
     /// <summary>Tell the game on the TV it is still active when you click at the desk.</summary>
     public bool KeepTvGameActive { get; init; } = true;
 }
@@ -228,6 +222,13 @@ public static partial class SettingsValidator
             if (!ThemePalette.IsKnown(color))
             {
                 errors.Add($"Appearance: \"{color}\" isn't one of the theme colors.");
+            }
+        }
+        foreach (TriggerInfo t in TriggerInfo.All)
+        {
+            if (!TriggerChoices.IsValid(t.Trigger, s.Actions.For(t.Trigger)))
+            {
+                errors.Add($"Actions: \"{t.Title}\" has a choice that doesn't fit it.");
             }
         }
         if (!TrayIcons.IsKnown(s.Appearance.TrayIcon))

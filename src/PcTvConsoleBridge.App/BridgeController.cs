@@ -78,6 +78,9 @@ internal sealed partial class BridgeController : IDisposable
     public bool MouseLock { get; private set; }
     public bool Preview => _preview;
 
+    /// <summary>The console home's name (Playnite, Steam Big Picture…), or null when none is set up.</summary>
+    public string? ConsoleHomeName => _home?.Name;
+
     /// <summary>One line for the tray: what the TV is doing.</summary>
     public string Status => _status;
 
@@ -209,18 +212,13 @@ internal sealed partial class BridgeController : IDisposable
         }
 
         TvPresenceDecision d = _machine.Evaluate(obs, TvMode, Now);
-        if (d.TurnTvModeOn)
-        {
-            SetTvMode(true, "TV switched to the PC");
-        }
         if (d.SwitchedToPc)
         {
-            OnSwitchedToPc();
+            RunTrigger(ActionTrigger.TvSwitchedToPc);
         }
         if (d.TurnTvModeOff is TvModeOffReason off)
         {
-            SetTvMode(false, off == TvModeOffReason.TvTurnedOff ? "the TV is off" : "the TV left the PC input");
-            _ = CloseHomeToBackgroundAsync();
+            RunTrigger(off == TvModeOffReason.TvTurnedOff ? ActionTrigger.TvTurnedOff : ActionTrigger.TvLeftPc);
         }
         if (statusChanged && d.IsNothing)
         {
@@ -228,22 +226,46 @@ internal sealed partial class BridgeController : IDisposable
         }
     }
 
-    private void OnSwitchedToPc()
+    // ---------- triggers → the user's actions ----------
+
+    /// <summary>Something happened: do what the user chose for it (Settings → Actions).</summary>
+    private void RunTrigger(ActionTrigger trigger)
     {
-        if (_home is null || !_settings.Launcher.OpenOnSwitchToPc)
+        IReadOnlyList<WindowInfo> windows = Snap().Windows;
+        ScreenLayout layout = Layout();
+        bool manual = _settings.Tv.Detection == TvDetection.Manual;
+        var context = new ActionContext(
+            TvModeOn: TvMode,
+            TvAnswers: manual || (_last?.Answers == true && _lastAnswerAt is TimeSpan at && Now - at < TimeSpan.FromSeconds(10)),
+            ControllerConnected: _pads.AnyConnected(),
+            GameRunning: _rules.IsGameRunning(windows),
+            GameOnTv: _rules.IsGameOnTv(windows, layout),
+            HomeConfigured: _home is not null);
+        ActionPlan plan = ActionPlanner.Plan(trigger, _settings.Actions.For(trigger), context);
+        string what = TriggerInfo.Of(trigger).Title;
+        _log.Write($"{what}: {plan.Reason}");
+
+        if (plan.SetTvMode is bool on)
         {
-            return;
+            SetTvMode(on, trigger switch
+            {
+                ActionTrigger.TvSwitchedToPc => "TV switched to the PC",
+                ActionTrigger.TvLeftPc => "the TV left the PC input",
+                ActionTrigger.TvTurnedOff => "the TV is off",
+                _ => what,
+            });
         }
-        bool controller = _pads.AnyConnected();
-        bool gameOnTv = _rules.IsGameOnTv(Snap().Windows, Layout());
-        if (ConsoleHomeRules.OpenOnSwitchToPc(controller, gameOnTv, _settings.Launcher.RequireController))
+        if (plan.SetMouseLock is bool lockMouse && lockMouse != MouseLock)
         {
-            _log.Write($"TV switched to the PC{(controller ? " with a controller on" : "")}: {_home.Name}");
+            ToggleMouseLock();
+        }
+        if (plan.OpenHome)
+        {
             _ = OpenHomeAsync();
         }
-        else
+        if (plan.CloseHome)
         {
-            _log.Write($"switched to the PC: {_home.Name} not opened ({(gameOnTv ? "a game is on the TV" : "no controller connected")})");
+            _ = CloseHomeToBackgroundAsync();
         }
     }
 
@@ -258,9 +280,10 @@ internal sealed partial class BridgeController : IDisposable
             {
                 try
                 {
-                    if (_guide.Update(_pads.IsGuideDown(Now), Now))
+                    GuideEvent e = _guide.Update(_pads.IsGuideDown(Now), Now, detectHold: _settings.Actions.UsesHold);
+                    if (e != GuideEvent.None)
                     {
-                        await _ui.InvokeAsync(OnGuidePressed);
+                        await _ui.InvokeAsync(() => RunTrigger(e == GuideEvent.Held ? ActionTrigger.XboxButtonHeld : ActionTrigger.XboxButton));
                     }
                 }
 #pragma warning disable CA1031 // the loop must survive anything; log at most once a minute
@@ -281,26 +304,9 @@ internal sealed partial class BridgeController : IDisposable
         }
     }
 
-    private void OnGuidePressed()
-    {
-        if (!_settings.Controller.GuideButtonOpensHome)
-        {
-            return;
-        }
-        bool manual = _settings.Tv.Detection == TvDetection.Manual;
-        bool tvAnswers = manual || (_last?.Answers == true && _lastAnswerAt is TimeSpan at && Now - at < TimeSpan.FromSeconds(10));
-        bool gameRunning = _rules.IsGameRunning(Snap().Windows);
-        GuideDecision d = ConsoleHomeRules.OnGuidePressed(TvMode, () => tvAnswers, gameRunning);
-        _log.Write("Xbox button: " + d.Reason);
-        if (d.TurnTvModeOn)
-        {
-            SetTvMode(true, "Xbox button");
-        }
-        if (d.OpenConsoleHome && _home is not null)
-        {
-            _ = OpenHomeAsync();
-        }
-    }
+    /// <summary>Settings → Actions changed: takes effect at once.</summary>
+    public void UpdateActions(ActionSettings actions) =>
+        SaveSettings(_settings with { Actions = actions }, "actions changed");
 
     // ---------- toggles ----------
 
