@@ -339,6 +339,7 @@ internal sealed partial class BridgeController
             if (off is not null && _home.MovesByRestart)
             {
                 _lastHomeRestart = Now;
+                _log.Write($"{_home.Name} opened on another screen ({off.ScreenId}): restarting it on the TV");
                 _notify($"Moving {_home.Name} to the TV", $"Restarting {_home.Name} so its menus show on the TV too.", NotifyKind.Info);
                 if (Act($"restart {_home.Name} on the TV", () => { }))
                 {
@@ -439,10 +440,19 @@ internal sealed partial class BridgeController
         }
         _splash ??= new TvSplashWindow();
         _splashFailed = false;
-        _splash.ShowOn(tv.Bounds, "Let's play", title, progress: true);
+        _log.Write(_splash.ShowOn(tv.Bounds, "Let's play", title, progress: true)
+            ? $"loading screen on the TV ({tv.Bounds.Width}x{tv.Bounds.Height} at {tv.Bounds.Left},{tv.Bounds.Top})"
+            : "loading screen: Windows wouldn't place it exactly on the TV, so it isn't shown");
     }
 
-    private void HideSplash() => _splash?.Hide();
+    private void HideSplash()
+    {
+        if (_splash is { IsVisible: true })
+        {
+            _splash.Hide();
+            _log.Write($"loading screen hidden after {(DateTime.UtcNow - _splash.ShownAt).TotalSeconds:F1} s");
+        }
+    }
 
     private void CheckSplash(ScreenLayout layout, IReadOnlyList<WindowInfo> windows)
     {

@@ -65,6 +65,13 @@ public partial class App : Application
             Shutdown(0);
             return;
         }
+        if (e.Args.Contains("--splash-test", StringComparer.OrdinalIgnoreCase))
+        {
+            ConsoleOutput.AttachToParentIfNeeded();
+            Console.WriteLine();
+            Console.WriteLine(SplashTest());
+            return;   // shuts down by itself after 8 s
+        }
         if (e.Args.Contains("--sound-test", StringComparer.OrdinalIgnoreCase))
         {
             ConsoleOutput.AttachToParentIfNeeded();
@@ -150,6 +157,28 @@ public partial class App : Application
         store.Save(after);
         return $"Imported into {paths.StateFile}: {after.Placements.Count - before.Placements.Count} window spot(s), " +
                $"{after.SoundOnTv.Count - before.SoundOnTv.Count} sound route(s).";
+    }
+
+    /// <summary>"--splash-test": the loading screen on the TV for 8 s, and where Windows actually put it.</summary>
+    private string SplashTest()
+    {
+        AppSettings settings = new JsonFileStore<AppSettings>(_paths!.SettingsFile).Load().Value;
+        Theme.Apply(Resources, settings.Appearance);
+        ScreenSnapshot screens = ScreenReader.Read();
+        if (screens.ToLayout(settings.Tv.ScreenId, settings.Desk.MainScreenId).Tv is not DisplayScreen tv)
+        {
+            Shutdown(1);
+            return "Splash test: the TV screen isn't connected (or not set).";
+        }
+        var splash = new TvSplashWindow();
+        bool exact = splash.ShowOn(tv.Bounds, "Let's play", "Splash test (8 s)", progress: true);
+        (int w, int h) = WindowPlacement.PixelSize(splash);
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+        timer.Tick += (_, _) => Shutdown(0);
+        timer.Start();
+        string scales = string.Join(", ", screens.Screens.Select(s => $"{s.Screen.HardwareId} {s.ScalePercent} %"));
+        return $"Splash test: wanted {tv.Bounds.Width}x{tv.Bounds.Height} at {tv.Bounds.Left},{tv.Bounds.Top}; got {w}x{h} " +
+               $"({(exact ? "exact" : "NOT exact: hidden")}). Screen scaling: {scales}.";
     }
 
     private void ToggleMenu()

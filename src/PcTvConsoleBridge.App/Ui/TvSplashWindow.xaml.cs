@@ -15,16 +15,28 @@ internal sealed partial class TvSplashWindow : Window
 
     public DateTime ShownAt { get; private set; }
 
-    public void ShowOn(ScreenRect tv, string title, string sub, bool progress)
+    /// <returns>False when Windows wouldn't put it exactly on the TV (it is then hidden rather than shown across
+    /// the desk screens).</returns>
+    public bool ShowOn(ScreenRect tv, string title, string sub, bool progress)
     {
         TitleText.Text = Text.Spaced(title);
         SubText.Text = sub;
+        // Placed on the TV before it becomes visible, so it never shows at the wrong size or place.
+        if (!WindowPlacement.SetBounds(this, tv))
+        {
+            Hide();
+            return false;
+        }
         if (!IsVisible)
         {
             Show();
             ShownAt = DateTime.UtcNow;
+            if (!WindowPlacement.SetBounds(this, tv))
+            {
+                Hide();
+                return false;
+            }
         }
-        WindowPlacement.SetBounds(this, tv);
         // Eases towards 90 % over ~10 s and waits there; finishes when the console home appears.
         Bar.BeginAnimation(WidthProperty, progress
             ? new DoubleAnimation(0, 378, new Duration(TimeSpan.FromSeconds(10))) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } }
@@ -33,5 +45,6 @@ internal sealed partial class TvSplashWindow : Window
         {
             Bar.Width = 0;
         }
+        return true;
     }
 }

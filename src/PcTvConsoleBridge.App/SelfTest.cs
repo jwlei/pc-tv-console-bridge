@@ -65,7 +65,7 @@ internal static class SelfTest
             {
                 tags.Add("desk main");
             }
-            Line($"  {s.Index}: {s.Screen.HardwareId,-10} {s.DeviceName,-14} {R(s.Screen.Bounds)}" +
+            Line($"  {s.Index}: {s.Screen.HardwareId,-10} {s.DeviceName,-14} {R(s.Screen.Bounds)}, scale {s.ScalePercent} %" +
                  (tags.Count > 0 ? "  [" + string.Join(", ", tags) + "]" : ""));
         }
         Line($"TV screen: {(settings.Tv.ScreenId.Length == 0 ? "not set" : layout.Tv is null ? settings.Tv.ScreenId + " NOT CONNECTED" : settings.Tv.ScreenId + " found")}");

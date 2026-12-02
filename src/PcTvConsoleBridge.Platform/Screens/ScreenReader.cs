@@ -7,7 +7,7 @@ namespace PcTvConsoleBridge.Platform.Screens;
 
 /// <summary>A screen as Windows lists it: its position in Windows' list (what Playnite stores as "Monitor"),
 /// its current DISPLAYn name (for display only, it changes) and the stable hardware ID.</summary>
-public sealed record ScreenDetails(int Index, string DeviceName, nint Handle, DisplayScreen Screen);
+public sealed record ScreenDetails(int Index, string DeviceName, nint Handle, DisplayScreen Screen, int ScalePercent);
 
 /// <summary>The screens connected right now.</summary>
 public sealed class ScreenSnapshot
@@ -29,7 +29,7 @@ public sealed class ScreenSnapshot
     public ScreenDetails? Primary => Screens.FirstOrDefault(s => s.Screen.IsPrimary);
 }
 
-public static unsafe class ScreenReader
+public static unsafe partial class ScreenReader
 {
     public static ScreenSnapshot Read()
     {
@@ -55,8 +55,10 @@ public static unsafe class ScreenReader
             }
             string deviceName = new(info.szDevice);
             string id = HardwareIdOf(deviceName) ?? deviceName;   // no EDID (e.g. remote session): fall back to its name
+            uint dpiX = 96, dpiY = 96;
+            _ = GetDpiForMonitor(handles[i], 0 /* MDT_EFFECTIVE_DPI */, &dpiX, &dpiY);
             result.Add(new ScreenDetails(i, deviceName, handles[i], new DisplayScreen(
-                id, ToRect(info.rcMonitor), ToRect(info.rcWork), (info.dwFlags & User32.MONITORINFOF_PRIMARY) != 0)));
+                id, ToRect(info.rcMonitor), ToRect(info.rcWork), (info.dwFlags & User32.MONITORINFOF_PRIMARY) != 0), (int)(dpiX * 100 / 96)));
         }
         return new ScreenSnapshot(result);
     }
@@ -80,6 +82,9 @@ public static unsafe class ScreenReader
         }
         return null;
     }
+
+    [LibraryImport("shcore.dll")]
+    private static partial int GetDpiForMonitor(nint monitor, int type, uint* dpiX, uint* dpiY);
 
     internal static ScreenRect ToRect(RECT r) => new(r.Left, r.Top, r.Right, r.Bottom);
 

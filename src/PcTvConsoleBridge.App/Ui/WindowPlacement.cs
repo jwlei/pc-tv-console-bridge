@@ -36,10 +36,26 @@ internal static unsafe partial class WindowPlacement
         SetWindowPos(h, 0, x, y, 0, 0, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSIZE);
     }
 
-    public static void SetBounds(Window w, ScreenRect r)
+    /// <summary>
+    /// Puts the window exactly on <paramref name="r"/> (screen pixels). Moving onto a screen with another scaling
+    /// makes Windows send a DPI change, and WPF then resizes the window by that factor — a TV-sized window grew across
+    /// all screens. So: place, read back, and place again once it is on the target screen (no more DPI change then).
+    /// </summary>
+    /// <returns>True when the window ended up exactly there.</returns>
+    public static bool SetBounds(Window w, ScreenRect r)
     {
         nint h = new WindowInteropHelper(w).EnsureHandle();
-        SetWindowPos(h, 0, r.Left, r.Top, r.Width, r.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            SetWindowPos(h, 0, r.Left, r.Top, r.Width, r.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+            Rect32 now;
+            GetWindowRect(h, &now);
+            if (now.Left == r.Left && now.Top == r.Top && now.Right == r.Right && now.Bottom == r.Bottom)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static (int X, int Y) Cursor()
