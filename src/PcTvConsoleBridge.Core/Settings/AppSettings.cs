@@ -293,6 +293,10 @@ public static partial class SettingsValidator
                 errors.Add($"Actions: \"{t.Title}\" has a choice that doesn't fit it.");
             }
         }
+        if (!Enum.IsDefined(s.Appearance.NotificationSize))
+        {
+            errors.Add("Appearance: unknown notification size.");
+        }
         if (!TrayIcons.IsKnown(s.Appearance.TrayIcon))
         {
             errors.Add($"Appearance: \"{s.Appearance.TrayIcon}\" isn't one of the tray icons.");

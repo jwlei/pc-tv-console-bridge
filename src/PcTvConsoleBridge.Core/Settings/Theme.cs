@@ -30,6 +30,34 @@ public sealed record AppearanceSettings
 
     /// <summary>Tray icon design, one of <see cref="TrayIcons.Names"/>.</summary>
     public string TrayIcon { get; init; } = TrayIcons.Default;
+
+    /// <summary>How big notifications are (bigger = readable from further away).</summary>
+    public NotificationSize NotificationSize { get; init; } = NotificationSize.Normal;
+}
+
+public enum NotificationSize
+{
+    Normal,
+    Large,
+    ExtraLarge,
+}
+
+public static class NotificationSizes
+{
+    public static readonly IReadOnlyList<(NotificationSize Size, string Label, string Hint)> All =
+    [
+        (NotificationSize.Normal, "Normal", "At the desk"),
+        (NotificationSize.Large, "Large", "1.5× · across a room"),
+        (NotificationSize.ExtraLarge, "Extra large", "2× · from the couch"),
+    ];
+
+    /// <summary>How much bigger than normal (text, frame and glow scale together).</summary>
+    public static double Scale(NotificationSize size) => size switch
+    {
+        NotificationSize.Large => 1.5,
+        NotificationSize.ExtraLarge => 2.0,
+        _ => 1.0,
+    };
 }
 
 /// <summary>The tray icon designs. Each has an "off" (outline) and an "on" (lit, in the theme color) look.</summary>

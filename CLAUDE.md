@@ -111,7 +111,7 @@ session events. WPF everywhere (no WebView2).
 **Appearance** (added 2026-12-02, owner's request): `AppearanceSettings` — color mode `OneColor` (one accent) or
 `PerAction` (on / off / info colors; problems always Amber); 10 muted palette colors (`ThemePalette`, tests enforce
 ≥4.5:1 contrast on #0A0A0F and ≤60 % saturation); 10 tray icon designs (`TrayIcons`, drawn by `Ui/TrayIconArt`).
-Accent frames/glows toasts, menu frame and switches (`AccentFrameBrush`, `OnBrush` dynamic resources). Edited on the
+Accent frames/glows toasts, menu frame and switches (`AccentFrameBrush`, `OnBrush` dynamic resources). Notification size (`AppearanceSettings.NotificationSize`: Normal 1× / Large 1.5× / ExtraLarge 2×, `NotificationSizes`): `ToastWindow` scales the whole card with a LayoutTransform (capped at 90 % of the screen width). Edited on the
 Appearance page, saved immediately, live preview.
 **Actions** (added 2026-12-02, owner's request, must stay universal): `ActionSettings` (Core/Settings/Actions.cs) —
 per `ActionTrigger` (TV switches to the PC, TV switches to another input, TV turns off, Xbox button, Xbox button held

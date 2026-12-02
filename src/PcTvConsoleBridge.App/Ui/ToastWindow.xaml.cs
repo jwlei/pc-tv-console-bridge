@@ -28,9 +28,17 @@ internal sealed partial class ToastWindow : Window
         };
     }
 
-    public void ShowMessage(string title, string body, Color color, ScreenRect workArea)
+    private const double CardWidth = 344, Glow = 18;
+
+    /// <param name="scale">1 = normal; larger for reading from further away (never wider than the screen).</param>
+    public void ShowMessage(string title, string body, Color color, ScreenRect workArea, double scale = 1)
     {
         Card.Set(title, body, color);
+        double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        double maxScale = Math.Max(1, (workArea.Width / dpi * 0.9 - 2 * Glow) / CardWidth);
+        scale = Math.Clamp(scale, 1, Math.Min(2, maxScale));
+        Card.LayoutTransform = scale == 1 ? Transform.Identity : new ScaleTransform(scale, scale);
+        Width = CardWidth * scale + 2 * Glow;
         if (!IsVisible)
         {
             Show();

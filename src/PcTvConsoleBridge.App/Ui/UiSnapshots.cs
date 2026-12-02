@@ -107,6 +107,13 @@ internal static class UiSnapshots
         card.Set("TV mode on", "Games from your libraries go to the TV.", Theme.ToMedia(ThemePalette.Find("Magenta")!.Hex));
         card.StillBar(0.6);
         Render(card, 380, System.IO.Path.Combine(folder, "toast.png"));
+
+        // Extra large, scaled the way ToastWindow does it.
+        double scale = NotificationSizes.Scale(NotificationSize.ExtraLarge);
+        var big = new ToastCard { Width = 344, Margin = new Thickness(18), LayoutTransform = new ScaleTransform(scale, scale) };
+        big.Set("TV mode on", "Games from your libraries go to the TV.", Theme.ToMedia(ThemePalette.Find("Magenta")!.Hex));
+        big.StillBar(0.6);
+        Render(big, 344 * scale + 36, System.IO.Path.Combine(folder, "toast-extra-large.png"));
     }
 
     private static UIElement Detach(Window w)

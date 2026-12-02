@@ -64,6 +64,28 @@ internal sealed partial class AppearancePage : UserControl
             });
         }
 
+        Section("Notification size");
+        var sizes = new WrapPanel();
+        foreach ((NotificationSize size, string label, string hint) in NotificationSizes.All)
+        {
+            bool selected = _a.NotificationSize == size;
+            var content = new StackPanel { Width = 104 };
+            content.Children.Add(new TextBlock
+            {
+                Text = "Aa", Style = (Style)FindResource("Body"), FontWeight = FontWeights.SemiBold,
+                FontSize = 13 * NotificationSizes.Scale(size), Height = 36, VerticalAlignment = VerticalAlignment.Bottom,
+            });
+            content.Children.Add(new TextBlock { Text = label, Style = (Style)FindResource("Body"), Margin = new Thickness(0, 2, 0, 0) });
+            content.Children.Add(new TextBlock { Text = hint, Style = (Style)FindResource("Muted"), FontSize = 11, Margin = new Thickness(0, 2, 0, 0) });
+            sizes.Children.Add(Card(content, selected, () => Change(_a with { NotificationSize = size }), $"{label}{(selected ? ", selected" : "")}"));
+        }
+        Options.Children.Add(sizes);
+        Options.Children.Add(new TextBlock
+        {
+            Text = "\u201cShow a real notification\u201d shows it at this size on your desk screen.",
+            Style = (Style)FindResource("Muted"), FontSize = 11, Margin = new Thickness(0, 2, 0, 0),
+        });
+
         Section("Tray icon");
         Options.Children.Add(IconChoices());
 

@@ -83,3 +83,33 @@ public class ThemeTests
         return 0.2126 * Lin(r) + 0.7152 * Lin(g) + 0.0722 * Lin(b);
     }
 }
+
+public class NotificationSizeTests
+{
+    [Fact]
+    public void Sizes_grow_and_unknown_values_are_rejected()
+    {
+        Assert.Equal(1.0, NotificationSizes.Scale(NotificationSize.Normal));
+        Assert.Equal(1.5, NotificationSizes.Scale(NotificationSize.Large));
+        Assert.Equal(2.0, NotificationSizes.Scale(NotificationSize.ExtraLarge));
+        Assert.Equal(Enum.GetValues<NotificationSize>().Length, NotificationSizes.All.Count);
+        Assert.Empty(SettingsValidator.Validate(new AppSettings { Appearance = new AppearanceSettings { NotificationSize = NotificationSize.ExtraLarge } }));
+        Assert.NotEmpty(SettingsValidator.Validate(new AppSettings { Appearance = new AppearanceSettings { NotificationSize = (NotificationSize)7 } }));
+    }
+
+    [Fact]
+    public void Size_survives_a_save_and_load()
+    {
+        string file = Path.Combine(Path.GetTempPath(), $"pctv-size-{Guid.NewGuid():N}.json");
+        try
+        {
+            var store = new JsonFileStore<AppSettings>(file);
+            store.Save(new AppSettings { Appearance = new AppearanceSettings { NotificationSize = NotificationSize.Large } });
+            Assert.Equal(NotificationSize.Large, store.Load().Value.Appearance.NotificationSize);
+        }
+        finally
+        {
+            File.Delete(file);
+        }
+    }
+}
