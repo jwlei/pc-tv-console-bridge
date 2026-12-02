@@ -157,7 +157,11 @@ finds the PS bit (DS4/DualSense, USB/BT report kinds, tested); PS button = Xbox 
 the app's windows is active and no game runs, D-pad/left stick move focus (directional, falls back to next/previous),
 A/✕ invokes the focused button, B/○ closes the window (`NavButtons`, `XInputNav`, `PlayStationReports.Nav`,
 `NavRepeater`, tested). **Screen readers**: UiKit names every control, links field rows to their label (LabeledBy)
-and hint (HelpText); toasts are assertive live regions. Skipped by the owner: status page, several TVs/rooms.
+and hint (HelpText); toasts are assertive live regions. **Support** (`SupportTools`, Core `Diagnostics/Support.cs`, tested):
+export/import settings (import goes through the upgrade + validator), bug-report zip (`--bug-report <zip>` or
+Settings → General) with `Redactor` (IPs, MACs, TV name, screen IDs, user name, old window titles, keys; program names
+and folder paths kept), opt-in daily update check (`General.CheckForUpdates`, GitHub releases/latest, generic
+User-Agent, release page URL must be this repo's) → toast + tray "Get version X…". Skipped by the owner: status page, several TVs/rooms.
 
 ## Behaviour to port (from the AHK script)
 

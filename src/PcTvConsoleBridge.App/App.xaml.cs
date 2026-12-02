@@ -24,6 +24,8 @@ public partial class App : Application
     private TrayIcon? _tray;
     private Hotkeys? _hotkeys;
     private ToastWindow? _toast;
+    private (Version Version, string Url)? _update;
+    private System.Windows.Threading.DispatcherTimer? _updateTimer;
     private ControllerNavigator? _navigator;
     private TrayMenuWindow? _menu;
     private SettingsWindow? _settingsWindow;
@@ -40,6 +42,16 @@ public partial class App : Application
             ConsoleOutput.AttachToParentIfNeeded();
             Console.WriteLine();
             Console.Write(SelfTest.Run(_paths));
+            Shutdown(0);
+            return;
+        }
+        int report = Array.FindIndex(e.Args, a => a.Equals("--bug-report", StringComparison.OrdinalIgnoreCase));
+        if (report >= 0 && report + 1 < e.Args.Length)
+        {
+            ConsoleOutput.AttachToParentIfNeeded();
+            Console.WriteLine();
+            Console.WriteLine(SupportTools.SaveBugReport(_paths, SettingsStore.Open(_paths.SettingsFile).Load().Value,
+                System.IO.Path.GetFullPath(e.Args[report + 1])));
             Shutdown(0);
             return;
         }
@@ -131,6 +143,7 @@ public partial class App : Application
             $"PC-TV Console Bridge\nTV mode: {(_controller.TvMode ? "on" : "off")}\n{_controller.Status}");
         _tray.Update(_controller.TvMode, "PC-TV Console Bridge\n" + _controller.Status);
         RegisterHotkeys();
+        StartUpdateChecks();
         _navigator = new ControllerNavigator(() => _controller?.ReadNav() ?? Core.Input.NavButtons.None,
             () => _controller is not null && !_controller.GameRunningNow());
         _controller.SettingsApplied += (_, s) => OnSettingsApplied(s);
@@ -298,9 +311,11 @@ public partial class App : Application
         BridgeController c = _controller!;
         string logFile = _paths!.LogFile;
         MenuEntry[] setup = c.FirstRun ? [new("Set up…", RunSetup, Hint: "Finish the first-time setup"), MenuEntry.Divider] : [];
+        MenuEntry[] update = _update is { } u ? [new($"Get version {u.Version}…", () => OpenReleasePage(u.Url), Hint: "Opens the download page"), MenuEntry.Divider] : [];
         MenuEntry[] entries =
         [
             .. setup,
+            .. update,
             new("TV mode", c.ToggleTvModeByHand, c.TvMode, Hint: Hotkey.Parse(c.Settings.General.ToggleTvModeHotkey)?.Display),
             new("Mouse lock", c.ToggleMouseLock, c.MouseLock, Hint: Hotkey.Parse(c.Settings.General.MouseLockHotkey)?.Display),
             new("Keep TV game active", () => ChangeSettings(s => s with { Controller = s.Controller with { KeepTvGameActive = !s.Controller.KeepTvGameActive } }),
@@ -366,7 +381,19 @@ public partial class App : Application
         new("Controller", [], () => new Ui.Pages.ControllerPage(d, () => go("Actions"))),
         new("Appearance", ["Appearance:"], () => new AppearancePage(d.Current.Appearance, a => d.Update(s => s with { Appearance = a }),
             a => Notify("Test notification", "This is how notifications look with your theme.", NotifyKind.Info, a, force: true))),
-        new("General", ["Hotkeys:"], () => new Ui.Pages.GeneralPage(d, _paths!, RunSetup, UndoAllAndExit)),
+        new("General", ["Hotkeys:"], () => new Ui.Pages.GeneralPage(d, _paths!, RunSetup, UndoAllAndExit, new Ui.Pages.SupportCallbacks(
+            path => SupportTools.Export(_paths!, path),
+            path =>
+            {
+                (AppSettings? imported, string message) = SupportTools.Import(path);
+                if (imported is not null)
+                {
+                    d.Update(_ => imported);   // the Settings window saves and applies it
+                    _log?.Write("settings imported");
+                }
+                return message;
+            },
+            path => Task.Run(() => SupportTools.SaveBugReport(_paths!, d.Current, path))))),
     ];
 
     private static string? HomeName(AppSettings s) => Core.Launchers.ConsoleHomeNames.Of(s.Launcher);
@@ -457,6 +484,35 @@ public partial class App : Application
         done.Activate();
     }
 
+    /// <summary>Opt-in: once now (after a minute) and once a day.</summary>
+    private void StartUpdateChecks()
+    {
+        _updateTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        _updateTimer.Tick += async (_, _) =>
+        {
+            _updateTimer.Interval = TimeSpan.FromHours(24);
+            if (_controller?.Settings.General.CheckForUpdates != true || _update is not null)
+            {
+                return;
+            }
+            if (await SupportTools.CheckForUpdateAsync(CancellationToken.None) is { } found)
+            {
+                _update = found;
+                _log?.Write($"a newer version is available: {found.Version}");
+                Notify($"Version {found.Version} is available", "Tray menu → Get version… opens the download page.", NotifyKind.Info);
+            }
+        };
+        _updateTimer.Start();
+    }
+
+    private static void OpenReleasePage(string url)
+    {
+        if (url.StartsWith(Core.Diagnostics.UpdateCheck.ReleasesPage, StringComparison.Ordinal))
+        {
+            using var _ = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true });
+        }
+    }
+
     private void ExitApp()
     {
         _log?.Write("exit (from the tray menu)");
@@ -481,6 +537,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _updateTimer?.Stop();
         _navigator?.Dispose();
         _hotkeys?.Dispose();
         _controller?.Dispose();

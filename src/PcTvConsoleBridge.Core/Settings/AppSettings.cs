@@ -245,6 +245,9 @@ public sealed record GeneralSettings
     public string MoveWindowHotkey { get; init; } = "Ctrl+Alt+Shift+M";
     public string MouseLockHotkey { get; init; } = "Alt+Shift+Z";
     public bool ShowNotifications { get; init; } = true;
+
+    /// <summary>Once a day, ask GitHub whether a newer version exists (off unless the user turns it on).</summary>
+    public bool CheckForUpdates { get; init; }
 }
 
 /// <summary>Checks settings before they are used or saved. Messages are shown next to the field.</summary>
