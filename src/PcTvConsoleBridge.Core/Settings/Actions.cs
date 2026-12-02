@@ -106,7 +106,7 @@ public sealed record TriggerInfo(ActionTrigger Trigger, string Title, string Des
             "The TV turns off (stops answering).",
             [TvDetection.AndroidTvAdb, TvDetection.Roku, TvDetection.LgWebOs, TvDetection.PingOnly, TvDetection.Cec]),
         new(ActionTrigger.XboxButton, "Xbox button",
-            "A short press of the Xbox (Guide) button on an Xbox-compatible controller.",
+            "A short press of the Xbox (Guide) button, or the PS button on a PlayStation controller.",
             [.. Enum.GetValues<TvDetection>()]),
         new(ActionTrigger.XboxButtonHeld, "Xbox button held",
             "Holding the Xbox button for a second. While something is set here, short presses act when the button is released.",

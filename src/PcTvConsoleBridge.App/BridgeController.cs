@@ -38,6 +38,11 @@ internal sealed partial class BridgeController : IDisposable
     private readonly JsonFileStore<AppSettings> _settingsStore;
     private readonly JsonFileStore<AppState> _stateStore;
     private readonly Controllers _pads = new();
+    private readonly PlayStationPads _psPads = new();
+
+    private bool AnyControllerConnected() => _pads.AnyConnected() || (_settings.Controller.PlayStationButton && _psPads.AnyConnected(Now));
+
+    private bool IsGuideDown() => _pads.IsGuideDown(Now) || (_settings.Controller.PlayStationButton && _psPads.IsPsDown(Now));
     private readonly WindowReader _windows = new();
     private readonly GuideButtonTracker _guide = new();
     private readonly CancellationTokenSource _stop = new();
@@ -109,7 +114,7 @@ internal sealed partial class BridgeController : IDisposable
 
         _ = Task.Run(LoadGameFolders);
         _ = Task.Run(PresenceLoop);   // always running; manual mode just never reports anything
-        if (_pads.CanReadGuide)
+        if (_pads.CanReadGuide || settings.Controller.PlayStationButton)
         {
             _ = Task.Run(GuideLoop);
         }
@@ -409,7 +414,7 @@ internal sealed partial class BridgeController : IDisposable
         var context = new ActionContext(
             TvModeOn: TvMode,
             TvAnswers: manual || (_last?.Answers == true && _lastAnswerAt is TimeSpan at && Now - at < TimeSpan.FromSeconds(10)),
-            ControllerConnected: _pads.AnyConnected(),
+            ControllerConnected: AnyControllerConnected(),
             GameRunning: _rules.IsGameRunning(windows),
             GameOnTv: _rules.IsGameOnTv(windows, layout),
             HomeConfigured: _home is not null,
@@ -457,7 +462,7 @@ internal sealed partial class BridgeController : IDisposable
             {
                 try
                 {
-                    GuideEvent e = _guide.Update(_pads.IsGuideDown(Now), Now, detectHold: _settings.Actions.UsesHold);
+                    GuideEvent e = _guide.Update(IsGuideDown(), Now, detectHold: _settings.Actions.UsesHold);
                     if (e != GuideEvent.None && !Paused)
                     {
                         await _ui.InvokeAsync(() => RunTrigger(e == GuideEvent.Held ? ActionTrigger.XboxButtonHeld : ActionTrigger.XboxButton));
@@ -666,6 +671,7 @@ internal sealed partial class BridgeController : IDisposable
             SaveState();
         }
         (_audio as IDisposable)?.Dispose();
+        _psPads.Dispose();
         _splash?.Close();
         _stop.Dispose();
         StopAdbIfAsked();

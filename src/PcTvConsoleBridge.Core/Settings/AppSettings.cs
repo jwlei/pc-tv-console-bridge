@@ -232,6 +232,9 @@ public sealed record ControllerSettings
 {
     /// <summary>Tell the game on the TV it is still active when you click at the desk.</summary>
     public bool KeepTvGameActive { get; init; } = true;
+
+    /// <summary>The PS button of PlayStation controllers (DualShock 4, DualSense) works like the Xbox button.</summary>
+    public bool PlayStationButton { get; init; } = true;
 }
 
 public sealed record GeneralSettings

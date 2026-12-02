@@ -151,7 +151,9 @@ Platform/Tv/TvControl.cs): `TvDetection.Roku` (ECP http :8060, `PcInputId` = app
 experimental, untested), `Cec` (libCEC cec-client "pow 0" = on/standby; "on 0" + "as" to wake; experimental).
 Xbox button `TriggerActions.WakeTv` → `ITvRemote.WakeAndSwitchAsync` (Wake-on-LAN with `Tv.MacAddress` from ARP via
 "Find", ADB KEYCODE_WAKEUP, then `am start -d content://android.media.tv/passthrough/<AdbSwitchInputId>`; the
-owner's TV lists its PC input as ...TvPassThroughService/HW15 = their PcInputId 15). --selftest shows the wake setup. Skipped by the owner: status page, several TVs/rooms.
+owner's TV lists its PC input as ...TvPassThroughService/HW15 = their PcInputId 15). --selftest shows the wake setup. **PlayStation controllers** (`Controller.PlayStationButton`, default on): `Platform/Input/PlayStationPads`
+reads Sony HID devices (shared, read-only; rescan 5 s; non-Sony paths cached) and `Core/Input/PlayStationReports`
+finds the PS bit (DS4/DualSense, USB/BT report kinds, tested); PS button = Xbox button, counts as a connected controller. Skipped by the owner: status page, several TVs/rooms.
 
 ## Behaviour to port (from the AHK script)
 
