@@ -10,8 +10,12 @@ internal static partial class Languages
 {
     /// <summary>The language codes there are translation files for (English is always there).</summary>
     public static IReadOnlyList<string> Available(AppPaths paths) =>
-        [.. Folders(paths).Where(Directory.Exists).SelectMany(d => Directory.GetFiles(d, "*.json"))
-            .Select(f => Path.GetFileNameWithoutExtension(f)).Where(c => Code().IsMatch(c)).Distinct(StringComparer.OrdinalIgnoreCase).Order()];
+        [.. Folders(paths).Where(Directory.Exists).SelectMany(d => Directory.GetFiles(d, "*.json")).Select(f => Path.GetFileNameWithoutExtension(f))
+            .Concat(Embedded().Select(n => n["lang.".Length..^".json".Length]))
+            .Where(c => Code().IsMatch(c)).Distinct(StringComparer.OrdinalIgnoreCase).Order()];
+
+    private static IEnumerable<string> Embedded() =>
+        typeof(Languages).Assembly.GetManifestResourceNames().Where(n => n.StartsWith("lang.", StringComparison.Ordinal) && n.EndsWith(".json", StringComparison.Ordinal));
 
     /// <summary>Uses <paramref name="wanted"/> (empty = Windows' language) when a translation exists, else English.</summary>
     public static void Load(AppPaths paths, string wanted)
@@ -31,6 +35,14 @@ internal static partial class Languages
                 Localization.Use(code, map);
                 return;
             }
+        }
+        // Built into the program (translations from the repository).
+        using Stream? embedded = typeof(Languages).Assembly.GetManifestResourceStream($"lang.{code}.json");
+        if (embedded is not null && embedded.Length < 2 * 1024 * 1024 &&
+            Localization.Parse(new StreamReader(embedded).ReadToEnd()) is IReadOnlyDictionary<string, string> builtIn)
+        {
+            Localization.Use(code, builtIn);
+            return;
         }
         Localization.Use("", new Dictionary<string, string>());
     }

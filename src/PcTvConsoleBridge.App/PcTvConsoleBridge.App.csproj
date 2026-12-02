@@ -24,6 +24,8 @@
   <!-- Bundled fonts (SIL Open Font License 1.1, licences next to them): never downloaded at run time. -->
   <ItemGroup>
     <Resource Include="Fonts\*.ttf" />
+    <!-- Translations from the repository's lang folder, built into the exe. -->
+    <EmbeddedResource Include="..\..\lang\*.json" LogicalName="lang.%(Filename).json" />
     <None Include="Fonts\*-OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 

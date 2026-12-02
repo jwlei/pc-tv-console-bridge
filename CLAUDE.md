@@ -102,8 +102,13 @@ Phases, each ends with a test on the owner's TV:
    `state.json` `setupPostponed` (no auto-open; tray menu shows "Set up…" while it's a first run, toast says so);
    "Skip this step" restores that step's part (TV+Desk / Sound / Launcher) from the settings before the setup; Done
    lists skipped steps. Finish → `BridgeController.SetupFinished()`. `--render-ui` adds setup-step/setup-done.
-7. Loading screen ("LET'S PLAY", learned ETA) in WPF.
-8. Detailed README, release workflow (checksums + build attestation), v1.0.0.
+7. Loading screen ("LET'S PLAY", learned ETA) in WPF. **(not yet: the static splash with a timed bar exists)**
+8. Detailed README, release workflow (checksums + build attestation), v1.0.0. **(built 2026-12-02, not tagged yet)**
+   README (users), `docs/tv-setup.md` (per TV brand), `docs/RELEASING.md` (tag → `.github/workflows/release.yml`:
+   x64 + ARM64 exe, SHA256SUMS.txt, build attestation; SignPath signing slot), CHANGELOG, CONTRIBUTING, issue forms
+   (bug / feature / TV report), PR template, `lang/` (translations embedded in the exe). `docs/images/` come from
+   `--render-ui` and must never show real hardware (TV and Sound pages list the real screens/outputs: excluded).
+   Version 1.0.0 in Directory.Build.props; the owner decides when to push the tag (it publishes a release).
 
 UI style (owner's requirement): settings, wizard, tray menu and notifications look like the loading splash — bg
 `#0A0A0F`, text `#F2F2F7`, muted `#9A9AAE`, sweep greys `#A3A3B8`/`#D9D9E6`, tracks `#F2F2F7` @ 8 %, Space Grotesk 600

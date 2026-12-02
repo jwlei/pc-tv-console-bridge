@@ -1,0 +1,16 @@
+name: Feature request
+description: An idea to make the TV work more like a console.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: The situation and what you'd want to happen, rather than how to build it.
+    validations:
+      required: true
+  - type: textarea
+    id: setup
+    attributes:
+      label: Your setup (optional)
+      placeholder: "TV brand, console home, controller…"

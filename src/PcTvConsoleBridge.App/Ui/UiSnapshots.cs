@@ -80,10 +80,11 @@ internal static class UiSnapshots
 
         var menu = new TrayMenuWindow("TV mode on · TV is showing the PC",
         [
-            new("TV mode", () => { }, true, Hint: "Alt+Shift+<"),
+            new("TV mode", () => { }, true, Hint: "Ctrl+Alt+Shift+T"),
             new("Mouse lock", () => { }, false, Hint: "Alt+Shift+Z"),
             new("Keep TV game active", () => { }, true),
             new("Sound follows windows", () => { }, true),
+            new("Pause", () => { }, false, Hint: "Stop watching for now (e.g. while streaming)"),
             MenuEntry.Divider,
             new("Open log", () => { }),
             new("Settings…", () => { }, Hint: "TV, sound, games, console home, actions…"),

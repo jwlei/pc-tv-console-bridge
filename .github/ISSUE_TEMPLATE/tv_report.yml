@@ -1,0 +1,30 @@
+name: TV report
+description: Tell us how the app works with your TV (especially Roku, LG webOS or HDMI-CEC).
+labels: [tv-report]
+body:
+  - type: input
+    id: tv
+    attributes:
+      label: TV brand, model and system (e.g. Google TV, Roku OS, webOS 23)
+    validations:
+      required: true
+  - type: dropdown
+    id: detection
+    attributes:
+      label: TV detection
+      options: [Android / Google TV (ADB), Roku TV, LG webOS, HDMI-CEC adapter, Ping only]
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works?
+      options:
+        - label: Test now says the TV shows the PC
+        - label: Switching to another input turns TV mode off
+        - label: The Xbox / PS button wakes the TV
+        - label: The Xbox / PS button switches the TV to the PC
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes (settings you had to change on the TV, anything odd)

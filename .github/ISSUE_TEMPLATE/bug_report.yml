@@ -1,0 +1,49 @@
+name: Bug report
+description: Something doesn't work as described.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! Please attach the bug-report file: Settings → General → **Save a bug report file…**
+        (or `PcTvConsoleBridge.exe --bug-report report.zip`). It has personal details removed; have a look before you attach it.
+        Security problems: please report them privately (see SECURITY.md), not here.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Switch the TV to the PC\n2. Press the Xbox button\n3. …"
+  - type: dropdown
+    id: detection
+    attributes:
+      label: TV detection
+      options: [Android / Google TV (ADB), Roku TV, LG webOS, HDMI-CEC adapter, Ping only, Manual]
+    validations:
+      required: true
+  - type: input
+    id: tv
+    attributes:
+      label: TV brand and model (optional)
+  - type: dropdown
+    id: home
+    attributes:
+      label: Console home
+      options: [Playnite, Steam Big Picture, Other launcher, None]
+  - type: input
+    id: version
+    attributes:
+      label: App version and Windows version
+      placeholder: "1.0.0, Windows 11 24H2"
+    validations:
+      required: true
+  - type: textarea
+    id: files
+    attributes:
+      label: Bug-report file
+      description: Drag the zip here.
