@@ -1,0 +1,35 @@
+<Window x:Class="PcTvConsoleBridge.App.Ui.AppearanceWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Appearance - PC-TV Console Bridge"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="True" Width="900" SizeToContent="Height"
+        WindowStartupLocation="CenterScreen">
+    <Border Style="{StaticResource Panel}" Margin="16">
+        <DockPanel>
+            <!-- Own title bar: drag to move, Esc or ✕ to close. -->
+            <Grid DockPanel.Dock="Top" x:Name="TitleBar" Background="Transparent" Margin="24,18,12,0">
+                <TextBlock x:Name="Header" Style="{StaticResource Heading}" FontSize="14" VerticalAlignment="Center" />
+                <Button x:Name="CloseButton" Content="✕" HorizontalAlignment="Right" Style="{StaticResource MenuRow}"
+                        AutomationProperties.Name="Close" />
+            </Grid>
+            <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Margin="0,8,0,16">
+                <Grid Margin="24,0,24,8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="28" />
+                        <ColumnDefinition Width="300" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel x:Name="Options" Grid.Column="0" />
+                    <StackPanel Grid.Column="2">
+                        <TextBlock x:Name="PreviewHeader" Style="{StaticResource Heading}" Margin="0,8,0,10" />
+                        <StackPanel x:Name="Preview" />
+                        <Button x:Name="TestButton" Style="{StaticResource MenuRow}" Margin="0,8,0,0" HorizontalAlignment="Left" />
+                        <TextBlock Style="{StaticResource Muted}" Margin="0,14,0,0" FontSize="11"
+                                   Text="Changes are saved straight away." />
+                    </StackPanel>
+                </Grid>
+            </ScrollViewer>
+        </DockPanel>
+    </Border>
+</Window>

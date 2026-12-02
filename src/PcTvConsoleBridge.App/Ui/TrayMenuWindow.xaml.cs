@@ -61,10 +61,10 @@ internal sealed partial class TrayMenuWindow : Window
             var track = new Border { Style = (Style)FindResource("Switch"), Margin = new Thickness(16, 0, 0, 0) };
             if (on)
             {
-                track.Background = (Brush)FindResource("TextBrush");
+                track.Background = (Brush)FindResource("OnBrush");
                 track.Effect = new System.Windows.Media.Effects.DropShadowEffect
                 {
-                    BlurRadius = 10, ShadowDepth = 0, Color = (Color)FindResource("TextColor"), Opacity = 0.45,
+                    BlurRadius = 10, ShadowDepth = 0, Color = (Color)FindResource("OnColor"), Opacity = 0.55,
                 };
             }
             Grid.SetColumn(track, 1);

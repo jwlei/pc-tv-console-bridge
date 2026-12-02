@@ -22,6 +22,9 @@ public sealed record Hotkey(HotkeyModifiers Modifiers, int VirtualKey, string Te
         ["Oem1"] = 0xBA, ["Oem2"] = 0xBF, ["Oem3"] = 0xC0, ["Oem4"] = 0xDB, ["Oem5"] = 0xDC, ["Oem6"] = 0xDD, ["Oem7"] = 0xDE,
     };
 
+    /// <summary>How the hotkey is shown to people: "Oem102" is the "&lt;" key.</summary>
+    public string Display => Text.Replace("Oem102", "<", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Parses "Ctrl+Alt+T". Needs at least one modifier (a bare key would block normal typing).
     /// Null when the text isn't a valid hotkey; empty text = no hotkey.</summary>
     public static Hotkey? Parse(string? text)

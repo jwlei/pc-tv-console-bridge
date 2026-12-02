@@ -17,7 +17,7 @@ committed files** — they belong in the user's `settings.json` only.
 | `PcTvConsoleBridge.slnx` | Solution. `Directory.Build.props` (shared settings, warnings = errors), `Directory.Packages.props` (all NuGet versions), `global.json` (SDK 10.0.1xx+). |
 | `src/PcTvConsoleBridge.Core/` | Decision logic only, no Windows APIs → fully unit-tested. |
 | `src/PcTvConsoleBridge.Platform/` | Thin Windows layer: screens by hardware ID, window snapshots/moves/events, XInput Guide, per-app sound (native + svcl), `SafeProcess`, game-folder finder. |
-| `src/PcTvConsoleBridge.App/` | WPF tray app (`PcTvConsoleBridge.exe`): UI, theme (`Theme/Colors.xaml`), `--selftest`, `--sound-test`. |
+| `src/PcTvConsoleBridge.App/` | WPF tray app (`PcTvConsoleBridge.exe`): UI, theme (`Theme/Colors.xaml`), `--selftest`, `--sound-test`, `--icon-sheet <png>`, `--render-ui <folder>` (renders windows to PNG offscreen — use it to *see* UI changes). |
 | `tests/PcTvConsoleBridge.Core.Tests/` | xUnit tests for Core. |
 | `src/tv-mode.ahk` + `.ini` | **Private, git-ignored.** The legacy AutoHotkey script that still runs the owner's TV daily (started at logon by `Startup\TV Mode.lnk` → this path). Reference implementation for the port; retired at phase 4. |
 | `design/loading-screen/` | Loading-screen designs. Chosen: `LightSweepEta.dc.html` — also the source of the whole UI style. |
@@ -69,6 +69,11 @@ UI style (owner's requirement): settings, wizard, tray menu and notifications lo
 upper-case wide-spaced headings, Inter body (fonts bundled, never downloaded), thin 3 px glowing bars, borderless dark
 frame with own title bar. Notifications: custom toasts bottom-right of the desk main screen; on the TV only for TV
 session events. WPF everywhere (no WebView2).
+**Appearance** (added 2026-12-02, owner's request): `AppearanceSettings` — color mode `OneColor` (one accent) or
+`PerAction` (on / off / info colors; problems always Amber); 10 muted palette colors (`ThemePalette`, tests enforce
+≥4.5:1 contrast on #0A0A0F and ≤60 % saturation); 10 tray icon designs (`TrayIcons`, drawn by `Ui/TrayIconArt`).
+Accent frames/glows toasts, menu frame and switches (`AccentFrameBrush`, `OnBrush` dynamic resources). Edited in the
+Appearance window (tray menu), saved immediately, live preview.
 
 Security rules: asInvoker (never admin), no listening sockets, no telemetry, network only ping + ADB to the configured
 TV; start processes with `ProcessStartInfo.ArgumentList`, never a shell; validate hosts/paths; atomic file writes;
@@ -131,6 +136,9 @@ menus follow the configured monitor; close to tray = close FS + `Playnite.Deskto
   XAML windows need `x:ClassModifier="internal"`, WFO0003 is suppressed (DPI stays in app.manifest for WPF).
 - WPF has no letter-spacing: headings use `Text.Spaced()` (thin spaces). Fonts are still Segoe UI; Space Grotesk/Inter
   get bundled with the settings window (phase 5).
+- Never name a type `ThemeMode` in App: WPF has `System.Windows.ThemeMode` and `Window.ThemeMode` (hence `ColorMode`).
+- Never initialise a timestamp to `TimeSpan.MinValue`: `now - MinValue` overflows (it killed the Guide loop once).
+  Use `TimeSpan?`. Background loops catch, log (throttled) and continue.
 - WPF projects don't include `System.IO` in implicit usings (`Path` clashes with `System.Windows.Shapes.Path`).
 - Playnite rewrites `config.json`/`fullscreenConfig.json` on exit → edit them only while it is closed.
 - Windows PowerShell 5.1 reads BOM-less UTF-8 as ANSI (`Get-Content -Raw` → "×" becomes "Ã—") → edit files with

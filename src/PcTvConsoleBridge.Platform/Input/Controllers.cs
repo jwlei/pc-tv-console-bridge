@@ -15,7 +15,7 @@ public sealed unsafe class Controllers
     private readonly delegate* unmanaged<uint, XINPUT_STATE*, uint> _getState;
     private readonly delegate* unmanaged<uint, XINPUT_STATE*, uint> _getStateEx;
     private readonly bool[] _connected = [true, true, true, true];
-    private TimeSpan _lastScan = TimeSpan.MinValue;
+    private TimeSpan? _lastScan;   // null = never (TimeSpan.MinValue would overflow in "now - last")
 
     public Controllers()
     {
@@ -63,7 +63,7 @@ public sealed unsafe class Controllers
         {
             return false;
         }
-        bool rescan = now - _lastScan > EmptySlotRescan;
+        bool rescan = _lastScan is null || now - _lastScan.Value > EmptySlotRescan;
         if (rescan)
         {
             _lastScan = now;

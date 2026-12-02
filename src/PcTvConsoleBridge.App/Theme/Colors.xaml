@@ -23,6 +23,13 @@
     <SolidColorBrush x:Key="TrackBrush" Color="{StaticResource TrackColor}" />
     <SolidColorBrush x:Key="GlowBrush" Color="{StaticResource GlowColor}" />
 
+    <!-- Theme accent (replaced at start-up and live from Appearance; these are the "Silver" defaults). -->
+    <Color x:Key="AccentColor">#C9C9D6</Color>
+    <SolidColorBrush x:Key="AccentBrush" Color="#C9C9D6" />
+    <SolidColorBrush x:Key="AccentFrameBrush" Color="#73C9C9D6" />
+    <Color x:Key="OnColor">#C9C9D6</Color>
+    <SolidColorBrush x:Key="OnBrush" Color="#C9C9D6" />
+
     <!-- Heading font: Space Grotesk 600, upper case, wide letter spacing. Body: Inter 400/500.
          The font files are bundled in a later phase (no download at runtime); until then Segoe UI stands in. -->
     <FontFamily x:Key="HeadingFont">Segoe UI</FontFamily>

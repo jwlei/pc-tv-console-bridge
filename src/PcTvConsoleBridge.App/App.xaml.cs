@@ -1,10 +1,11 @@
-﻿using System.Windows;
+using System.Windows;
 using System.Windows.Threading;
 using PcTvConsoleBridge.App.Ui;
 using PcTvConsoleBridge.Core;
 using PcTvConsoleBridge.Core.Diagnostics;
 using PcTvConsoleBridge.Core.Geometry;
 using PcTvConsoleBridge.Core.Input;
+using PcTvConsoleBridge.Core.Settings;
 using PcTvConsoleBridge.Platform;
 using PcTvConsoleBridge.Platform.Processes;
 using PcTvConsoleBridge.Platform.Screens;
@@ -24,6 +25,7 @@ public partial class App : Application
     private Hotkeys? _hotkeys;
     private ToastWindow? _toast;
     private TrayMenuWindow? _menu;
+    private AppearanceWindow? _appearance;
     private AppPaths? _paths;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -37,6 +39,20 @@ public partial class App : Application
             ConsoleOutput.AttachToParentIfNeeded();
             Console.WriteLine();
             Console.Write(SelfTest.Run(_paths));
+            Shutdown(0);
+            return;
+        }
+        int sheet = Array.FindIndex(e.Args, a => a.Equals("--icon-sheet", StringComparison.OrdinalIgnoreCase));
+        if (sheet >= 0 && sheet + 1 < e.Args.Length)
+        {
+            IconSheet.Save(System.IO.Path.GetFullPath(e.Args[sheet + 1]));
+            Shutdown(0);
+            return;
+        }
+        int render = Array.FindIndex(e.Args, a => a.Equals("--render-ui", StringComparison.OrdinalIgnoreCase));
+        if (render >= 0 && render + 1 < e.Args.Length)
+        {
+            UiSnapshots.Save(System.IO.Path.GetFullPath(e.Args[render + 1]), Resources);
             Shutdown(0);
             return;
         }
@@ -66,12 +82,14 @@ public partial class App : Application
 
         _toast = new ToastWindow();
         _controller = new BridgeController(_paths, _log, Dispatcher, Notify);
-        _tray = new TrayIcon(ToggleMenu);
+        _controller.Start();
+        Theme.Apply(Resources, _controller.Settings.Appearance);
+        _tray = new TrayIcon(_controller.Settings.Appearance, ToggleMenu);
         _controller.Changed += (_, _) => _tray.Update(_controller.TvMode,
             $"PC-TV Console Bridge\nTV mode: {(_controller.TvMode ? "on" : "off")}\n{_controller.Status}");
-        _controller.Start();
+        _tray.Update(_controller.TvMode, "PC-TV Console Bridge\n" + _controller.Status);
         RegisterHotkeys();
-        Notify("Running", "Watching the TV. Preview: windows, sound and Playnite are still handled by the old script.");
+        Notify("Running", "Watching the TV. Preview: windows, sound and Playnite are still handled by the old script.", NotifyKind.Info);
     }
 
     private void RegisterHotkeys()
@@ -101,7 +119,7 @@ public partial class App : Application
         }
         if (busy.Count > 0)
         {
-            Notify("Hotkey in use", $"{string.Join(", ", busy)} is used by another program (the old script?). Use the tray menu meanwhile.");
+            Notify("Hotkey in use", $"{string.Join(", ", busy)} is used by another program (the old script?). Use the tray menu meanwhile.", NotifyKind.Warning);
         }
     }
 
@@ -116,12 +134,13 @@ public partial class App : Application
         string logFile = _paths!.LogFile;
         MenuEntry[] entries =
         [
-            new("TV mode", c.ToggleTvModeByHand, c.TvMode, Hint: c.Settings.General.ToggleTvModeHotkey),
-            new("Mouse lock", c.ToggleMouseLock, c.MouseLock, Hint: c.Settings.General.MouseLockHotkey),
+            new("TV mode", c.ToggleTvModeByHand, c.TvMode, Hint: Hotkey.Parse(c.Settings.General.ToggleTvModeHotkey)?.Display),
+            new("Mouse lock", c.ToggleMouseLock, c.MouseLock, Hint: Hotkey.Parse(c.Settings.General.MouseLockHotkey)?.Display),
             new("Keep TV game active", c.ToggleKeepTvGameActive, c.Settings.Controller.KeepTvGameActive),
             new("Sound follows windows", c.ToggleSoundFollows, c.Settings.Sound.FollowWindows),
             MenuEntry.Divider,
             new("Open log", () => SafeProcess.Start(System.IO.Path.Combine(Environment.SystemDirectory, "notepad.exe"), [logFile])),
+            new("Appearance…", OpenAppearance, Hint: "Theme colors and tray icon"),
             new("Settings…", () => { }, Hint: "Coming in a later version", Enabled: false),
             MenuEntry.Divider,
             new("Exit", ExitApp),
@@ -131,15 +150,39 @@ public partial class App : Application
         _menu.Show();
     }
 
-    private void Notify(string title, string body)
+    private void OpenAppearance()
     {
-        if (_toast is null || _controller?.Settings.General.ShowNotifications == false)
+        if (_appearance is not null)
+        {
+            _appearance.Activate();
+            return;
+        }
+        _appearance = new AppearanceWindow(_controller!.Settings.Appearance, ApplyAppearance,
+            a => Notify("Test notification", "This is how notifications look with your theme.", NotifyKind.Info, a, force: true));
+        _appearance.Closed += (_, _) => _appearance = null;
+        _appearance.Show();
+        _appearance.Activate();
+    }
+
+    private void ApplyAppearance(AppearanceSettings a)
+    {
+        _controller!.UpdateAppearance(a);
+        Theme.Apply(Resources, a);
+        _tray!.Apply(a);
+    }
+
+    private void Notify(string title, string body, NotifyKind kind) => Notify(title, body, kind, null, force: false);
+
+    private void Notify(string title, string body, NotifyKind kind, AppearanceSettings? appearance, bool force)
+    {
+        if (_toast is null || (!force && _controller?.Settings.General.ShowNotifications == false))
         {
             return;
         }
+        AppearanceSettings a = appearance ?? _controller?.Settings.Appearance ?? new AppearanceSettings();
         ScreenLayout layout = ScreenReader.Read().ToLayout(_controller?.Settings.Tv.ScreenId ?? "", _controller?.Settings.Desk.MainScreenId);
         ScreenRect area = layout.DeskMain?.WorkArea ?? WindowPlacement.WorkAreaAt(0, 0);
-        _toast.ShowMessage(title, body, area);
+        _toast.ShowMessage(title, body, Theme.ToMedia(ThemePalette.For(a, kind).Hex), area);
     }
 
     private void ExitApp()

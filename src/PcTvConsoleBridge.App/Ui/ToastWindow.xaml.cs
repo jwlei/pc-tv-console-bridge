@@ -1,12 +1,13 @@
 using System.Windows;
+using System.Windows.Media;
 using System.Windows.Media.Animation;
 using PcTvConsoleBridge.Core.Geometry;
 
 namespace PcTvConsoleBridge.App.Ui;
 
 /// <summary>
-/// A notification in the loading-screen style, bottom-right of a chosen screen. Never takes focus, clicks go
-/// through, one at a time (a new one replaces the old, like the old tray tips).
+/// A notification in the loading-screen style, bottom-right of a chosen screen, framed in its theme color. Never
+/// takes focus, clicks go through, one at a time (a new one replaces the old, like the old tray tips).
 /// </summary>
 internal sealed partial class ToastWindow : Window
 {
@@ -27,10 +28,9 @@ internal sealed partial class ToastWindow : Window
         };
     }
 
-    public void ShowMessage(string title, string body, ScreenRect workArea)
+    public void ShowMessage(string title, string body, Color color, ScreenRect workArea)
     {
-        TitleText.Text = Text.Spaced(title);
-        BodyText.Text = body;
+        Card.Set(title, body, color);
         if (!IsVisible)
         {
             Show();
@@ -40,8 +40,7 @@ internal sealed partial class ToastWindow : Window
         WindowPlacement.MoveTo(this, workArea.Right - w - 8, workArea.Bottom - h - 8);
 
         BeginAnimation(OpacityProperty, new DoubleAnimation(1, Fade));
-        double full = Math.Max(0, ActualWidth - 32 - 40);
-        Bar.BeginAnimation(WidthProperty, new DoubleAnimation(full, 0, new Duration(Visible)));
+        Card.RunBar(Visible);
         _timer.Stop();
         _timer.Interval = Visible;
         _timer.Start();

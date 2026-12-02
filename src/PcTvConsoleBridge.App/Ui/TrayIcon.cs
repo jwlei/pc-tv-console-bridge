@@ -1,24 +1,26 @@
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
+using PcTvConsoleBridge.Core.Settings;
 using Forms = System.Windows.Forms;
 
 namespace PcTvConsoleBridge.App.Ui;
 
 /// <summary>
-/// The notification-area icon: a small TV outline, filled when TV mode is on. Any click opens the menu.
-/// Drawn at start-up, so there is no icon file to ship.
+/// The notification-area icon, in the chosen design and theme colors: outline when TV mode is off, lit when on.
+/// Any click opens the menu.
 /// </summary>
 internal sealed partial class TrayIcon : IDisposable
 {
+    private static readonly Color Light = Color.FromArgb(0xF2, 0xF2, 0xF7);
     private readonly Forms.NotifyIcon _icon;
-    private readonly Icon _on, _off;
+    private Icon? _on, _off;
+    private bool _tvMode;
 
-    public TrayIcon(Action openMenu)
+    public TrayIcon(AppearanceSettings appearance, Action openMenu)
     {
-        _on = Draw(filled: true);
-        _off = Draw(filled: false);
-        _icon = new Forms.NotifyIcon { Icon = _off, Visible = true, Text = "PC-TV Console Bridge" };
+        _icon = new Forms.NotifyIcon { Visible = false, Text = "PC-TV Console Bridge" };
+        Apply(appearance);
+        _icon.Visible = true;
         _icon.MouseUp += (_, e) =>
         {
             if (e.Button is Forms.MouseButtons.Left or Forms.MouseButtons.Right)
@@ -28,10 +30,32 @@ internal sealed partial class TrayIcon : IDisposable
         };
     }
 
+    /// <summary>Redraws both looks for a new design or theme.</summary>
+    public void Apply(AppearanceSettings appearance)
+    {
+        ArgumentNullException.ThrowIfNull(appearance);
+        (Color off, Color on) = Colors(appearance);
+        Icon? oldOn = _on, oldOff = _off;
+        _on = ToIcon(TrayIconArt.Draw(appearance.TrayIcon, on: true, on));
+        _off = ToIcon(TrayIconArt.Draw(appearance.TrayIcon, on: false, off));
+        _icon.Icon = _tvMode ? _on : _off;
+        Free(oldOn);
+        Free(oldOff);
+    }
+
     public void Update(bool tvMode, string tooltip)
     {
+        _tvMode = tvMode;
         _icon.Icon = tvMode ? _on : _off;
         _icon.Text = tooltip.Length > 127 ? tooltip[..127] : tooltip;   // Windows' limit
+    }
+
+    /// <summary>Off/on colors: one-color themes keep "off" neutral; per-action themes use the off color.</summary>
+    public static (Color Off, Color On) Colors(AppearanceSettings a)
+    {
+        Color on = Theme.ToDrawing(ThemePalette.For(a, NotifyKind.On).Hex);
+        Color off = a.Mode == ColorMode.PerAction ? Theme.ToDrawing(ThemePalette.For(a, NotifyKind.Off).Hex) : Light;
+        return (off, on);
     }
 
     public void Dispose()
@@ -42,43 +66,20 @@ internal sealed partial class TrayIcon : IDisposable
         Free(_off);
     }
 
-    private static Icon Draw(bool filled)
+    private static Icon ToIcon(Bitmap bmp)
     {
-        const int size = 32;
-        using var bmp = new Bitmap(size, size);
-        using (Graphics g = Graphics.FromImage(bmp))
+        using (bmp)
         {
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.Clear(Color.Transparent);
-            var light = Color.FromArgb(0xF2, 0xF2, 0xF7);
-            using var pen = new Pen(light, 2.6f);
-            using GraphicsPath screen = Rounded(new RectangleF(3, 5, 26, 18), 3.5f);
-            if (filled)
-            {
-                using var fill = new SolidBrush(light);
-                g.FillPath(fill, screen);
-            }
-            g.DrawPath(pen, screen);
-            g.DrawLine(pen, 11, 28, 21, 28);   // stand
+            return Icon.FromHandle(bmp.GetHicon());
         }
-        nint h = bmp.GetHicon();
-        return Icon.FromHandle(h);
     }
 
-    private static GraphicsPath Rounded(RectangleF r, float radius)
+    private static void Free(Icon? icon)
     {
-        var p = new GraphicsPath();
-        float d = radius * 2;
-        p.AddArc(r.Left, r.Top, d, d, 180, 90);
-        p.AddArc(r.Right - d, r.Top, d, d, 270, 90);
-        p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-        p.AddArc(r.Left, r.Bottom - d, d, d, 90, 90);
-        p.CloseFigure();
-        return p;
-    }
-
-    private static void Free(Icon icon)
-    {
+        if (icon is null)
+        {
+            return;
+        }
         nint h = icon.Handle;
         icon.Dispose();
         DestroyIcon(h);

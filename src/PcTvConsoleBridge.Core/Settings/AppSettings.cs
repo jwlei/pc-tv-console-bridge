@@ -44,6 +44,7 @@ public sealed record AppSettings
     public LauncherSettings Launcher { get; init; } = new();
     public ControllerSettings Controller { get; init; } = new();
     public GeneralSettings General { get; init; } = new();
+    public AppearanceSettings Appearance { get; init; } = new();
 }
 
 public sealed record TvSettings
@@ -210,6 +211,17 @@ public static partial class SettingsValidator
         if (s.Launcher.Kind == LauncherKind.Custom && !IsExePath(s.Launcher.Custom.ExePath))
         {
             errors.Add("Launcher: choose the program to start.");
+        }
+        foreach (string color in new[] { s.Appearance.Accent, s.Appearance.OnColor, s.Appearance.OffColor })
+        {
+            if (!ThemePalette.IsKnown(color))
+            {
+                errors.Add($"Appearance: \"{color}\" isn't one of the theme colors.");
+            }
+        }
+        if (!TrayIcons.IsKnown(s.Appearance.TrayIcon))
+        {
+            errors.Add($"Appearance: \"{s.Appearance.TrayIcon}\" isn't one of the tray icons.");
         }
         foreach ((string name, string text) in new[]
                  {

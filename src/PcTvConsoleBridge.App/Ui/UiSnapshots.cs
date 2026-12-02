@@ -1,0 +1,70 @@
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using PcTvConsoleBridge.Core.Settings;
+
+namespace PcTvConsoleBridge.App.Ui;
+
+/// <summary>"--render-ui &lt;folder&gt;": renders the app's windows to PNG files without showing them (design checks and
+/// README pictures). Nothing appears on screen.</summary>
+internal static class UiSnapshots
+{
+    public static void Save(string folder, ResourceDictionary resources)
+    {
+        System.IO.Directory.CreateDirectory(folder);
+        var magenta = new AppearanceSettings { Mode = ColorMode.OneColor, Accent = "Magenta", TrayIcon = "Gamepad" };
+        var perAction = new AppearanceSettings { Mode = ColorMode.PerAction, Accent = "Sky", OnColor = "Sage", OffColor = "Coral", TrayIcon = "Screen" };
+
+        foreach ((string name, AppearanceSettings a) in new[] { ("appearance-magenta", magenta), ("appearance-per-action", perAction) })
+        {
+            Theme.Apply(resources, a);
+            var w = new AppearanceWindow(a, _ => { }, _ => { });
+            Render(Detach(w), 900, System.IO.Path.Combine(folder, name + ".png"));
+            w.Close();
+        }
+
+        Theme.Apply(resources, magenta);
+        var menu = new TrayMenuWindow("TV mode on · TV is showing the PC",
+        [
+            new("TV mode", () => { }, true, Hint: Core.Input.Hotkey.Parse("Alt+Shift+Oem102")!.Display),
+            new("Mouse lock", () => { }, false, Hint: "Alt+Shift+Z"),
+            new("Keep TV game active", () => { }, true),
+            new("Sound follows windows", () => { }, true),
+            MenuEntry.Divider,
+            new("Open log", () => { }),
+            new("Appearance…", () => { }, Hint: "Theme colors and tray icon"),
+            new("Settings…", () => { }, Hint: "Coming in a later version", Enabled: false),
+            MenuEntry.Divider,
+            new("Exit", () => { }),
+        ]);
+        Render(Detach(menu), double.NaN, System.IO.Path.Combine(folder, "tray-menu.png"));
+        menu.Close();
+
+        var card = new ToastCard { Width = 344, Margin = new Thickness(18) };
+        card.Set("TV mode on", "Games from your libraries go to the TV.", Theme.ToMedia(ThemePalette.Find("Magenta")!.Hex));
+        card.StillBar(0.6);
+        Render(card, 380, System.IO.Path.Combine(folder, "toast.png"));
+    }
+
+    private static UIElement Detach(Window w)
+    {
+        var content = (UIElement)w.Content;
+        w.Content = null;
+        return content;
+    }
+
+    private static void Render(UIElement element, double width, string path)
+    {
+        var host = new System.Windows.Controls.Border { Background = new SolidColorBrush(Color.FromRgb(0x30, 0x30, 0x38)), Child = element };
+        host.Measure(new Size(double.IsNaN(width) ? double.PositiveInfinity : width, double.PositiveInfinity));
+        Size size = host.DesiredSize;
+        host.Arrange(new Rect(size));
+        host.UpdateLayout();
+        var bmp = new RenderTargetBitmap((int)Math.Ceiling(size.Width), (int)Math.Ceiling(size.Height), 96, 96, PixelFormats.Pbgra32);
+        bmp.Render(host);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(bmp));
+        using var file = System.IO.File.Create(path);
+        png.Save(file);
+    }
+}

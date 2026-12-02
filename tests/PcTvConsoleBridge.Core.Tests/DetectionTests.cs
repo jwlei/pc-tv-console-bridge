@@ -96,6 +96,12 @@ public class HotkeyTests
         Assert.Equal(vk, h.VirtualKey);
     }
 
+    [Fact]
+    public void Display_shows_the_less_than_key()
+    {
+        Assert.Equal("Alt+Shift+<", Hotkey.Parse("Alt+Shift+Oem102")!.Display);
+    }
+
     [Theory]
     [InlineData("Z")]                // no modifier would block typing
     [InlineData("Alt+")]

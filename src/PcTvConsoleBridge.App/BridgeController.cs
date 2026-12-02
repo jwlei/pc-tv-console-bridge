@@ -28,7 +28,7 @@ internal sealed class BridgeController : IDisposable
 
     private readonly RollingLog _log;
     private readonly Dispatcher _ui;
-    private readonly Action<string, string> _notify;
+    private readonly Action<string, string, NotifyKind> _notify;
     private readonly JsonFileStore<AppSettings> _settingsStore;
     private readonly Controllers _pads = new();
     private readonly WindowReader _windows = new();
@@ -41,11 +41,11 @@ internal sealed class BridgeController : IDisposable
     private TvPresenceMachine _machine = new();
     private ITvDetector _detector = new ManualDetector();
     private TvObservation? _last;
-    private TimeSpan _lastAnswerAt = TimeSpan.MinValue;
+    private TimeSpan? _lastAnswerAt;
     private string _status = "Checking the TV…";
     private ScreenRect? _deskBounds;
 
-    public BridgeController(AppPaths paths, RollingLog log, Dispatcher ui, Action<string, string> notify)
+    public BridgeController(AppPaths paths, RollingLog log, Dispatcher ui, Action<string, string, NotifyKind> notify)
     {
         ArgumentNullException.ThrowIfNull(paths);
         _log = log;
@@ -116,7 +116,7 @@ internal sealed class BridgeController : IDisposable
         {
             _notify("TV mode on", layout.Tv is null
                 ? "Windows doesn't see the TV right now, so games stay at the desk."
-                : "Games from your libraries go to the TV.");
+                : "Games from your libraries go to the TV.", NotifyKind.On);
         }
         else
         {
@@ -127,7 +127,7 @@ internal sealed class BridgeController : IDisposable
                 Would($"move {back.Count} window(s) back to the desk: {string.Join(", ", back.Select(w => w.ExeName).Distinct())}");
             }
             Would("send all sound back to the desk");
-            _notify("TV mode off", $"{Capitalize(reason)}. Games and their sound stay at your desk.");
+            _notify("TV mode off", $"{Capitalize(reason)}. Games and their sound stay at your desk.", NotifyKind.Off);
         }
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -231,11 +231,25 @@ internal sealed class BridgeController : IDisposable
     {
         try
         {
+            TimeSpan? lastError = null;
             while (!_stop.IsCancellationRequested)
             {
-                if (_guide.Update(_pads.IsGuideDown(Now), Now))
+                try
                 {
-                    await _ui.InvokeAsync(OnGuidePressed);
+                    if (_guide.Update(_pads.IsGuideDown(Now), Now))
+                    {
+                        await _ui.InvokeAsync(OnGuidePressed);
+                    }
+                }
+#pragma warning disable CA1031 // the loop must survive anything; log at most once a minute
+                catch (Exception e)
+#pragma warning restore CA1031
+                {
+                    if (lastError is null || Now - lastError.Value > TimeSpan.FromMinutes(1))
+                    {
+                        lastError = Now;
+                        _log.Write("ERROR in Xbox button check (kept running): " + e.Message);
+                    }
                 }
                 await Task.Delay(GuideInterval, _stop.Token).ConfigureAwait(false);
             }
@@ -252,7 +266,7 @@ internal sealed class BridgeController : IDisposable
             return;
         }
         bool manual = _settings.Tv.Detection == TvDetection.Manual;
-        bool tvAnswers = manual || (_last?.Answers == true && Now - _lastAnswerAt < TimeSpan.FromSeconds(10));
+        bool tvAnswers = manual || (_last?.Answers == true && _lastAnswerAt is TimeSpan at && Now - at < TimeSpan.FromSeconds(10));
         bool gameRunning = _rules.IsGameRunning(_windows.ReadAll(ScreenReader.Read()));
         GuideDecision d = ConsoleHomeRules.OnGuidePressed(TvMode, () => tvAnswers, gameRunning);
         _log.Write("Xbox button: " + d.Reason);
@@ -275,13 +289,13 @@ internal sealed class BridgeController : IDisposable
         {
             EnforceMouseLock();
             _mouseTimer.Start();
-            _notify("Mouse locked to the desk", "The mouse can't move onto the TV.");
+            _notify("Mouse locked to the desk", "The mouse can't move onto the TV.", NotifyKind.On);
         }
         else
         {
             _mouseTimer.Stop();
             CursorClip.Release();
-            _notify("Mouse unlocked", "The mouse can move onto the TV again.");
+            _notify("Mouse unlocked", "The mouse can move onto the TV again.", NotifyKind.Off);
         }
         _log.Write($"mouse lock {(MouseLock ? "on" : "off")}");
         Changed?.Invoke(this, EventArgs.Empty);
@@ -294,6 +308,10 @@ internal sealed class BridgeController : IDisposable
     public void ToggleSoundFollows() =>
         SaveSettings(_settings with { Sound = _settings.Sound with { FollowWindows = !_settings.Sound.FollowWindows } },
             $"sound follows windows {(!_settings.Sound.FollowWindows ? "on" : "off")}");
+
+    /// <summary>Theme or tray icon changed in the Appearance window.</summary>
+    public void UpdateAppearance(AppearanceSettings appearance) =>
+        SaveSettings(_settings with { Appearance = appearance }, $"appearance: {appearance.Mode}, {appearance.Accent}/{appearance.OnColor}/{appearance.OffColor}, icon {appearance.TrayIcon}");
 
     private void SaveSettings(AppSettings updated, string what)
     {
