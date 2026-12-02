@@ -137,7 +137,10 @@ never contain window titles (program names only). `Tv.StopAdbOnExit` (default on
 Default hotkeys avoid Oem102 (missing on US keyboards). **Undo** (`UndoChanges`, Settings → General → "Undo all changes and exit",
 `--uninstall [--keep-settings] [--keep-sound]`): Run entry, full-resolution flags (state list), every app's sound
 output via `NativeAppAudioRouter.ClearAllRoutes` (IAudioPolicyConfig slot 27 = Windows' Reset button), adb
-kill-server, optionally the data folder. Never run it on the owner's PC to test (it resets their routes/flags). Skipped by the owner: status page, several TVs/rooms.
+kill-server, optionally the data folder. Never run it on the owner's PC to test (it resets their routes/flags). **Pause** (`BridgeController.Session.cs`): remote desktop
+sessions (SM_REMOTESESSION + SessionSwitch) pause everything automatically; tray menu → Pause by hand (streaming);
+guards in `Every()`, `OnObservation`, the Guide loop and the window event handlers. Resume from sleep → detector
+recreated (ADB reconnects). Skipped by the owner: status page, several TVs/rooms.
 
 ## Behaviour to port (from the AHK script)
 

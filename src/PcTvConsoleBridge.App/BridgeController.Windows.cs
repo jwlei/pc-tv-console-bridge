@@ -74,7 +74,13 @@ internal sealed partial class BridgeController
     private void Every(TimeSpan interval, Action tick)
     {
         var t = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = interval };
-        t.Tick += (_, _) => Guarded(tick);
+        t.Tick += (_, _) =>
+        {
+            if (!Paused)
+            {
+                Guarded(tick);
+            }
+        };
         t.Start();
         _timers.Add(t);
     }
@@ -199,6 +205,10 @@ internal sealed partial class BridgeController
 
     private async void OnWindowShown(nint hwnd)
     {
+        if (Paused)
+        {
+            return;
+        }
         if (!_pendingNew.Add(hwnd))
         {
             return;
@@ -255,6 +265,10 @@ internal sealed partial class BridgeController
     /// after the moving stops, instead of polling every window all the time.</summary>
     private void OnWindowMoved(nint hwnd)
     {
+        if (Paused)
+        {
+            return;
+        }
         if (!TvMode)
         {
             return;
@@ -318,6 +332,10 @@ internal sealed partial class BridgeController
     /// are still active, so they keep reading the controller.</summary>
     private async void OnForegroundChanged(nint hwnd)
     {
+        if (Paused)
+        {
+            return;
+        }
         if (!TvMode || !_settings.Controller.KeepTvGameActive || _preview)
         {
             return;

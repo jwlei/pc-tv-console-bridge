@@ -70,6 +70,7 @@ internal sealed partial class BridgeController : IDisposable
         _saveStateTimer.Tick += (_, _) => SaveState();
         _placements.ProgramPlacementsChanged += (_, _) => ScheduleStateSave();
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+        StartSessionWatch();
     }
 
     public event EventHandler? Changed;
@@ -296,6 +297,10 @@ internal sealed partial class BridgeController : IDisposable
 
     private void OnObservation(TvObservation obs)
     {
+        if (Paused)
+        {
+            return;
+        }
         _last = obs;
         if (obs.Answers)
         {
@@ -385,7 +390,7 @@ internal sealed partial class BridgeController : IDisposable
                 try
                 {
                     GuideEvent e = _guide.Update(_pads.IsGuideDown(Now), Now, detectHold: _settings.Actions.UsesHold);
-                    if (e != GuideEvent.None)
+                    if (e != GuideEvent.None && !Paused)
                     {
                         await _ui.InvokeAsync(() => RunTrigger(e == GuideEvent.Held ? ActionTrigger.XboxButtonHeld : ActionTrigger.XboxButton));
                     }
@@ -576,6 +581,7 @@ internal sealed partial class BridgeController : IDisposable
     public void Dispose()
     {
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+        StopSessionWatch();
         _stop.Cancel();
         StopWindowWatchers();
         _mouseTimer.Stop();

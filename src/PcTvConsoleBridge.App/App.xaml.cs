@@ -304,6 +304,7 @@ public partial class App : Application
                 c.Settings.Controller.KeepTvGameActive),
             new("Sound follows windows", () => ChangeSettings(s => s with { Sound = s.Sound with { FollowWindows = !s.Sound.FollowWindows } }),
                 c.Settings.Sound.FollowWindows),
+            new("Pause", c.TogglePause, c.PausedByHand, Hint: "Stop watching for now (e.g. while streaming)"),
             MenuEntry.Divider,
             new("Open log", () => SafeProcess.Start(System.IO.Path.Combine(Environment.SystemDirectory, "notepad.exe"), [logFile])),
             new("Settings…", () => OpenSettings("TV"), Hint: "TV, sound, games, console home, actions…"),
@@ -311,7 +312,7 @@ public partial class App : Application
             MenuEntry.Divider,
             new("Exit", ExitApp),
         ];
-        _menu = new TrayMenuWindow($"TV mode {(c.TvMode ? "on" : "off")} · {c.Status}", entries);
+        _menu = new TrayMenuWindow(c.Paused ? c.Status : $"TV mode {(c.TvMode ? "on" : "off")} · {c.Status}", entries);
         _menu.Closed += (_, _) => _menu = null;
         _menu.Show();
     }
