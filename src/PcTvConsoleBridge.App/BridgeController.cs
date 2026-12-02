@@ -98,6 +98,7 @@ internal sealed partial class BridgeController : IDisposable
         }
 
         LoadState();
+        UndoFullResolutionIfOff();
         _machine = new TvPresenceMachine(new TvPresenceOptions { OffDelay = TimeSpan.FromSeconds(settings.Tv.OffDelaySeconds) });
         bool canDetect = settings.Tv.Detection != TvDetection.Manual && problems.Count == 0;
         _detector = canDetect ? TvDetectors.Create(settings.Tv) : new ManualDetector();

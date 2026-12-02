@@ -105,6 +105,10 @@ public sealed record GameSettings
     public bool AutoDetect { get; init; } = true;
     public IReadOnlyList<string> ExtraFolders { get; init; } = [];
     public IReadOnlyList<string> IgnoredExes { get; init; } = [.. Games.GameCatalog.DefaultIgnoredExes];
+
+    /// <summary>Games that would see a scaled-down TV (e.g. 1280×720 on a 4K TV at 300 %) get Windows' "high DPI
+    /// scaling: Application" setting, so they can use the TV's full resolution (from their next start).</summary>
+    public bool FullResolutionOnTv { get; init; } = true;
 }
 
 public sealed record LauncherSettings

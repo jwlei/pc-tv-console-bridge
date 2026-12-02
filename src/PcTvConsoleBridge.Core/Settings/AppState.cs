@@ -15,4 +15,7 @@ public sealed record AppState
 
     /// <summary>How long the console home took to appear (seconds), most recent last; for the loading screen.</summary>
     public IReadOnlyList<double> HomeStartSeconds { get; init; } = [];
+
+    /// <summary>Games the app gave the "full resolution" compatibility flag (full paths), so it can undo exactly those.</summary>
+    public IReadOnlyList<string> FullResolutionExes { get; init; } = [];
 }

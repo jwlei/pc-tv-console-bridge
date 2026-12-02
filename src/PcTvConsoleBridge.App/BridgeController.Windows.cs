@@ -146,10 +146,18 @@ internal sealed partial class BridgeController
         }
         foreach (WindowInfo w in windows)
         {
-            if (_rules.ShouldPullToTv(w, layout, TvMode, false, _movedByHand.Contains(w.Handle)) && MoveWindow(w, Side.Tv, screens, layout)
-                && _reported.Add(w.Handle))
+            bool onTv = layout.IsTv(w.ScreenId);
+            if (_rules.ShouldPullToTv(w, layout, TvMode, false, _movedByHand.Contains(w.Handle)) && MoveWindow(w, Side.Tv, screens, layout))
             {
-                _log.Write($"game/emulator window '{w.Title}' ({w.ExeName}) moved to the TV");
+                onTv = true;
+                if (_reported.Add(w.Handle))
+                {
+                    _log.Write($"game/emulator window '{w.Title}' ({w.ExeName}) moved to the TV");
+                }
+            }
+            if (onTv && w.IsMainWindow && !w.IsMinimized && _rules.Games.IsGame(w.ExePath))
+            {
+                EnsureFullResolution(w, screens);
             }
         }
     }

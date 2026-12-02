@@ -156,6 +156,12 @@ menus follow the configured monitor; close to tray = close FS + `Playnite.Deskto
   program set to the TV is checked too (if it still opens elsewhere, it ignores per-app sound). Idle sessions don't
   count: XAudio2 2.7 keeps an idle session on every output. Programs that aren't running keep their TV setting in
   Windows, so they stay in `soundOnTv` until they are sent back while running.
+- **Games on the 300 % TV see a scaled-down screen** when they aren't per-monitor DPI aware (LEGO City Undercover is
+  "system aware" at the main display's 100 % → it saw the TV as 1280×720: no 4K, blurry). Fix: Windows' per-program
+  compat flag `HIGHDPIAWARE` (HKCU `…\AppCompatFlags\Layers`, = "Override high DPI scaling: Application"), from the
+  game's next start. The app adds it automatically for games on the TV (`Games.FullResolutionOnTv`, default on),
+  records them in `state.json` `fullResolutionExes`, and removes only those when the setting is off. Probes that
+  measure windows must be per-monitor DPI aware themselves, or Windows scales what they read too.
 - .NET file-based scripts (`dotnet run x.cs`) disable built-in COM: add `#:property PublishAot=false` and
   `#:property BuiltInComInteropSupport=true` to probes that touch audio.
 - App uses WinForms only for `NotifyIcon`: its implicit usings are removed in the csproj (Application/Button clash),
