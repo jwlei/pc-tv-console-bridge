@@ -64,10 +64,22 @@ Phases, each ends with a test on the owner's TV:
    keep-active, console home, loading screen), `.Sound.cs`. `--preview` = log-only. `--import-legacy <tv-mode.ini>`
    merged the AHK's spots/routes into state.json.
    **Live copy**: `%LOCALAPPDATA%\Programs\PcTvConsoleBridge\PcTvConsoleBridge.exe` (published; registers itself
-   in HKCU Run). Update it: Exit from the tray → `dotnet publish src/PcTvConsoleBridge.App -c Release -o
+   in HKCU Run). Update it: `& "$env:LOCALAPPDATA\Programs\PcTvConsoleBridge\PcTvConsoleBridge.exe" --exit` (closes
+   the running copy cleanly and waits) → `dotnet publish src/PcTvConsoleBridge.App -c Release -o
    "$env:LOCALAPPDATA\Programs\PcTvConsoleBridge"` → start it. Dev builds in bin\ never register for start-up.
-   Old AHK start-up shortcut kept as `Startup\TV Mode.lnk.disabled` (rename back to undo).
-5. Settings window, first-run wizard, import of the owner's current values.
+   The AHK script was deleted on 2026-12-02 (backup: Documents\pc-tv-console-bridge-legacy-script-backup.zip);
+   `Startup\Playnite Guide.ahk.lnk.disabled` = the owner's old Guide-button script, disabled (it conflicted).
+5. Settings window, first-run wizard, import of the owner's current values. **(built 2026-12-02)**
+   Pages (`Ui/Pages/`): TV (screens + Identify, detection, adb Find/Browse, "Learn PC input" wizard, Test now), Sound,
+   Games, Console home, Actions, Controller, Appearance, General (hotkeys, diagnostics, self-test, run setup). All
+   pages edit one `SettingsDraft`; the window saves valid drafts 0.6 s after the last edit via
+   `BridgeController.ApplySettings` (restarts only what changed); problems show above the page, nothing invalid is
+   saved. Tray toggles go through the open draft (`App.ChangeSettings`). First-run `SetupWindow` (Welcome, TV, Sound,
+   Console home, Done) with guesses (`WithGuesses`), saved at Finish. `TvInputLearning` (Core, tested) compares two
+   ADB snapshots (on the PC / another input) → input setting, PC value, viewer activity — universal, not TCL-specific.
+   Fonts bundled (Space Grotesk Medium/Bold, Inter Regular/Medium/SemiBold, OFL). Second start → opens Settings;
+   `--exit` → clean shutdown (named events). Window moves via `EVENT_OBJECT_LOCATIONCHANGE` (debounced 300 ms);
+   polling reduced to 2 s (games) / 1 s (console home windows) as a safety net.
 6. `SteamBigPictureProfile` + `CustomProfile` (LaunchBox Big Box, ES-DE, Xbox full-screen experience …).
 7. Loading screen ("LET'S PLAY", learned ETA) in WPF.
 8. Detailed README, release workflow (checksums + build attestation), v1.0.0.

@@ -1,50 +1,68 @@
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using PcTvConsoleBridge.App.Ui.Pages;
+using PcTvConsoleBridge.Core;
 using PcTvConsoleBridge.Core.Settings;
 
 namespace PcTvConsoleBridge.App.Ui;
 
 /// <summary>"--render-ui &lt;folder&gt;": renders the app's windows to PNG files without showing them (design checks and
-/// README pictures). Nothing appears on screen.</summary>
+/// README pictures). Nothing appears on screen. Uses sample settings, not the user's.</summary>
 internal static class UiSnapshots
 {
     public static void Save(string folder, ResourceDictionary resources)
     {
         System.IO.Directory.CreateDirectory(folder);
-        var magenta = new AppearanceSettings { Mode = ColorMode.OneColor, Accent = "Magenta", TrayIcon = "Gamepad" };
-        var perAction = new AppearanceSettings { Mode = ColorMode.PerAction, Accent = "Sky", OnColor = "Sage", OffColor = "Coral", TrayIcon = "Screen" };
-
-        foreach ((string name, AppearanceSettings a) in new[] { ("appearance-magenta", magenta), ("appearance-per-action", perAction) })
+        var sample = new AppSettings
         {
-            Theme.Apply(resources, a);
-            SettingsPage[] pages = [new("Actions", () => new UIElement()), new("Appearance", () => new AppearancePage(a, _ => { }, _ => { }))];
-            Snapshot(new SettingsWindow(pages, "Appearance"), System.IO.Path.Combine(folder, name + ".png"));
+            Tv = new TvSettings { Detection = TvDetection.AndroidTvAdb, Host = "living-room-tv", AdbPath = @"C:\platform-tools\adb.exe",
+                                  AdbInputSetting = "vendor_tv_input_current", PcInputId = "15" },
+            Launcher = new LauncherSettings { Kind = LauncherKind.Playnite },
+            Appearance = new AppearanceSettings { Mode = ColorMode.OneColor, Accent = "Magenta", TrayIcon = "Gamepad" },
+        };
+        Theme.Apply(resources, sample.Appearance);
+        var draft = new SettingsDraft(sample);
+        AppPaths paths = AppPaths.ForCurrentUser();
+        SettingsPage[] pages =
+        [
+            new("TV", ["TV:"], () => new TvPage(draft)),
+            new("Sound", ["Sound:"], () => new SoundPage(draft)),
+            new("Games", ["Games:"], () => new GamesPage(draft)),
+            new("Console home", ["Launcher:"], () => new ConsoleHomePage(draft)),
+            new("Actions", ["Actions:"], () => new ActionsPage(sample.Actions, sample.Tv.Detection, "Playnite", _ => { })),
+            new("Controller", [], () => new ControllerPage(draft, () => { })),
+            new("Appearance", ["Appearance:"], () => new AppearancePage(sample.Appearance, _ => { }, _ => { })),
+            new("General", ["Hotkeys:"], () => new GeneralPage(draft, paths, () => { })),
+        ];
+        foreach (SettingsPage p in pages)
+        {
+            var w = new SettingsWindow(pages, p.Name, draft, _ => true);
+            w.Scroll.VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled;
+            Render(Detach(w), 1100, System.IO.Path.Combine(folder, "settings-" + p.Name.ToLowerInvariant().Replace(' ', '-') + ".png"));
+            w.Close();
         }
 
-        // Actions: the owner-like setup (Android TV + Playnite) and a minimal one (ping only, no console home).
-        Theme.Apply(resources, magenta);
-        foreach ((string name, TvDetection detection, string? home) in new[]
-                 {
-                     ("actions-android-playnite", TvDetection.AndroidTvAdb, (string?)"Playnite"),
-                     ("actions-ping-no-home", TvDetection.PingOnly, null),
-                 })
-        {
-            SettingsPage[] pages = [new("Actions", () => new ActionsPage(new ActionSettings(), detection, home, _ => { })), new("Appearance", () => new UIElement())];
-            Snapshot(new SettingsWindow(pages, "Actions"), System.IO.Path.Combine(folder, name + ".png"));
-        }
+        // A page with a problem (ping detection without an address) shows the banner.
+        var broken = new SettingsDraft(sample with { Tv = sample.Tv with { Detection = TvDetection.PingOnly, Host = "" } });
+        var bw = new SettingsWindow([new("TV", ["TV:"], () => new TvPage(broken))], "TV", broken, _ => true);
+        Render(Detach(bw), 1100, System.IO.Path.Combine(folder, "settings-tv-problem.png"));
+        bw.Close();
 
-        Theme.Apply(resources, magenta);
+        var setup = new SetupWindow(new SettingsDraft(new AppSettings()), paths, _ => true);
+        Render(Detach(setup), 900, System.IO.Path.Combine(folder, "setup-welcome.png"));
+        setup.Close();
+
         var menu = new TrayMenuWindow("TV mode on · TV is showing the PC",
         [
-            new("TV mode", () => { }, true, Hint: Core.Input.Hotkey.Parse("Alt+Shift+Oem102")!.Display),
+            new("TV mode", () => { }, true, Hint: "Alt+Shift+<"),
             new("Mouse lock", () => { }, false, Hint: "Alt+Shift+Z"),
             new("Keep TV game active", () => { }, true),
             new("Sound follows windows", () => { }, true),
             MenuEntry.Divider,
             new("Open log", () => { }),
+            new("Settings…", () => { }, Hint: "TV, sound, games, console home, actions…"),
             new("Appearance…", () => { }, Hint: "Theme colors and tray icon"),
-            new("Settings…", () => { }, Hint: "Coming in a later version", Enabled: false),
             MenuEntry.Divider,
             new("Exit", () => { }),
         ]);
@@ -53,7 +71,7 @@ internal static class UiSnapshots
 
         var splash = new TvSplashWindow();
         splash.TitleText.Text = Text.Spaced("Let's play");
-        splash.SubText.Text = "Starting Playnite";
+        splash.SubText.Text = "Back to Playnite";
         splash.Bar.Width = 240;
         var splashContent = (UIElement)splash.Content;
         splash.Content = null;
@@ -65,14 +83,6 @@ internal static class UiSnapshots
         card.Set("TV mode on", "Games from your libraries go to the TV.", Theme.ToMedia(ThemePalette.Find("Magenta")!.Hex));
         card.StillBar(0.6);
         Render(card, 380, System.IO.Path.Combine(folder, "toast.png"));
-    }
-
-    /// <summary>A whole settings window, full height (no scrolling), without showing it.</summary>
-    private static void Snapshot(SettingsWindow w, string path)
-    {
-        w.Scroll.VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled;
-        Render(Detach(w), 1100, path);
-        w.Close();
     }
 
     private static UIElement Detach(Window w)

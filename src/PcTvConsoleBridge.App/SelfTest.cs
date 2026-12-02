@@ -215,6 +215,29 @@ internal static class SelfTest
             """;
     }
 
+    /// <summary>The Sound page's "Test": per-app routing on this process only (silent), as one line.</summary>
+    public static string SoundTestLine(string? deviceId)
+    {
+        string? target = !string.IsNullOrEmpty(deviceId) ? deviceId : AudioDevices.ListOutputs().FirstOrDefault(d => !d.IsDefault)?.Id;
+        if (target is null)
+        {
+            return "No output to test with.";
+        }
+        using var native = new NativeAppAudioRouter();
+        if (native.Problem is not null)
+        {
+            return native.Problem + " Choose svcl instead.";
+        }
+        using var session = new SilentAudioSession();
+        string exe = System.IO.Path.GetFileName(Environment.ProcessPath ?? "PcTvConsoleBridge.exe");
+        int set = native.Route(exe, target);
+        string? back = native.GetForProcess((uint)Environment.ProcessId);
+        native.Route(exe, null);
+        return set > 0 && string.Equals(back, target, StringComparison.OrdinalIgnoreCase)
+            ? "Works: Windows' per-app sound setting can be used. ✓"
+            : $"Didn't work (Windows answered 0x{native.LastResult:X8}). Try svcl instead.";
+    }
+
     private static string Names(IEnumerable<WindowInfo> windows) =>
         List([.. windows.Select(w => w.ExeName).Distinct(StringComparer.OrdinalIgnoreCase).Order(StringComparer.OrdinalIgnoreCase)]);
 

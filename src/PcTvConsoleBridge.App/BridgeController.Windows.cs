@@ -33,8 +33,17 @@ internal sealed partial class BridgeController
 
     private void StartWindowWatchers()
     {
-        Every(TimeSpan.FromMilliseconds(750), PullGamesToTv);
-        Every(TimeSpan.FromMilliseconds(250), WatchHomeWindows);
+        // Window events do most of the work; these regular checks are the safety net.
+        Every(TimeSpan.FromSeconds(2), PullGamesToTv);
+        Every(TimeSpan.FromSeconds(1), WatchHomeWindows);
+        Every(TimeSpan.FromMilliseconds(250), () =>
+        {
+            if (_splash is { IsVisible: true })   // only while a loading screen is up: end it the moment the home appears
+            {
+                (_, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
+                CheckSplash(layout, windows);
+            }
+        });
         Every(TimeSpan.FromSeconds(2), WatchHome);
         Every(TimeSpan.FromSeconds(1), () => SyncSound(force: false));
         Every(TimeSpan.FromSeconds(1), CheckSoundMoves);
@@ -44,6 +53,7 @@ internal sealed partial class BridgeController
             _events.WindowShown += (_, h) => OnWindowShown(h);
             _events.WindowDestroyed += (_, h) => Forget(h);
             _events.ForegroundChanged += (_, h) => OnForegroundChanged(h);
+            _events.WindowMoved += (_, h) => OnWindowMoved(h);
         }
         catch (InvalidOperationException e)
         {
@@ -171,6 +181,7 @@ internal sealed partial class BridgeController
         {
             return;
         }
+        Guarded(WatchHomeWindows);   // a menu, dialog or the overlay of the console home: to the TV at once
         try
         {
             int waited = 0;
@@ -214,8 +225,61 @@ internal sealed partial class BridgeController
         }
     }
 
+    private readonly Dictionary<nint, DateTime> _movedAt = [];
+    private DispatcherTimer? _movedTimer;
+
+    /// <summary>A window moved (a game or emulator putting itself back, an overlay positioning itself): check it shortly
+    /// after the moving stops, instead of polling every window all the time.</summary>
+    private void OnWindowMoved(nint hwnd)
+    {
+        if (!TvMode)
+        {
+            return;
+        }
+        _movedAt[hwnd] = DateTime.UtcNow;
+        if (_movedTimer is null)
+        {
+            _movedTimer = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = TimeSpan.FromMilliseconds(150) };
+            _movedTimer.Tick += (_, _) => Guarded(CheckMovedWindows);
+        }
+        _movedTimer.Start();
+    }
+
+    private void CheckMovedWindows()
+    {
+        DateTime settled = DateTime.UtcNow - TimeSpan.FromMilliseconds(300);
+        var ready = _movedAt.Where(kv => kv.Value <= settled).Select(kv => kv.Key).ToList();
+        foreach (nint h in ready)
+        {
+            _movedAt.Remove(h);
+        }
+        if (_movedAt.Count == 0)
+        {
+            _movedTimer?.Stop();
+        }
+        if (ready.Count == 0 || !TvMode)
+        {
+            return;
+        }
+        (ScreenSnapshot screens, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
+        if (layout.Tv is null || OverlayOpen(windows))
+        {
+            WatchHomeWindows();   // the overlay itself may be what moved
+            return;
+        }
+        foreach (WindowInfo w in windows.Where(w => ready.Contains(w.Handle)))
+        {
+            if (_rules.ShouldPullToTv(w, layout, TvMode, false, _movedByHand.Contains(w.Handle)) && MoveWindow(w, Side.Tv, screens, layout))
+            {
+                _log.Write($"game/emulator window '{w.Title}' ({w.ExeName}) moved itself off the TV: put back");
+            }
+        }
+        WatchHomeWindows();
+    }
+
     private void Forget(nint hwnd)
     {
+        _movedAt.Remove(hwnd);
         if (_gameWindowsOnTv.Remove(hwnd, out int gamePid))
         {
             OnGameWindowClosed(gamePid);

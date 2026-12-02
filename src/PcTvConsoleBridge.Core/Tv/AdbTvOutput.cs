@@ -34,14 +34,18 @@ public static partial class AdbTvOutput
         return ConnectionError().IsMatch(output);
     }
 
-    public static PcInput Parse(string output, string? inputSetting, string? pcInputId)
+    /// <param name="viewerActivity">The TV's own input viewer, learned by "Learn PC input" when the built-in list
+    /// doesn't know it; null = the built-in list.</param>
+    public static PcInput Parse(string output, string? inputSetting, string? pcInputId, string? viewerActivity = null)
     {
         ArgumentNullException.ThrowIfNull(output);
         if (output.Length == 0 || IsConnectionError(output))
         {
             return PcInput.Unknown;
         }
-        bool viewerInFront = InputViewer().IsMatch(output);
+        bool viewerInFront = string.IsNullOrEmpty(viewerActivity)
+            ? InputViewer().IsMatch(output)
+            : output.Contains(viewerActivity, StringComparison.OrdinalIgnoreCase) || InputViewer().IsMatch(output);
         if (string.IsNullOrEmpty(inputSetting) || string.IsNullOrEmpty(pcInputId))
         {
             return viewerInFront ? PcInput.Shown : PcInput.NotShown;

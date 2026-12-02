@@ -74,7 +74,7 @@ public sealed class AndroidTvAdbDetector(TvSettings tv, TvAddress address) : ITv
         ProcessResult r = await Task.Run(() => SafeProcess.Run(tv.AdbPath, ["-s", target, "shell", command], AdbTimeout, cancel), cancel)
             .ConfigureAwait(false);
         LastOutput = r.Output;
-        PcInput input = r.TimedOut ? PcInput.Unknown : AdbTvOutput.Parse(r.Output, tv.AdbInputSetting, tv.PcInputId);
+        PcInput input = r.TimedOut ? PcInput.Unknown : AdbTvOutput.Parse(r.Output, tv.AdbInputSetting, tv.PcInputId, tv.AdbViewerActivity);
 
         if (input == PcInput.Unknown && DateTime.UtcNow - _lastConnect > ReconnectEvery)
         {

@@ -90,6 +90,7 @@ internal sealed partial class BridgeController : IDisposable
     {
         (AppSettings settings, LoadOutcome outcome) = _settingsStore.Load();
         _settings = settings;
+        FirstRun = outcome == LoadOutcome.Missing;
         _log.Write($"settings {outcome.ToString().ToLowerInvariant()} ({_settingsStore.Path}){(_preview ? " — PREVIEW: nothing is moved or started" : "")}");
         IReadOnlyList<string> problems = SettingsValidator.Validate(settings);
         foreach (string p in problems)
@@ -99,32 +100,128 @@ internal sealed partial class BridgeController : IDisposable
 
         LoadState();
         UndoFullResolutionIfOff();
-        _machine = new TvPresenceMachine(new TvPresenceOptions { OffDelay = TimeSpan.FromSeconds(settings.Tv.OffDelaySeconds) });
-        bool canDetect = settings.Tv.Detection != TvDetection.Manual && problems.Count == 0;
-        _detector = canDetect ? TvDetectors.Create(settings.Tv) : new ManualDetector();
-        _status = canDetect ? "Checking the TV…" : settings.Tv.Detection == TvDetection.Manual
-            ? "Manual mode: TV mode switches only by hand"
-            : "TV detection is off until the settings are fixed";
-        _home = settings.Launcher.Kind == LauncherKind.Playnite ? new PlayniteHome(settings.Launcher.Playnite, _log.Write) : null;
+        ConfigureDetection(settings);
+        _home = CreateHome(settings);
         _audio = CreateAudioRouter(settings.Sound);
 
         _ = Task.Run(LoadGameFolders);
-        if (canDetect)
-        {
-            _ = Task.Run(PresenceLoop);
-        }
+        _ = Task.Run(PresenceLoop);   // always running; manual mode just never reports anything
         if (_pads.CanReadGuide)
         {
             _ = Task.Run(GuideLoop);
         }
         StartWindowWatchers();
-        if (!_preview && Environment.ProcessPath is string exe)
-        {
-            _log.Write(StartupRegistration.Sync(settings.General.StartWithWindows, exe));
-        }
+        SyncStartup();
         _log.Write($"started: detection {settings.Tv.Detection}, console home {_home?.Name ?? "none"}, " +
                    $"Xbox button {(_pads.CanReadGuide ? "on" : "unavailable")}, sound {(_audio is null ? "off" : "on")}");
         Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>True when there was no settings file yet (first run: the app offers the setup).</summary>
+    public bool FirstRun { get; private set; }
+
+    /// <summary>Raised after new settings were applied (the app re-registers hotkeys, theme, tray icon).</summary>
+    public event EventHandler<AppSettings>? SettingsApplied;
+
+    /// <summary>
+    /// Saves and applies new settings while running: only what changed is restarted (TV detection, sound outputs,
+    /// console home, game folders, start with Windows). Invalid settings are refused.
+    /// </summary>
+    public bool ApplySettings(AppSettings next)
+    {
+        ArgumentNullException.ThrowIfNull(next);
+        IReadOnlyList<string> problems = SettingsValidator.Validate(next);
+        if (problems.Count > 0)
+        {
+            return false;
+        }
+        AppSettings before = _settings;
+        if (next == before)
+        {
+            return true;
+        }
+        SaveSettings(next, "settings saved");
+        if (next.Tv != before.Tv)
+        {
+            ConfigureDetection(next);
+            _deskBounds = null;
+            _log.Write($"TV settings changed: detection {next.Tv.Detection}");
+        }
+        if (next.Sound != before.Sound)
+        {
+            (_audio as IDisposable)?.Dispose();
+            _audio = CreateAudioRouter(next.Sound);
+        }
+        if (next.Launcher != before.Launcher)
+        {
+            _home = CreateHome(next);
+            _log.Write($"console home: {_home?.Name ?? "none"}");
+        }
+        if (next.Games != before.Games)
+        {
+            _fullResolutionChecked.Clear();
+            UndoFullResolutionIfOff();
+            _ = Task.Run(LoadGameFolders);
+        }
+        if (next.General.StartWithWindows != before.General.StartWithWindows)
+        {
+            SyncStartup();
+        }
+        if (next.Desk != before.Desk)
+        {
+            _deskBounds = null;
+        }
+        if (next.Sound.FollowWindows != before.Sound.FollowWindows)
+        {
+            if (next.Sound.FollowWindows)
+            {
+                SyncSound(force: true);
+                _notify("Sound follows windows: on", "Programs on the TV play on the TV.", NotifyKind.On);
+            }
+            else
+            {
+                SendAllSoundToDesk(reload: false);
+                _notify("Sound follows windows: off", "All sound is back at your desk.", NotifyKind.Off);
+            }
+        }
+        if (next.Controller.KeepTvGameActive != before.Controller.KeepTvGameActive)
+        {
+            bool on = next.Controller.KeepTvGameActive;
+            _notify($"Keep TV game active: {(on ? "on" : "off")}", on
+                ? "Games on the TV keep reading the controller when you click at your desk (if the game allows it)."
+                : "Games on the TV behave normally again.", on ? NotifyKind.On : NotifyKind.Off);
+        }
+        SettingsApplied?.Invoke(this, next);
+        return true;
+    }
+
+    private void ConfigureDetection(AppSettings settings)
+    {
+        bool valid = SettingsValidator.Validate(settings).Count == 0;
+        bool canDetect = settings.Tv.Detection != TvDetection.Manual && valid;
+        _machine = new TvPresenceMachine(new TvPresenceOptions { OffDelay = TimeSpan.FromSeconds(settings.Tv.OffDelaySeconds) });
+        _detector = canDetect ? TvDetectors.Create(settings.Tv) : new ManualDetector();
+        _status = canDetect ? "Checking the TV…" : settings.Tv.Detection == TvDetection.Manual
+            ? "Manual mode: TV mode switches only by hand"
+            : "TV detection is off until the settings are fixed";
+    }
+
+    private PlayniteHome? CreateHome(AppSettings s) =>
+        s.Launcher.Kind == LauncherKind.Playnite ? new PlayniteHome(s.Launcher.Playnite, _log.Write) : null;
+
+    private void SyncStartup()
+    {
+        if (!_preview && Environment.ProcessPath is string exe)
+        {
+            try
+            {
+                _log.Write(StartupRegistration.Sync(_settings.General.StartWithWindows, exe));
+            }
+            catch (Exception e) when (e is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException)
+            {
+                _log.Write("couldn't change start with Windows: " + e.Message);
+            }
+        }
     }
 
     // ---------- TV mode ----------
@@ -305,15 +402,6 @@ internal sealed partial class BridgeController : IDisposable
         }
     }
 
-    /// <summary>Settings → Actions → loading screens changed.</summary>
-    public void UpdateLoadingScreens(bool onStart, bool onReturn) =>
-        SaveSettings(_settings with { Launcher = _settings.Launcher with { LoadingScreenOnStart = onStart, LoadingScreenOnReturn = onReturn } },
-            $"loading screens: start {(onStart ? "on" : "off")}, back from a game {(onReturn ? "on" : "off")}");
-
-    /// <summary>Settings → Actions changed: takes effect at once.</summary>
-    public void UpdateActions(ActionSettings actions) =>
-        SaveSettings(_settings with { Actions = actions }, "actions changed");
-
     // ---------- toggles ----------
 
     public void ToggleMouseLock()
@@ -334,35 +422,6 @@ internal sealed partial class BridgeController : IDisposable
         _log.Write($"mouse lock {(MouseLock ? "on" : "off")}");
         Changed?.Invoke(this, EventArgs.Empty);
     }
-
-    public void ToggleKeepTvGameActive()
-    {
-        bool on = !_settings.Controller.KeepTvGameActive;
-        SaveSettings(_settings with { Controller = _settings.Controller with { KeepTvGameActive = on } }, $"keep TV game active {(on ? "on" : "off")}");
-        _notify($"Keep TV game active: {(on ? "on" : "off")}", on
-            ? "Games on the TV keep reading the controller when you click at your desk (if the game allows it)."
-            : "Games on the TV behave normally again.", on ? NotifyKind.On : NotifyKind.Off);
-    }
-
-    public void ToggleSoundFollows()
-    {
-        bool on = !_settings.Sound.FollowWindows;
-        SaveSettings(_settings with { Sound = _settings.Sound with { FollowWindows = on } }, $"sound follows windows {(on ? "on" : "off")}");
-        if (on)
-        {
-            SyncSound(force: true);
-            _notify("Sound follows windows: on", "Programs on the TV play on the TV.", NotifyKind.On);
-        }
-        else
-        {
-            SendAllSoundToDesk(reload: false);
-            _notify("Sound follows windows: off", "All sound is back at your desk.", NotifyKind.Off);
-        }
-    }
-
-    /// <summary>Theme or tray icon changed in the Appearance window.</summary>
-    public void UpdateAppearance(AppearanceSettings appearance) =>
-        SaveSettings(_settings with { Appearance = appearance }, $"appearance: {appearance.Mode}, {appearance.Accent}/{appearance.OnColor}/{appearance.OffColor}, icon {appearance.TrayIcon}");
 
     private void SaveSettings(AppSettings updated, string what)
     {

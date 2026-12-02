@@ -128,7 +128,12 @@ public partial class App : Application
             $"PC-TV Console Bridge\nTV mode: {(_controller.TvMode ? "on" : "off")}\n{_controller.Status}");
         _tray.Update(_controller.TvMode, "PC-TV Console Bridge\n" + _controller.Status);
         RegisterHotkeys();
+        _controller.SettingsApplied += (_, s) => OnSettingsApplied(s);
         ListenForSignals();
+        if (_controller.FirstRun && !preview)
+        {
+            RunSetup();
+        }
         Notify("Running", preview
             ? "Preview: watching the TV and logging what it would do, without moving or starting anything."
             : "Watching the TV. Games, their sound and your console home follow it.", NotifyKind.Info);
@@ -259,11 +264,13 @@ public partial class App : Application
         [
             new("TV mode", c.ToggleTvModeByHand, c.TvMode, Hint: Hotkey.Parse(c.Settings.General.ToggleTvModeHotkey)?.Display),
             new("Mouse lock", c.ToggleMouseLock, c.MouseLock, Hint: Hotkey.Parse(c.Settings.General.MouseLockHotkey)?.Display),
-            new("Keep TV game active", c.ToggleKeepTvGameActive, c.Settings.Controller.KeepTvGameActive),
-            new("Sound follows windows", c.ToggleSoundFollows, c.Settings.Sound.FollowWindows),
+            new("Keep TV game active", () => ChangeSettings(s => s with { Controller = s.Controller with { KeepTvGameActive = !s.Controller.KeepTvGameActive } }),
+                c.Settings.Controller.KeepTvGameActive),
+            new("Sound follows windows", () => ChangeSettings(s => s with { Sound = s.Sound with { FollowWindows = !s.Sound.FollowWindows } }),
+                c.Settings.Sound.FollowWindows),
             MenuEntry.Divider,
             new("Open log", () => SafeProcess.Start(System.IO.Path.Combine(Environment.SystemDirectory, "notepad.exe"), [logFile])),
-            new("Settings…", () => OpenSettings("Actions"), Hint: "What the Xbox button and the TV do"),
+            new("Settings…", () => OpenSettings("TV"), Hint: "TV, sound, games, console home, actions…"),
             new("Appearance…", () => OpenSettings("Appearance"), Hint: "Theme colors and tray icon"),
             MenuEntry.Divider,
             new("Exit", ExitApp),
@@ -272,6 +279,20 @@ public partial class App : Application
         _menu.Closed += (_, _) => _menu = null;
         _menu.Show();
     }
+
+    /// <summary>A quick change (tray menu): through the open Settings window's draft if there is one, so the two never
+    /// overwrite each other; else applied directly.</summary>
+    private void ChangeSettings(Func<AppSettings, AppSettings> change)
+    {
+        if (_settingsDraft is not null)
+        {
+            _settingsDraft.Update(change);
+            return;
+        }
+        _controller!.ApplySettings(change(_controller.Settings));
+    }
+
+    private SettingsDraft? _settingsDraft;
 
     private void OpenSettings(string page)
     {
@@ -282,26 +303,67 @@ public partial class App : Application
             return;
         }
         BridgeController c = _controller!;
-        _settingsWindow = new SettingsWindow(SettingsPages(c), page);
-        _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+        _settingsDraft = new SettingsDraft(c.Settings);
+        _settingsWindow = new SettingsWindow(SettingsPages(_settingsDraft, page => _settingsWindow?.ShowPage(page)), page, _settingsDraft, c.ApplySettings);
+        _settingsWindow.Closed += (_, _) =>
+        {
+            _settingsWindow = null;
+            _settingsDraft = null;
+        };
         _settingsWindow.Show();
         _settingsWindow.Activate();
     }
 
-    /// <summary>The settings pages, each created fresh from the current settings when it is opened.</summary>
-    private SettingsPage[] SettingsPages(BridgeController c) =>
+    /// <summary>All settings pages over one draft. Pages are created fresh when opened.</summary>
+    private SettingsPage[] SettingsPages(SettingsDraft d, Action<string> go) =>
     [
-        new("Actions", () => new ActionsPage(c.Settings.Actions, c.Settings.Tv.Detection, c.ConsoleHomeName, c.UpdateActions,
-            c.Settings.Launcher.LoadingScreenOnStart, c.Settings.Launcher.LoadingScreenOnReturn, c.UpdateLoadingScreens)),
-        new("Appearance", () => new AppearancePage(c.Settings.Appearance, ApplyAppearance,
+        new("TV", ["TV:"], () => new Ui.Pages.TvPage(d)),
+        new("Sound", ["Sound:"], () => new Ui.Pages.SoundPage(d)),
+        new("Games", ["Games:"], () => new Ui.Pages.GamesPage(d)),
+        new("Console home", ["Launcher:"], () => new Ui.Pages.ConsoleHomePage(d)),
+        new("Actions", ["Actions:"], () => new ActionsPage(d.Current.Actions, d.Current.Tv.Detection, HomeName(d.Current),
+            a => d.Update(s => s with { Actions = a }),
+            d.Current.Launcher.LoadingScreenOnStart, d.Current.Launcher.LoadingScreenOnReturn,
+            (start, back) => d.Update(s => s with { Launcher = s.Launcher with { LoadingScreenOnStart = start, LoadingScreenOnReturn = back } }))),
+        new("Controller", [], () => new Ui.Pages.ControllerPage(d, () => go("Actions"))),
+        new("Appearance", ["Appearance:"], () => new AppearancePage(d.Current.Appearance, a => d.Update(s => s with { Appearance = a }),
             a => Notify("Test notification", "This is how notifications look with your theme.", NotifyKind.Info, a, force: true))),
+        new("General", ["Hotkeys:"], () => new Ui.Pages.GeneralPage(d, _paths!, RunSetup)),
     ];
 
-    private void ApplyAppearance(AppearanceSettings a)
+    private static string? HomeName(AppSettings s) => s.Launcher.Kind switch
     {
-        _controller!.UpdateAppearance(a);
-        Theme.Apply(Resources, a);
-        _tray!.Apply(a);
+        LauncherKind.Playnite => "Playnite",
+        LauncherKind.SteamBigPicture => "Steam Big Picture",
+        LauncherKind.Custom => "your launcher",
+        _ => null,
+    };
+
+    /// <summary>New settings were applied: theme, tray icon and hotkeys follow at once.</summary>
+    private void OnSettingsApplied(AppSettings s)
+    {
+        Theme.Apply(Resources, s.Appearance);
+        _tray?.Apply(s.Appearance);
+        _hotkeys?.Dispose();
+        RegisterHotkeys();
+    }
+
+    private SetupWindow? _setup;
+
+    /// <summary>The first-run setup (also from Settings → General). Saves only when finished.</summary>
+    private void RunSetup()
+    {
+        if (_setup is not null)
+        {
+            _setup.Activate();
+            return;
+        }
+        _settingsWindow?.Close();
+        var draft = new SettingsDraft(SetupWindow.WithGuesses(_controller!.Settings));
+        _setup = new SetupWindow(draft, _paths!, _controller.ApplySettings);
+        _setup.Closed += (_, _) => _setup = null;
+        _setup.Show();
+        _setup.Activate();
     }
 
     private void Notify(string title, string body, NotifyKind kind) => Notify(title, body, kind, null, force: false);

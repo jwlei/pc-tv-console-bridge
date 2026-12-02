@@ -24,6 +24,7 @@ public sealed unsafe class WindowEvents : IDisposable
         [
             User32.SetWinEventHook(User32.EVENT_SYSTEM_FOREGROUND, User32.EVENT_SYSTEM_FOREGROUND, 0, &OnEvent, 0, 0, flags),
             User32.SetWinEventHook(User32.EVENT_OBJECT_DESTROY, User32.EVENT_OBJECT_SHOW, 0, &OnEvent, 0, 0, flags),
+            User32.SetWinEventHook(User32.EVENT_OBJECT_LOCATIONCHANGE, User32.EVENT_OBJECT_LOCATIONCHANGE, 0, &OnEvent, 0, 0, flags),
         ];
         if (_hooks.Any(h => h == 0))
         {
@@ -40,6 +41,9 @@ public sealed unsafe class WindowEvents : IDisposable
 
     /// <summary>Another window came to the front.</summary>
     public event EventHandler<nint>? ForegroundChanged;
+
+    /// <summary>A top-level window moved or changed size (raised many times during a drag: debounce it).</summary>
+    public event EventHandler<nint>? WindowMoved;
 
     public void Dispose()
     {
@@ -73,6 +77,9 @@ public sealed unsafe class WindowEvents : IDisposable
                     break;
                 case User32.EVENT_SYSTEM_FOREGROUND:
                     self.ForegroundChanged?.Invoke(self, hwnd);
+                    break;
+                case User32.EVENT_OBJECT_LOCATIONCHANGE when self.WindowMoved is not null && User32.GetAncestor(hwnd, User32.GA_ROOT) == hwnd:
+                    self.WindowMoved.Invoke(self, hwnd);
                     break;
             }
         }

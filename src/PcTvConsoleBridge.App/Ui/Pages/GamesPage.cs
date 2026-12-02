@@ -1,0 +1,58 @@
+using PcTvConsoleBridge.Core.Games;
+using PcTvConsoleBridge.Core.Settings;
+using PcTvConsoleBridge.Platform.Games;
+
+namespace PcTvConsoleBridge.App.Ui.Pages;
+
+/// <summary>Settings → Games: which programs count as games (folders), ignored helpers, and full resolution on the TV.</summary>
+internal sealed class GamesPage(SettingsDraft draft) : SettingsPageBase(draft)
+{
+    private IReadOnlyList<string>? _found;
+
+    protected override void Build()
+    {
+        GameSettings g = S.Games;
+        var found = new System.Windows.Controls.StackPanel();
+        found.Children.Add(Kit.Switch("Find game folders automatically", "Steam, Epic, GOG, Ubisoft and Xbox (X:\\XboxGames) libraries.",
+            g.AutoDetect, v => Set(x => x with { Games = x.Games with { AutoDetect = v } })));
+        if (g.AutoDetect)
+        {
+            if (_found is null)
+            {
+                found.Children.Add(Kit.Muted("Looking…"));
+                _ = FindAsync();
+            }
+            else
+            {
+                found.Children.Add(Kit.Muted(_found.Count == 0 ? "None found." : $"Found {_found.Count}:"));
+                foreach (string f in _found)
+                {
+                    found.Children.Add(Kit.Muted("   " + f, 11, new System.Windows.Thickness(0, 1, 0, 0)));
+                }
+            }
+        }
+        Root.Children.Add(Kit.Card("Game folders", "Every program inside a game folder counts as a game (emulators too): its windows go to the TV in TV mode.", found));
+
+        Root.Children.Add(Kit.Card("More game folders", "Folders the automatic search doesn't know, e.g. D:\\Games or your emulators.",
+            Kit.ListEditor(g.ExtraFolders, l => Set(x => x with { Games = x.Games with { ExtraFolders = l } }), "Add a folder",
+                pickToAdd: () => UiKit.PickFolder("Choose a game folder"),
+                check: t => GameCatalog.NormalizeRoot(t) is null ? "A whole drive can't be a game folder." : null)));
+
+        Root.Children.Add(Kit.Card("Helpers to ignore", "Programs inside game folders that are never moved (crash reporters…).",
+            Kit.ListEditor(g.IgnoredExes, l => Set(x => x with { Games = x.Games with { IgnoredExes = l } }), "Add a program, e.g. crashhandler.exe",
+                check: t => t.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? null : "Enter a program file name such as helper.exe.")));
+
+        Root.Children.Add(Kit.Card("Full resolution on the TV", null,
+            Kit.Switch("Let games use the TV's full resolution",
+                "Games that would only see a scaled-down TV (e.g. 1280×720 on a 4K TV at 300 % scaling) get Windows' " +
+                "\"high DPI scaling: Application\" setting; they use it from their next start. Turning this off removes it again " +
+                "from the games the app changed.",
+                g.FullResolutionOnTv, v => Set(x => x with { Games = x.Games with { FullResolutionOnTv = v } }))));
+    }
+
+    private async Task FindAsync()
+    {
+        _found = await Task.Run(GameFolderFinder.Find);
+        Rebuild();
+    }
+}

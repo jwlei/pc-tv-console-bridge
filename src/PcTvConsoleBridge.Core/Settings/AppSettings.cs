@@ -72,6 +72,10 @@ public sealed record TvSettings
     /// tcl_sys_tv_input_current_device_id). Empty = only check that the input viewer is in front (any input).</summary>
     public string AdbInputSetting { get; init; } = "";
 
+    /// <summary>The TV's input viewer app (e.g. "com.vendor.tv/.InputActivity"), learned when the built-in list doesn't
+    /// know it. Only used to read the TV's answer, never sent to the TV.</summary>
+    public string AdbViewerActivity { get; init; } = "";
+
     public int OffDelaySeconds { get; init; } = 10;
 }
 
@@ -197,6 +201,10 @@ public static partial class SettingsValidator
                 {
                     errors.Add("TV: use \"Learn PC input\" so the app knows which input is the PC.");
                 }
+            }
+            if (s.Tv.AdbViewerActivity.Length > 200 || s.Tv.AdbViewerActivity.IndexOfAny(['\r', '\n', '"']) >= 0)
+            {
+                errors.Add("TV: the input viewer name isn't valid; use \"Learn PC input\" again.");
             }
             if (s.Tv.PcInputId.Length > 0 && !SafeToken().IsMatch(s.Tv.PcInputId))
             {
