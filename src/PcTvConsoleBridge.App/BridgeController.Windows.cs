@@ -37,6 +37,7 @@ internal sealed partial class BridgeController
         Every(TimeSpan.FromMilliseconds(250), WatchHomeWindows);
         Every(TimeSpan.FromSeconds(2), WatchHome);
         Every(TimeSpan.FromSeconds(1), () => SyncSound(force: false));
+        Every(TimeSpan.FromSeconds(1), CheckSoundMoves);
         try
         {
             _events = new WindowEvents();

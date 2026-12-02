@@ -57,6 +57,18 @@ public class SoundPlannerTests
     }
 
     [Fact]
+    public void Sound_check_moved_waiting_stayed_and_silent()
+    {
+        const string tv = "{tv}", desk = "{desk}";
+        TimeSpan early = TimeSpan.FromSeconds(1), late = SoundCheck.Grace;
+        Assert.Equal(SoundCheckResult.Moved, SoundCheck.Evaluate(tv, [desk, tv], early).Result);
+        Assert.Equal(SoundCheckResult.Moved, SoundCheck.Evaluate(tv, ["{TV}"], late).Result);   // IDs ignore case
+        Assert.Equal(SoundCheckResult.Waiting, SoundCheck.Evaluate(tv, [desk], early).Result);
+        Assert.Equal((SoundCheckResult.StayedElsewhere, desk), SoundCheck.Evaluate(tv, [desk], late));
+        Assert.Equal(SoundCheckResult.NoSound, SoundCheck.Evaluate(tv, [], late).Result);
+    }
+
+    [Fact]
     public void Nothing_goes_to_the_tv_without_a_tv()
     {
         SoundPlan p = SoundPlanner.Plan([GameOnTv()], Layout(tvConnected: false), None, Ignored);

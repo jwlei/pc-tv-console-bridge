@@ -149,6 +149,15 @@ menus follow the configured monitor; close to tray = close FS + `Playnite.Deskto
 - Per-app sound (`SetPersistedDefaultAudioEndpoint`, vtable slot 25) returns **E_INVALIDARG for processes without an
   audio session** (e.g. Firefox: only 1 of ~13 processes accepts). A program counts as routed when ≥1 process accepted;
   otherwise retry next tick. Windows persists the choice per program, so later processes follow it.
+- **Windows accepting a per-app sound setting ≠ the sound moved.** Already-open outputs often don't follow
+  (XAudio2 2.7 games like LEGO City Undercover, Firefox); they pick up the setting when they (re)start, because
+  Windows remembers it per program. So: after each move the app checks the program's *active* sessions
+  (`AudioDevices.SessionsByProcess`, `SoundCheck`) and tells the user to restart it if it stayed put; a restart of a
+  program set to the TV is checked too (if it still opens elsewhere, it ignores per-app sound). Idle sessions don't
+  count: XAudio2 2.7 keeps an idle session on every output. Programs that aren't running keep their TV setting in
+  Windows, so they stay in `soundOnTv` until they are sent back while running.
+- .NET file-based scripts (`dotnet run x.cs`) disable built-in COM: add `#:property PublishAot=false` and
+  `#:property BuiltInComInteropSupport=true` to probes that touch audio.
 - App uses WinForms only for `NotifyIcon`: its implicit usings are removed in the csproj (Application/Button clash),
   XAML windows need `x:ClassModifier="internal"`, WFO0003 is suppressed (DPI stays in app.manifest for WPF).
 - WPF has no letter-spacing: headings use `Text.Spaced()` (thin spaces). Fonts are still Segoe UI; Space Grotesk/Inter

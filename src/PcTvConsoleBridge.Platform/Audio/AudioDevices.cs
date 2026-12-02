@@ -54,6 +54,106 @@ public static class AudioDevices
         }
     }
 
+    /// <summary>
+    /// Where each process is playing right now: process ID → the outputs where it has an active (playing) sound session.
+    /// Idle sessions don't count: some games (XAudio2 2.7) keep one on every output. Read-only. Used to check that a program's sound really moved, not just that Windows accepted the setting.
+    /// </summary>
+    public static IReadOnlyDictionary<int, IReadOnlyList<string>> SessionsByProcess()
+    {
+        var result = new Dictionary<int, List<string>>();
+        var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumeratorCom();
+        try
+        {
+            if (enumerator.EnumAudioEndpoints(EDataFlow.Render, DeviceStateActive, out IMMDeviceCollection list) != 0)
+            {
+                return new Dictionary<int, IReadOnlyList<string>>();
+            }
+            try
+            {
+                list.GetCount(out uint count);
+                for (uint i = 0; i < count; i++)
+                {
+                    if (list.Item(i, out IMMDevice device) != 0)
+                    {
+                        continue;
+                    }
+                    try
+                    {
+                        device.GetId(out string deviceId);
+                        AddSessions(device, deviceId, result);
+                    }
+                    finally
+                    {
+                        Marshal.ReleaseComObject(device);
+                    }
+                }
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(list);
+            }
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(enumerator);
+        }
+        return result.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value);
+    }
+
+    private static void AddSessions(IMMDevice device, string deviceId, Dictionary<int, List<string>> result)
+    {
+        Guid iid = typeof(IAudioSessionManager2).GUID;
+        if (device.Activate(ref iid, 23 /* CLSCTX_ALL */, 0, out object o) != 0)
+        {
+            return;
+        }
+        var manager = (IAudioSessionManager2)o;
+        try
+        {
+            if (manager.GetSessionEnumerator(out IAudioSessionEnumerator sessions) != 0)
+            {
+                return;
+            }
+            try
+            {
+                sessions.GetCount(out int n);
+                for (int i = 0; i < n; i++)
+                {
+                    if (sessions.GetSession(i, out IAudioSessionControl2 s) != 0)
+                    {
+                        continue;
+                    }
+                    try
+                    {
+                        if (s.GetState(out int state) == 0 && state == 1 /* active = playing now */ && s.GetProcessId(out uint pid) == 0 && pid != 0)
+                        {
+                            if (!result.TryGetValue((int)pid, out List<string>? devices))
+                            {
+                                result[(int)pid] = devices = [];
+                            }
+                            if (!devices.Contains(deviceId, StringComparer.OrdinalIgnoreCase))
+                            {
+                                devices.Add(deviceId);
+                            }
+                        }
+                    }
+                    finally
+                    {
+                        Marshal.ReleaseComObject(s);
+                    }
+                }
+            }
+            finally
+            {
+                Marshal.ReleaseComObject(sessions);
+            }
+        }
+        finally
+        {
+            Marshal.ReleaseComObject(manager);
+        }
+    }
+
     private const uint DeviceStateActive = 1;
 
     private static string? FriendlyName(IMMDevice device)
@@ -141,6 +241,39 @@ public static class AudioDevices
         [PreserveSig] int Activate(ref Guid iid, uint context, nint parameters, [MarshalAs(UnmanagedType.IUnknown)] out object instance);
         [PreserveSig] int OpenPropertyStore(uint access, out IPropertyStore store);
         [PreserveSig] int GetId([MarshalAs(UnmanagedType.LPWStr)] out string id);
+    }
+
+    [ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioSessionManager2
+    {
+        [PreserveSig] int GetAudioSessionControl(nint sessionGuid, uint flags, out nint control);
+        [PreserveSig] int GetSimpleAudioVolume(nint sessionGuid, uint flags, out nint volume);
+        [PreserveSig] int GetSessionEnumerator(out IAudioSessionEnumerator sessions);
+    }
+
+    [ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioSessionEnumerator
+    {
+        [PreserveSig] int GetCount(out int count);
+        [PreserveSig] int GetSession(int index, out IAudioSessionControl2 session);
+    }
+
+    /// <summary>IAudioSessionControl + IAudioSessionControl2, in vtable order.</summary>
+    [ComImport, Guid("bfb7ff88-7239-4fc9-8fa2-07c950be9c6d"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    private interface IAudioSessionControl2
+    {
+        [PreserveSig] int GetState(out int state);
+        [PreserveSig] int GetDisplayName(out nint name);
+        [PreserveSig] int SetDisplayName(nint name, nint context);
+        [PreserveSig] int GetIconPath(out nint path);
+        [PreserveSig] int SetIconPath(nint path, nint context);
+        [PreserveSig] int GetGroupingParam(out Guid param);
+        [PreserveSig] int SetGroupingParam(nint param, nint context);
+        [PreserveSig] int RegisterAudioSessionNotification(nint client);
+        [PreserveSig] int UnregisterAudioSessionNotification(nint client);
+        [PreserveSig] int GetSessionIdentifier(out nint id);
+        [PreserveSig] int GetSessionInstanceIdentifier(out nint id);
+        [PreserveSig] int GetProcessId(out uint pid);
     }
 
     [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
