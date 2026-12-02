@@ -1,0 +1,479 @@
+using System.Windows.Threading;
+using PcTvConsoleBridge.App.Ui;
+using PcTvConsoleBridge.Core.Geometry;
+using PcTvConsoleBridge.Core.Launchers;
+using PcTvConsoleBridge.Core.Placement;
+using PcTvConsoleBridge.Core.Settings;
+using PcTvConsoleBridge.Core.Windows;
+using PcTvConsoleBridge.Platform.Screens;
+using PcTvConsoleBridge.Platform.Windows;
+
+namespace PcTvConsoleBridge.App;
+
+/// <summary>Windows and the console home: games to the TV, everything back when TV mode ends, the console home's own
+/// windows, keeping the TV game active, and the "move this window" hotkey.</summary>
+internal sealed partial class BridgeController
+{
+    private static readonly TimeSpan SplashTimeout = TimeSpan.FromSeconds(60);
+    private static readonly int[] NewWindowChecksMs = [300, 2000, 5000];   // programs reposition themselves while starting
+
+    private readonly HashSet<nint> _movedByHand = [];
+    private readonly HashSet<nint> _reported = [];
+    private readonly HashSet<nint> _focusedOnce = [];
+    private readonly HashSet<nint> _pendingNew = [];
+    private readonly List<DispatcherTimer> _timers = [];
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Performance", "CA1859", Justification = "Steam Big Picture and custom profiles join in phase 6.")]
+    private IConsoleHome? _home;
+    private WindowEvents? _events;
+    private TvSplashWindow? _splash;
+    private bool _homeWasRunning;
+    private TimeSpan? _lastHomeRestart;
+    private bool _homeBusy;
+    private bool _splashFailed;
+
+    private void StartWindowWatchers()
+    {
+        Every(TimeSpan.FromMilliseconds(750), PullGamesToTv);
+        Every(TimeSpan.FromMilliseconds(250), WatchHomeWindows);
+        Every(TimeSpan.FromSeconds(2), WatchHome);
+        Every(TimeSpan.FromSeconds(1), () => SyncSound(force: false));
+        try
+        {
+            _events = new WindowEvents();
+            _events.WindowShown += (_, h) => OnWindowShown(h);
+            _events.WindowDestroyed += (_, h) => Forget(h);
+            _events.ForegroundChanged += (_, h) => OnForegroundChanged(h);
+        }
+        catch (InvalidOperationException e)
+        {
+            _log.Write("couldn't watch new windows: " + e.Message);
+        }
+    }
+
+    private void StopWindowWatchers()
+    {
+        foreach (DispatcherTimer t in _timers)
+        {
+            t.Stop();
+        }
+        _events?.Dispose();
+    }
+
+    private void Every(TimeSpan interval, Action tick)
+    {
+        var t = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = interval };
+        t.Tick += (_, _) => Guarded(tick);
+        t.Start();
+        _timers.Add(t);
+    }
+
+    /// <summary>A failing check is logged (at most once a minute per kind) and the watchers keep running.</summary>
+    private void Guarded(Action action)
+    {
+        try
+        {
+            action();
+        }
+#pragma warning disable CA1031 // watchers must survive anything (windows close mid-check, etc.)
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            string key = "error:" + action.Method.Name;
+            if (!_wouldLogged.TryGetValue(key, out DateTime at) || DateTime.UtcNow - at > TimeSpan.FromMinutes(1))
+            {
+                _wouldLogged[key] = DateTime.UtcNow;
+                _log.Write($"ERROR in {action.Method.Name} (kept running): {e.Message}");
+            }
+        }
+    }
+
+    private bool IsHomeMain(WindowInfo w) => _home?.IsMainWindow(w) ?? false;
+
+    private bool OverlayOpen(IReadOnlyList<WindowInfo> windows) => _home is not null && windows.Any(_home.IsOverlay);
+
+    // ---------- moving ----------
+
+    /// <summary>To its remembered spot on that side, else centred/filled on the TV or main desk screen.</summary>
+    private bool MoveWindow(WindowInfo w, Side side, ScreenSnapshot screens, ScreenLayout layout)
+    {
+        MoveResult r = MovePlanner.Plan(w, side, layout, _placements);
+        if (r.Plan is MovePlan.CannotMove)
+        {
+            return false;
+        }
+        bool done = false;
+        Act($"move {w.ExeName} to the {(side == Side.Tv ? "TV" : "desk")}", () => done = WindowMover.Apply(w, r.Plan, screens));
+        return done || _preview;
+    }
+
+    /// <summary>TV mode off: everything on the TV back to its desk spot (minimised ones too). The console home's main
+    /// window is left alone (it is closed to the tray separately).</summary>
+    private int MoveTvWindowsToDesk()
+    {
+        (ScreenSnapshot screens, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
+        if (layout.Tv is null)
+        {
+            return 0;
+        }
+        int moved = 0;
+        foreach (WindowInfo w in WindowRules.WindowsToReturnToDesk(windows, layout, IsHomeMain))
+        {
+            if (MoveWindow(w, Side.Desk, screens, layout))
+            {
+                moved++;
+            }
+        }
+        if (moved > 0)
+        {
+            _log.Write($"TV mode off: {moved} window(s) moved back to the desk");
+        }
+        return moved;
+    }
+
+    /// <summary>Every 750 ms in TV mode: game and emulator windows that aren't on the TV go there (emulators open
+    /// their game window late, or move it back to where it was last time). Never while the overlay is open.</summary>
+    private void PullGamesToTv()
+    {
+        if (!TvMode)
+        {
+            return;
+        }
+        (ScreenSnapshot screens, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
+        if (layout.Tv is null || OverlayOpen(windows))
+        {
+            return;
+        }
+        foreach (WindowInfo w in windows)
+        {
+            if (_rules.ShouldPullToTv(w, layout, TvMode, false, _movedByHand.Contains(w.Handle)) && MoveWindow(w, Side.Tv, screens, layout)
+                && _reported.Add(w.Handle))
+            {
+                _log.Write($"game/emulator window '{w.Title}' ({w.ExeName}) moved to the TV");
+            }
+        }
+    }
+
+    // ---------- new windows, closed windows, focus ----------
+
+    private async void OnWindowShown(nint hwnd)
+    {
+        if (!_pendingNew.Add(hwnd))
+        {
+            return;
+        }
+        try
+        {
+            int waited = 0;
+            foreach (int at in NewWindowChecksMs)
+            {
+                await Task.Delay(at - waited, _stop.Token);
+                waited = at;
+                Guarded(() => CheckNewWindow(hwnd));
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            _pendingNew.Remove(hwnd);
+        }
+    }
+
+    /// <summary>TV mode on: games go to the TV. TV mode off: any new window that opens on the TV goes to the desk
+    /// (programs like emulators remember the TV as their last spot, and the TV may be off).</summary>
+    private void CheckNewWindow(nint hwnd)
+    {
+        ScreenSnapshot screens = ScreenReader.Read();
+        ScreenLayout layout = screens.ToLayout(_settings.Tv.ScreenId, _settings.Desk.MainScreenId);
+        if (_windows.Read(hwnd, screens) is not WindowInfo w || w.ProcessId == Environment.ProcessId)
+        {
+            return;
+        }
+        bool overlay = TvMode && OverlayOpen(Snap().Windows);
+        switch (_rules.DecideNewWindow(w, layout, TvMode, overlay, _movedByHand.Contains(hwnd)))
+        {
+            case NewWindowAction.MoveToDesk:
+                _log.Write($"TV mode off: '{w.Title}' ({w.ExeName}) opened on the TV, moved to the desk");
+                MoveWindow(w, Side.Desk, screens, layout);
+                break;
+            case NewWindowAction.MoveToTv:
+                MoveWindow(w, Side.Tv, screens, layout);
+                SyncSound(force: false);
+                break;
+        }
+    }
+
+    private void Forget(nint hwnd)
+    {
+        _movedByHand.Remove(hwnd);
+        _reported.Remove(hwnd);
+        _focusedOnce.Remove(hwnd);
+        _placements.ForgetWindow(hwnd);
+    }
+
+    /// <summary>Someone activated a window (usually at the desk): tell the game and the console home on the TV they
+    /// are still active, so they keep reading the controller.</summary>
+    private async void OnForegroundChanged(nint hwnd)
+    {
+        if (!TvMode || !_settings.Controller.KeepTvGameActive || _preview)
+        {
+            return;
+        }
+        try
+        {
+            await Task.Delay(50, _stop.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        Guarded(() =>
+        {
+            (ScreenSnapshot screens, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
+            int activePid = _windows.Read(hwnd, screens)?.ProcessId ?? 0;
+            foreach (WindowInfo w in _rules.KeepActiveTargets(windows, layout, activePid, OverlayOpen(windows), IsHomeMain))
+            {
+                ActivationMessages.Send(w.Handle);
+            }
+        });
+    }
+
+    // ---------- "move this window" hotkey ----------
+
+    public void MoveActiveWindow()
+    {
+        ScreenSnapshot screens = ScreenReader.Read();
+        ScreenLayout layout = screens.ToLayout(_settings.Tv.ScreenId, _settings.Desk.MainScreenId);
+        if (_windows.Read(Foreground.Window, screens) is not WindowInfo w || WindowRules.IsShellWindow(w))
+        {
+            return;
+        }
+        if (layout.Tv is null)
+        {
+            _notify("No TV found", "Windows doesn't see the TV, so nothing was moved.", NotifyKind.Warning);
+            return;
+        }
+        if (w.ExePath.Length == 0)
+        {
+            _notify("Can't move this window", "It probably runs as administrator.", NotifyKind.Warning);
+            return;
+        }
+        _movedByHand.Add(w.Handle);
+        bool toDesk = WindowRules.SideOf(w, layout) == Side.Tv;
+        if (!MoveWindow(w, toDesk ? Side.Desk : Side.Tv, screens, layout))
+        {
+            _notify($"Couldn't move {w.ExeName}", "It's probably in exclusive fullscreen or runs as administrator.", NotifyKind.Warning);
+            return;
+        }
+        SyncSound(force: true);   // your own action: sound follows even with TV mode off
+        if (toDesk)
+        {
+            _notify("Moved to the desk", $"{w.ExeName} is back at your desk, and so is its sound.", NotifyKind.Off);
+        }
+        else if (_soundOnTv.Contains(w.ExeName))
+        {
+            _notify("Moved to the TV", $"{w.ExeName} and its sound are on the TV.", NotifyKind.On);
+        }
+        else
+        {
+            _notify("Moved to the TV", $"{w.ExeName} has other windows at your desk (or no sound yet), so its sound stays there for now.", NotifyKind.On);
+        }
+    }
+
+    // ---------- console home ----------
+
+    private int TvScreenIndex() => ScreenReader.Read().IndexOf(_settings.Tv.ScreenId);
+
+    /// <summary>Start / switch / bring to the front. A real start shows the loading screen on the TV.</summary>
+    private async Task OpenHomeAsync()
+    {
+        if (_home is null)
+        {
+            return;
+        }
+        if (_preview)
+        {
+            Act($"open {_home.Name} on the TV", () => { });
+            return;
+        }
+        bool starting = await _home.OpenAsync(TvScreenIndex(), _stop.Token);
+        if (starting && TvMode)
+        {
+            ShowSplash($"Starting {_home.Name}");
+        }
+    }
+
+    /// <summary>TV left the PC: the console home goes back to the tray, unless a game runs (its playtime is counted).</summary>
+    private async Task CloseHomeToBackgroundAsync()
+    {
+        if (_home is null || !_home.IsRunning())
+        {
+            return;
+        }
+        if (_rules.IsGameRunning(Snap().Windows))
+        {
+            _log.Write($"TV left the PC: {_home.Name} left open because a game is running");
+            return;
+        }
+        _log.Write($"TV left the PC: closing {_home.Name} to the tray");
+        if (Act($"close {_home.Name} to the tray", () => { }))
+        {
+            await RunHomeTask(() => _home.CloseToBackgroundAsync(_stop.Token));
+        }
+    }
+
+    /// <summary>Every 2 s: keep the console home on the TV (Playnite: restart, at most once a minute — its menus follow
+    /// its own screen setting), and prepare its next start a few seconds after it closed.</summary>
+    private void WatchHome()
+    {
+        if (_home is null)
+        {
+            return;
+        }
+        bool running = _home.IsRunning();
+        if (running && TvMode && !_homeBusy && (_lastHomeRestart is null || Now - _lastHomeRestart.Value > TimeSpan.FromMinutes(1)))
+        {
+            (_, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
+            WindowInfo? off = _home.MainWindowOffTv([.. windows.Where(w => !_movedByHand.Contains(w.Handle))], layout);
+            if (off is not null && _home.MovesByRestart)
+            {
+                _lastHomeRestart = Now;
+                _notify($"Moving {_home.Name} to the TV", $"Restarting {_home.Name} so its menus show on the TV too.", NotifyKind.Info);
+                if (Act($"restart {_home.Name} on the TV", () => { }))
+                {
+                    _ = RunHomeTask(async () =>
+                    {
+                        if (!await _home.RestartAsync(TvScreenIndex(), _stop.Token))
+                        {
+                            _notify($"Couldn't restart {_home.Name}", $"Close {_home.Name} yourself; it will open on the TV next time.", NotifyKind.Warning);
+                        }
+                    });
+                }
+            }
+        }
+        if (!running && _homeWasRunning && !_preview)
+        {
+            _ = PrepareNextStartAsync();
+        }
+        _homeWasRunning = running;
+    }
+
+    private async Task PrepareNextStartAsync()
+    {
+        try
+        {
+            await Task.Delay(3000, _stop.Token);   // after it has saved its own settings
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        Guarded(() => _home?.AfterStopped(TvScreenIndex()));
+    }
+
+    private async Task RunHomeTask(Func<Task> work)
+    {
+        _homeBusy = true;
+        try
+        {
+            await work();
+        }
+        catch (OperationCanceledException)
+        {
+        }
+#pragma warning disable CA1031 // a failed start/close is logged; the app keeps running
+        catch (Exception e)
+#pragma warning restore CA1031
+        {
+            _log.Write("ERROR with the console home: " + e.Message);
+        }
+        finally
+        {
+            _homeBusy = false;
+        }
+    }
+
+    /// <summary>Every 250 ms in TV mode: the console home's other windows (overlay, menus, game splash screens) go to
+    /// the TV, each gets focus once (only the overlay while it is open), and the loading screen ends when the home
+    /// appears.</summary>
+    private void WatchHomeWindows()
+    {
+        if (_home is null || !TvMode)
+        {
+            return;
+        }
+        (ScreenSnapshot screens, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
+        CheckSplash(layout, windows);
+        if (layout.Tv is null)
+        {
+            return;
+        }
+        if (_focusedOnce.Count > 100)
+        {
+            _focusedOnce.Clear();
+        }
+        bool gameOnTv = _rules.IsGameOnTv(windows, layout);
+        WindowInfo? overlay = windows.FirstOrDefault(_home.IsOverlay);
+        foreach (WindowInfo w in _home.SatelliteWindows(windows, layout, gameOnTv))
+        {
+            if (SatellitePlacement.Target(w, layout) is ScreenRect target &&
+                Act($"move {_home.Name}'s window '{w.Title}' to the TV", () => WindowMover.SetBounds(w.Handle, target)))
+            {
+                _log.Write($"{_home.Name} window '{w.Title}' opened on another screen: moved to the TV");
+            }
+            if (_focusedOnce.Add(w.Handle) && (overlay is null || overlay.Handle == w.Handle))
+            {
+                Act($"focus {_home.Name}'s window '{w.Title}'", () => WindowCommands.Activate(w.Handle));
+            }
+        }
+    }
+
+    // ---------- loading screen ----------
+
+    private void ShowSplash(string title)
+    {
+        if (Layout().Tv is not DisplayScreen tv)
+        {
+            return;
+        }
+        _splash ??= new TvSplashWindow();
+        _splashFailed = false;
+        _splash.ShowOn(tv.Bounds, "Let's play", title, progress: true);
+    }
+
+    private void HideSplash() => _splash?.Hide();
+
+    private void CheckSplash(ScreenLayout layout, IReadOnlyList<WindowInfo> windows)
+    {
+        if (_splash is not { IsVisible: true } || _home is null)
+        {
+            return;
+        }
+        if (windows.Any(w => _home.IsMainWindow(w) && w.IsVisible && !w.IsMinimized && layout.IsTv(w.ScreenId)))
+        {
+            HideSplash();
+            return;
+        }
+        if (!_splashFailed && DateTime.UtcNow - _splash.ShownAt > SplashTimeout && layout.Tv is DisplayScreen tv)
+        {
+            _splashFailed = true;
+            _log.Write($"{_home.Name} didn't appear on the TV within 60 s");
+            _splash.ShowOn(tv.Bounds, $"{_home.Name} didn't start", "Press the Xbox button to try again", progress: false);
+            _ = HideSplashLaterAsync();
+        }
+    }
+
+    private async Task HideSplashLaterAsync()
+    {
+        try
+        {
+            await Task.Delay(5000, _stop.Token);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        HideSplash();
+    }
+}

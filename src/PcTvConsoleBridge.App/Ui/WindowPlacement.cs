@@ -36,6 +36,12 @@ internal static unsafe partial class WindowPlacement
         SetWindowPos(h, 0, x, y, 0, 0, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOSIZE);
     }
 
+    public static void SetBounds(Window w, ScreenRect r)
+    {
+        nint h = new WindowInteropHelper(w).EnsureHandle();
+        SetWindowPos(h, 0, r.Left, r.Top, r.Width, r.Height, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+
     public static (int X, int Y) Cursor()
     {
         Point32 p;

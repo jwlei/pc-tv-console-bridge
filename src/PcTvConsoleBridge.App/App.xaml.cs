@@ -56,6 +56,15 @@ public partial class App : Application
             Shutdown(0);
             return;
         }
+        int import = Array.FindIndex(e.Args, a => a.Equals("--import-legacy", StringComparison.OrdinalIgnoreCase));
+        if (import >= 0 && import + 1 < e.Args.Length)
+        {
+            ConsoleOutput.AttachToParentIfNeeded();
+            Console.WriteLine();
+            Console.WriteLine(ImportLegacy(_paths, e.Args[import + 1]));
+            Shutdown(0);
+            return;
+        }
         if (e.Args.Contains("--sound-test", StringComparer.OrdinalIgnoreCase))
         {
             ConsoleOutput.AttachToParentIfNeeded();
@@ -81,7 +90,8 @@ public partial class App : Application
         HookCrashLogging(_log);
 
         _toast = new ToastWindow();
-        _controller = new BridgeController(_paths, _log, Dispatcher, Notify);
+        bool preview = e.Args.Contains("--preview", StringComparer.OrdinalIgnoreCase);
+        _controller = new BridgeController(_paths, _log, Dispatcher, Notify, preview);
         _controller.Start();
         Theme.Apply(Resources, _controller.Settings.Appearance);
         _tray = new TrayIcon(_controller.Settings.Appearance, ToggleMenu);
@@ -89,7 +99,9 @@ public partial class App : Application
             $"PC-TV Console Bridge\nTV mode: {(_controller.TvMode ? "on" : "off")}\n{_controller.Status}");
         _tray.Update(_controller.TvMode, "PC-TV Console Bridge\n" + _controller.Status);
         RegisterHotkeys();
-        Notify("Running", "Watching the TV. Preview: windows, sound and Playnite are still handled by the old script.", NotifyKind.Info);
+        Notify("Running", preview
+            ? "Preview: watching the TV and logging what it would do, without moving or starting anything."
+            : "Watching the TV. Games, their sound and your console home follow it.", NotifyKind.Info);
     }
 
     private void RegisterHotkeys()
@@ -99,6 +111,7 @@ public partial class App : Application
         {
             ("TV mode", _controller!.Settings.General.ToggleTvModeHotkey, _controller.ToggleTvModeByHand),
             ("Mouse lock", _controller.Settings.General.MouseLockHotkey, _controller.ToggleMouseLock),
+            ("Move window", _controller.Settings.General.MoveWindowHotkey, _controller.MoveActiveWindow),
         };
         var busy = new List<string>();
         foreach ((string name, string text, Action action) in wanted)
@@ -113,14 +126,30 @@ public partial class App : Application
             }
             else
             {
-                busy.Add(key.Text);
+                busy.Add(key.Display);
                 _log!.Write($"hotkey {key.Text} ({name}) is used by another program");
             }
         }
         if (busy.Count > 0)
         {
-            Notify("Hotkey in use", $"{string.Join(", ", busy)} is used by another program (the old script?). Use the tray menu meanwhile.", NotifyKind.Warning);
+            Notify("Hotkey in use", $"{string.Join(", ", busy)} {(busy.Count == 1 ? "is" : "are")} used by another program. Use the tray menu meanwhile.", NotifyKind.Warning);
         }
+    }
+
+    /// <summary>"--import-legacy <tv-mode.ini>": carries the old script's window spots and sound routes over.</summary>
+    private static string ImportLegacy(AppPaths paths, string iniPath)
+    {
+        string full = System.IO.Path.GetFullPath(iniPath);
+        if (!System.IO.File.Exists(full))
+        {
+            return "Not found: " + full;
+        }
+        var store = new JsonFileStore<AppState>(paths.StateFile);
+        AppState before = store.Load().Value;
+        AppState after = LegacyImport.Merge(before, System.IO.File.ReadAllText(full));
+        store.Save(after);
+        return $"Imported into {paths.StateFile}: {after.Placements.Count - before.Placements.Count} window spot(s), " +
+               $"{after.SoundOnTv.Count - before.SoundOnTv.Count} sound route(s).";
     }
 
     private void ToggleMenu()

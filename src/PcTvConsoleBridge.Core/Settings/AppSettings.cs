@@ -125,6 +125,9 @@ public sealed record PlayniteSettings
 
     /// <summary>Filter preset Fullscreen mode always opens on. Empty = leave Playnite's choice.</summary>
     public string StartFilterPresetId { get; init; } = "";
+
+    /// <summary>With a start preset: also reset the remembered filter to "installed games, by name".</summary>
+    public bool StartFilterInstalledOnly { get; init; }
 }
 
 public sealed record CustomLauncherSettings
@@ -207,6 +210,14 @@ public static partial class SettingsValidator
         if (s.Sound.Backend == AudioBackend.Svcl && !IsExePath(s.Sound.SvclPath))
         {
             errors.Add("Sound: choose svcl.exe, or use Windows' own sound setting.");
+        }
+        if (s.Launcher.Playnite.StartFilterPresetId.Length > 0 && !Guid.TryParse(s.Launcher.Playnite.StartFilterPresetId, out _))
+        {
+            errors.Add("Launcher: the Playnite start preset must be a preset ID (a GUID).");
+        }
+        if (s.Launcher.Playnite.InstallFolder.Length > 0 && !Path.IsPathFullyQualified(s.Launcher.Playnite.InstallFolder))
+        {
+            errors.Add("Launcher: the Playnite folder must be a full path.");
         }
         if (s.Launcher.Kind == LauncherKind.Custom && !IsExePath(s.Launcher.Custom.ExePath))
         {

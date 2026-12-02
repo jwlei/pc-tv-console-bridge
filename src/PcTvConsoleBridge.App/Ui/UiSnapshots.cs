@@ -40,6 +40,16 @@ internal static class UiSnapshots
         Render(Detach(menu), double.NaN, System.IO.Path.Combine(folder, "tray-menu.png"));
         menu.Close();
 
+        var splash = new TvSplashWindow();
+        splash.TitleText.Text = Text.Spaced("Let's play");
+        splash.SubText.Text = "Starting Playnite";
+        splash.Bar.Width = 240;
+        var splashContent = (UIElement)splash.Content;
+        splash.Content = null;
+        var frame = new System.Windows.Controls.Border { Width = 960, Height = 540, Background = (Brush)resources["BackgroundBrush"], Child = splashContent };
+        Render(frame, 960, System.IO.Path.Combine(folder, "tv-splash.png"));
+        splash.Close();
+
         var card = new ToastCard { Width = 344, Margin = new Thickness(18) };
         card.Set("TV mode on", "Games from your libraries go to the TV.", Theme.ToMedia(ThemePalette.Find("Magenta")!.Hex));
         card.StillBar(0.6);

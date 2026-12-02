@@ -58,7 +58,15 @@ Phases, each ends with a test on the owner's TV:
    thread. **Preview mode**: window/sound/console-home actions only log `[preview] would …` while the AHK script still
    does them — compare `%APPDATA%\PcTvConsoleBridge\logs\bridge.log` with `%TEMP%\tv-mode.log`. Tray menu, toasts:
    WPF windows in the splash style (`Ui/`); tray icon drawn at runtime (TV outline, filled = TV mode on).
-4. `PlayniteProfile` (`ILauncherProfile`) with full parity → retire the AHK script.
+4. `PlayniteProfile` (`ILauncherProfile`) with full parity → retire the AHK script. **(built 2026-12-02)**
+   `IConsoleHome` (Core/Launchers) + `PlayniteRules`/`PlayniteConfig` (pure, tested) + `PlayniteHome` (Platform).
+   `BridgeController` is split: `.cs` (detection, TV mode, toggles, state), `.Windows.cs` (moves, new windows,
+   keep-active, console home, loading screen), `.Sound.cs`. `--preview` = log-only. `--import-legacy <tv-mode.ini>`
+   merged the AHK's spots/routes into state.json.
+   **Live copy**: `%LOCALAPPDATA%\Programs\PcTvConsoleBridge\PcTvConsoleBridge.exe` (published; registers itself
+   in HKCU Run). Update it: Exit from the tray → `dotnet publish src/PcTvConsoleBridge.App -c Release -o
+   "$env:LOCALAPPDATA\Programs\PcTvConsoleBridge"` → start it. Dev builds in bin\ never register for start-up.
+   Old AHK start-up shortcut kept as `Startup\TV Mode.lnk.disabled` (rename back to undo).
 5. Settings window, first-run wizard, import of the owner's current values.
 6. `SteamBigPictureProfile` + `CustomProfile` (LaunchBox Big Box, ES-DE, Xbox full-screen experience …).
 7. Loading screen ("LET'S PLAY", learned ETA) in WPF.

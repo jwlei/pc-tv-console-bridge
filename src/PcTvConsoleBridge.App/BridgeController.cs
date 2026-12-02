@@ -4,11 +4,16 @@ using PcTvConsoleBridge.Core;
 using PcTvConsoleBridge.Core.Diagnostics;
 using PcTvConsoleBridge.Core.Games;
 using PcTvConsoleBridge.Core.Geometry;
+using PcTvConsoleBridge.Core.Launchers;
+using PcTvConsoleBridge.Core.Placement;
 using PcTvConsoleBridge.Core.Settings;
 using PcTvConsoleBridge.Core.Tv;
 using PcTvConsoleBridge.Core.Windows;
+using PcTvConsoleBridge.Platform;
+using PcTvConsoleBridge.Platform.Audio;
 using PcTvConsoleBridge.Platform.Games;
 using PcTvConsoleBridge.Platform.Input;
+using PcTvConsoleBridge.Platform.Launchers;
 using PcTvConsoleBridge.Platform.Screens;
 using PcTvConsoleBridge.Platform.Tv;
 using PcTvConsoleBridge.Platform.Windows;
@@ -16,12 +21,11 @@ using PcTvConsoleBridge.Platform.Windows;
 namespace PcTvConsoleBridge.App;
 
 /// <summary>
-/// The app's brain at run time: checks the TV every 3 s and the Xbox button ~10× a second (both off the UI thread),
-/// applies the Core rules on the UI thread, and keeps TV mode, mouse lock and the toggles.
-/// Phase 3 ("preview"): window, sound and console-home actions are only logged as "[preview] would …"; the
-/// legacy script still does them. They become real in phase 4.
+/// The app at run time. This file: TV checks (every 3 s) and the Xbox button (~10× a second), both off the UI thread,
+/// TV mode, and the toggles. Windows and the console home: BridgeController.Windows.cs; sound: BridgeController.Sound.cs.
+/// All decisions run on the UI thread. With <c>--preview</c> nothing is moved/started: actions are only logged.
 /// </summary>
-internal sealed class BridgeController : IDisposable
+internal sealed partial class BridgeController : IDisposable
 {
     private static readonly TimeSpan PresenceInterval = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan GuideInterval = TimeSpan.FromMilliseconds(100);
@@ -29,12 +33,17 @@ internal sealed class BridgeController : IDisposable
     private readonly RollingLog _log;
     private readonly Dispatcher _ui;
     private readonly Action<string, string, NotifyKind> _notify;
+    private readonly bool _preview;
     private readonly JsonFileStore<AppSettings> _settingsStore;
+    private readonly JsonFileStore<AppState> _stateStore;
     private readonly Controllers _pads = new();
     private readonly WindowReader _windows = new();
     private readonly GuideButtonTracker _guide = new();
     private readonly CancellationTokenSource _stop = new();
     private readonly DispatcherTimer _mouseTimer;
+    private readonly DispatcherTimer _saveStateTimer;
+    private readonly PlacementStore _placements = new();
+    private readonly Dictionary<string, DateTime> _wouldLogged = [];
 
     private AppSettings _settings = new();
     private WindowRules _rules = new(new GameCatalog([]));
@@ -45,15 +54,20 @@ internal sealed class BridgeController : IDisposable
     private string _status = "Checking the TV…";
     private ScreenRect? _deskBounds;
 
-    public BridgeController(AppPaths paths, RollingLog log, Dispatcher ui, Action<string, string, NotifyKind> notify)
+    public BridgeController(AppPaths paths, RollingLog log, Dispatcher ui, Action<string, string, NotifyKind> notify, bool preview)
     {
         ArgumentNullException.ThrowIfNull(paths);
         _log = log;
         _ui = ui;
         _notify = notify;
+        _preview = preview;
         _settingsStore = new JsonFileStore<AppSettings>(paths.SettingsFile);
+        _stateStore = new JsonFileStore<AppState>(paths.StateFile);
         _mouseTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = GuideInterval };
         _mouseTimer.Tick += (_, _) => EnforceMouseLock();
+        _saveStateTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromSeconds(2) };
+        _saveStateTimer.Tick += (_, _) => SaveState();
+        _placements.ProgramPlacementsChanged += (_, _) => ScheduleStateSave();
         SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
     }
 
@@ -62,6 +76,7 @@ internal sealed class BridgeController : IDisposable
     public AppSettings Settings => _settings;
     public bool TvMode { get; private set; }
     public bool MouseLock { get; private set; }
+    public bool Preview => _preview;
 
     /// <summary>One line for the tray: what the TV is doing.</summary>
     public string Status => _status;
@@ -72,19 +87,22 @@ internal sealed class BridgeController : IDisposable
     {
         (AppSettings settings, LoadOutcome outcome) = _settingsStore.Load();
         _settings = settings;
-        _log.Write($"settings {outcome.ToString().ToLowerInvariant()} ({_settingsStore.Path})");
+        _log.Write($"settings {outcome.ToString().ToLowerInvariant()} ({_settingsStore.Path}){(_preview ? " — PREVIEW: nothing is moved or started" : "")}");
         IReadOnlyList<string> problems = SettingsValidator.Validate(settings);
         foreach (string p in problems)
         {
             _log.Write("settings problem: " + p);
         }
 
+        LoadState();
         _machine = new TvPresenceMachine(new TvPresenceOptions { OffDelay = TimeSpan.FromSeconds(settings.Tv.OffDelaySeconds) });
         bool canDetect = settings.Tv.Detection != TvDetection.Manual && problems.Count == 0;
         _detector = canDetect ? TvDetectors.Create(settings.Tv) : new ManualDetector();
         _status = canDetect ? "Checking the TV…" : settings.Tv.Detection == TvDetection.Manual
             ? "Manual mode: TV mode switches only by hand"
             : "TV detection is off until the settings are fixed";
+        _home = settings.Launcher.Kind == LauncherKind.Playnite ? new PlayniteHome(settings.Launcher.Playnite, _log.Write) : null;
+        _audio = CreateAudioRouter(settings.Sound);
 
         _ = Task.Run(LoadGameFolders);
         if (canDetect)
@@ -95,7 +113,13 @@ internal sealed class BridgeController : IDisposable
         {
             _ = Task.Run(GuideLoop);
         }
-        _log.Write($"started: detection {settings.Tv.Detection}, launcher {settings.Launcher.Kind}, Xbox button {(_pads.CanReadGuide ? "on" : "unavailable")}");
+        StartWindowWatchers();
+        if (!_preview && Environment.ProcessPath is string exe)
+        {
+            _log.Write(StartupRegistration.Sync(settings.General.StartWithWindows, exe));
+        }
+        _log.Write($"started: detection {settings.Tv.Detection}, console home {_home?.Name ?? "none"}, " +
+                   $"Xbox button {(_pads.CanReadGuide ? "on" : "unavailable")}, sound {(_audio is null ? "off" : "on")}");
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -111,23 +135,20 @@ internal sealed class BridgeController : IDisposable
         }
         TvMode = on;
         _log.Write($"TV mode {(on ? "ON" : "OFF")}: {reason}");
-        ScreenLayout layout = Layout();
         if (on)
         {
-            _notify("TV mode on", layout.Tv is null
+            _ = Task.Run(LoadGameFolders);   // pick up games installed since the last time
+            _notify("TV mode on", Layout().Tv is null
                 ? "Windows doesn't see the TV right now, so games stay at the desk."
                 : "Games from your libraries go to the TV.", NotifyKind.On);
         }
         else
         {
-            IReadOnlyList<WindowInfo> all = _windows.ReadAll(ScreenReader.Read());
-            var back = WindowRules.WindowsToReturnToDesk(all, layout, IsConsoleHomeMain).ToList();
-            if (back.Count > 0)
-            {
-                Would($"move {back.Count} window(s) back to the desk: {string.Join(", ", back.Select(w => w.ExeName).Distinct())}");
-            }
-            Would("send all sound back to the desk");
-            _notify("TV mode off", $"{Capitalize(reason)}. Games and their sound stay at your desk.", NotifyKind.Off);
+            HideSplash();
+            int moved = MoveTvWindowsToDesk();
+            SendAllSoundToDesk();
+            _notify("TV mode off", $"{Capitalize(reason)}. Games and their sound stay at your desk" +
+                                   (moved > 0 ? $"; {moved} window(s) moved back from the TV." : "."), NotifyKind.Off);
         }
         Changed?.Invoke(this, EventArgs.Empty);
     }
@@ -199,7 +220,7 @@ internal sealed class BridgeController : IDisposable
         if (d.TurnTvModeOff is TvModeOffReason off)
         {
             SetTvMode(false, off == TvModeOffReason.TvTurnedOff ? "the TV is off" : "the TV left the PC input");
-            Would("close the console home to the tray (unless a game is running)");
+            _ = CloseHomeToBackgroundAsync();
         }
         if (statusChanged && d.IsNothing)
         {
@@ -209,19 +230,20 @@ internal sealed class BridgeController : IDisposable
 
     private void OnSwitchedToPc()
     {
-        if (_settings.Launcher.Kind == LauncherKind.None || !_settings.Launcher.OpenOnSwitchToPc)
+        if (_home is null || !_settings.Launcher.OpenOnSwitchToPc)
         {
             return;
         }
         bool controller = _pads.AnyConnected();
-        bool gameOnTv = _rules.IsGameOnTv(_windows.ReadAll(ScreenReader.Read()), Layout());
+        bool gameOnTv = _rules.IsGameOnTv(Snap().Windows, Layout());
         if (ConsoleHomeRules.OpenOnSwitchToPc(controller, gameOnTv, _settings.Launcher.RequireController))
         {
-            Would($"open {_settings.Launcher.Kind} on the TV (switched to the PC, controller on, no game on the TV)");
+            _log.Write($"TV switched to the PC{(controller ? " with a controller on" : "")}: {_home.Name}");
+            _ = OpenHomeAsync();
         }
         else
         {
-            _log.Write($"switched to the PC: console home not opened ({(gameOnTv ? "a game is on the TV" : "no controller connected")})");
+            _log.Write($"switched to the PC: {_home.Name} not opened ({(gameOnTv ? "a game is on the TV" : "no controller connected")})");
         }
     }
 
@@ -267,16 +289,16 @@ internal sealed class BridgeController : IDisposable
         }
         bool manual = _settings.Tv.Detection == TvDetection.Manual;
         bool tvAnswers = manual || (_last?.Answers == true && _lastAnswerAt is TimeSpan at && Now - at < TimeSpan.FromSeconds(10));
-        bool gameRunning = _rules.IsGameRunning(_windows.ReadAll(ScreenReader.Read()));
+        bool gameRunning = _rules.IsGameRunning(Snap().Windows);
         GuideDecision d = ConsoleHomeRules.OnGuidePressed(TvMode, () => tvAnswers, gameRunning);
         _log.Write("Xbox button: " + d.Reason);
         if (d.TurnTvModeOn)
         {
             SetTvMode(true, "Xbox button");
         }
-        if (d.OpenConsoleHome && _settings.Launcher.Kind != LauncherKind.None)
+        if (d.OpenConsoleHome && _home is not null)
         {
-            Would($"bring {_settings.Launcher.Kind} to the front on the TV");
+            _ = OpenHomeAsync();
         }
     }
 
@@ -301,13 +323,30 @@ internal sealed class BridgeController : IDisposable
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    public void ToggleKeepTvGameActive() =>
-        SaveSettings(_settings with { Controller = _settings.Controller with { KeepTvGameActive = !_settings.Controller.KeepTvGameActive } },
-            $"keep TV game active {(!_settings.Controller.KeepTvGameActive ? "on" : "off")}");
+    public void ToggleKeepTvGameActive()
+    {
+        bool on = !_settings.Controller.KeepTvGameActive;
+        SaveSettings(_settings with { Controller = _settings.Controller with { KeepTvGameActive = on } }, $"keep TV game active {(on ? "on" : "off")}");
+        _notify($"Keep TV game active: {(on ? "on" : "off")}", on
+            ? "Games on the TV keep reading the controller when you click at your desk (if the game allows it)."
+            : "Games on the TV behave normally again.", on ? NotifyKind.On : NotifyKind.Off);
+    }
 
-    public void ToggleSoundFollows() =>
-        SaveSettings(_settings with { Sound = _settings.Sound with { FollowWindows = !_settings.Sound.FollowWindows } },
-            $"sound follows windows {(!_settings.Sound.FollowWindows ? "on" : "off")}");
+    public void ToggleSoundFollows()
+    {
+        bool on = !_settings.Sound.FollowWindows;
+        SaveSettings(_settings with { Sound = _settings.Sound with { FollowWindows = on } }, $"sound follows windows {(on ? "on" : "off")}");
+        if (on)
+        {
+            SyncSound(force: true);
+            _notify("Sound follows windows: on", "Programs on the TV play on the TV.", NotifyKind.On);
+        }
+        else
+        {
+            SendAllSoundToDesk(reload: false);
+            _notify("Sound follows windows: off", "All sound is back at your desk.", NotifyKind.Off);
+        }
+    }
 
     /// <summary>Theme or tray icon changed in the Appearance window.</summary>
     public void UpdateAppearance(AppearanceSettings appearance) =>
@@ -339,6 +378,40 @@ internal sealed class BridgeController : IDisposable
 
     private void OnDisplayChanged(object? sender, EventArgs e) => _deskBounds = null;
 
+    // ---------- state ----------
+
+    private void LoadState()
+    {
+        (AppState state, LoadOutcome outcome) = _stateStore.Load();
+        _placements.ImportPrograms(state.Placements);
+        _soundOnTv.Clear();
+        _soundOnTv.UnionWith(state.SoundOnTv);
+        if (outcome == LoadOutcome.Corrupt)
+        {
+            _log.Write("state.json was broken: set aside, starting fresh");
+        }
+    }
+
+    private void ScheduleStateSave()
+    {
+        _saveStateTimer.Stop();
+        _saveStateTimer.Start();
+    }
+
+    private void SaveState()
+    {
+        _saveStateTimer.Stop();
+        try
+        {
+            AppState current = _stateStore.Load().Value;
+            _stateStore.Save(current with { Placements = _placements.ExportPrograms(), SoundOnTv = [.. _soundOnTv.Order(StringComparer.Ordinal)] });
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+        {
+            _log.Write("couldn't save state: " + e.Message);
+        }
+    }
+
     // ---------- helpers ----------
 
     private void LoadGameFolders()
@@ -360,11 +433,30 @@ internal sealed class BridgeController : IDisposable
 
     private ScreenLayout Layout() => ScreenReader.Read().ToLayout(_settings.Tv.ScreenId, _settings.Desk.MainScreenId);
 
-    /// <summary>Phase 4 replaces this with the launcher profile's own check.</summary>
-    private static bool IsConsoleHomeMain(WindowInfo w) =>
-        w.ExeName == "playnite.fullscreenapp.exe" && w.Title == "Playnite";
+    /// <summary>Screens and every window except the app's own (its toasts and loading screen are never moved).</summary>
+    private (ScreenSnapshot Screens, ScreenLayout Layout, IReadOnlyList<WindowInfo> Windows) Snap()
+    {
+        ScreenSnapshot screens = ScreenReader.Read();
+        ScreenLayout layout = screens.ToLayout(_settings.Tv.ScreenId, _settings.Desk.MainScreenId);
+        int me = Environment.ProcessId;
+        return (screens, layout, [.. _windows.ReadAll(screens).Where(w => w.ProcessId != me)]);
+    }
 
-    private void Would(string action) => _log.Write("[preview] would " + action);
+    /// <summary>Runs an action, or in preview mode only logs it (the same message at most every 30 s).</summary>
+    private bool Act(string description, Action action)
+    {
+        if (!_preview)
+        {
+            action();
+            return true;
+        }
+        if (!_wouldLogged.TryGetValue(description, out DateTime at) || DateTime.UtcNow - at > TimeSpan.FromSeconds(30))
+        {
+            _wouldLogged[description] = DateTime.UtcNow;
+            _log.Write("[preview] would " + description);
+        }
+        return false;
+    }
 
     private static string Capitalize(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
 
@@ -372,11 +464,18 @@ internal sealed class BridgeController : IDisposable
     {
         SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         _stop.Cancel();
+        StopWindowWatchers();
         _mouseTimer.Stop();
         if (MouseLock)
         {
             CursorClip.Release();
         }
+        if (_saveStateTimer.IsEnabled)
+        {
+            SaveState();
+        }
+        (_audio as IDisposable)?.Dispose();
+        _splash?.Close();
         _stop.Dispose();
     }
 }
