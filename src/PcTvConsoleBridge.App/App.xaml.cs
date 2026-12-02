@@ -99,6 +99,17 @@ public partial class App : Application
                 {
                 }
             }
+            // The mutex is released just before the process ends: also wait for the process, so its exe is free to replace.
+            foreach (System.Diagnostics.Process other in System.Diagnostics.Process.GetProcessesByName("PcTvConsoleBridge"))
+            {
+                using (other)
+                {
+                    if (other.Id != Environment.ProcessId)
+                    {
+                        other.WaitForExit(TimeSpan.FromSeconds(10));
+                    }
+                }
+            }
             Shutdown(0);
             return;
         }

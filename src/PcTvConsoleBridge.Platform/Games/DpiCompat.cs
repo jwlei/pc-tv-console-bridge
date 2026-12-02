@@ -39,6 +39,14 @@ public static partial class DpiCompat
         return true;
     }
 
+    /// <summary>True when the program already has the "full resolution" flag (it applies from its next start).</summary>
+    public static bool HasFullResolutionFlag(string exePath)
+    {
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(LayersKey);
+        return key?.GetValue(exePath) is string v && FullResolution.WithFlag(v) is null &&
+               v.Contains(FullResolution.Flag, StringComparison.OrdinalIgnoreCase);
+    }
+
     /// <summary>Removes only that flag (other flags the user set stay).</summary>
     public static void RemoveFullResolutionFlag(string exePath)
     {

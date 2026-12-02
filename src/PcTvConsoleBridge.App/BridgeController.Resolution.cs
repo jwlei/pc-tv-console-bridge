@@ -35,9 +35,14 @@ internal sealed partial class BridgeController
         int seenW = tv.Screen.Bounds.Width * seenScale / tv.ScalePercent, seenH = tv.Screen.Bounds.Height * seenScale / tv.ScalePercent;
         try
         {
+            if (DpiCompat.HasFullResolutionFlag(w.ExePath))
+            {
+                _log.Write($"{w.ExeName} sees the TV as {seenW}x{seenH}: the full-resolution setting is in place and applies when the game restarts");
+                return;
+            }
             if (!DpiCompat.AddFullResolutionFlag(w.ExePath))
             {
-                _log.Write($"{w.ExeName} sees the TV as {seenW}x{seenH}, but already has a scaling setting: left as it is");
+                _log.Write($"{w.ExeName} sees the TV as {seenW}x{seenH}, but you chose another scaling setting for it: left as it is");
                 return;
             }
         }
