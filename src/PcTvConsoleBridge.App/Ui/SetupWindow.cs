@@ -11,14 +11,20 @@ namespace PcTvConsoleBridge.App.Ui;
 
 /// <summary>
 /// First-run setup: Welcome → TV → Sound → Console home → Done, using the same pages as Settings over one draft.
-/// Nothing is saved until Finish; closing it early leaves the app as it was (it offers the setup again next start).
+/// Each step can be skipped (its settings stay as they were). Nothing is saved until Finish; "Set up later" (or
+/// closing it) leaves the app as it was, and the setup can be started again from the tray menu or Settings → General.
 /// </summary>
 internal sealed class SetupWindow : Window
 {
     private readonly SettingsDraft _draft;
     private readonly Func<AppSettings, bool> _save;
+    private readonly Action? _later;
     private readonly UiKit _kit;
-    private readonly (string Title, string[] Prefixes, Func<UIElement> Page)[] _steps;
+    private readonly (string Title, string[] Prefixes, Func<UIElement> Page, Func<AppSettings, AppSettings>? Skip)[] _steps;
+    private readonly HashSet<int> _skipped = [];
+    private readonly System.Windows.Controls.Primitives.UniformGrid _progress = new() { Rows = 1, Margin = new Thickness(24, 4, 24, 10) };
+    private readonly StackPanel _leftButtons = new() { Orientation = Orientation.Horizontal };
+    private bool _finished;
     private readonly TextBlock _stepTitle = new();
     private readonly ContentControl _problems = new() { Focusable = false };
     private readonly ContentControl _page = new() { Focusable = false };
@@ -26,19 +32,30 @@ internal sealed class SetupWindow : Window
     private readonly ScrollViewer _scroll;
     private int _index;
 
-    public SetupWindow(SettingsDraft draft, AppPaths paths, Func<AppSettings, bool> save)
+    /// <param name="original">The settings before the setup: a skipped step keeps these.</param>
+    /// <param name="later">Called when it closes without Finish.</param>
+    public SetupWindow(SettingsDraft draft, AppSettings original, AppPaths paths, Func<AppSettings, bool> save, Action? later = null)
     {
+        ArgumentNullException.ThrowIfNull(original);
         _draft = draft;
         _save = save;
+        _later = later;
         _kit = new UiKit(this);
         _steps =
         [
-            ("Welcome", [], Welcome),
-            ("TV", ["TV:"], () => new TvPage(draft)),
-            ("Sound", ["Sound:"], () => new SoundPage(draft)),
-            ("Console home", ["Launcher:"], () => new ConsoleHomePage(draft)),
-            ("Done", [], Done),
+            ("Welcome", [], Welcome, null),
+            ("TV", ["TV:"], () => new TvPage(draft), s => s with { Tv = original.Tv, Desk = original.Desk }),
+            ("Sound", ["Sound:"], () => new SoundPage(draft), s => s with { Sound = original.Sound }),
+            ("Console home", ["Launcher:"], () => new ConsoleHomePage(draft), s => s with { Launcher = original.Launcher }),
+            ("Done", [], Done, null),
         ];
+        Closed += (_, _) =>
+        {
+            if (!_finished)
+            {
+                _later?.Invoke();
+            }
+        };
         Title = "Set up - PC-TV Console Bridge";
         WindowStyle = WindowStyle.None;
         AllowsTransparency = true;
@@ -65,12 +82,19 @@ internal sealed class SetupWindow : Window
         body.Children.Add(_problems);
         body.Children.Add(_page);
         _scroll = new ScrollViewer { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Content = body };
-        _buttons.Margin = new Thickness(24, 8, 24, 20);
+        var buttonBar = new DockPanel { Margin = new Thickness(24, 8, 24, 20), LastChildFill = false };
+        DockPanel.SetDock(_leftButtons, Dock.Left);
+        DockPanel.SetDock(_buttons, Dock.Right);
+        buttonBar.Children.Add(_leftButtons);
+        buttonBar.Children.Add(_buttons);
+        var top = new StackPanel();
+        top.Children.Add(header);
+        top.Children.Add(_progress);
         var dock = new DockPanel();
-        DockPanel.SetDock(header, Dock.Top);
-        DockPanel.SetDock(_buttons, Dock.Bottom);
-        dock.Children.Add(header);
-        dock.Children.Add(_buttons);
+        DockPanel.SetDock(top, Dock.Top);
+        DockPanel.SetDock(buttonBar, Dock.Bottom);
+        dock.Children.Add(top);
+        dock.Children.Add(buttonBar);
         dock.Children.Add(_scroll);
         Content = new Border { Style = (Style)FindResource("Panel"), Margin = new Thickness(16), Child = dock };
         Loaded += (_, _) => _scroll.MaxHeight = SystemParameters.WorkArea.Height * 0.8 - 140;
@@ -119,6 +143,18 @@ internal sealed class SetupWindow : Window
     {
         _index = index;
         _stepTitle.Text = $"Step {index + 1} of {_steps.Length} · {_steps[index].Title}";
+        _progress.Children.Clear();
+        for (int i = 0; i < _steps.Length; i++)
+        {
+            // Thin bars like the loading screen: done and current steps in the accent color, skipped ones dimmed.
+            _progress.Children.Add(new Border
+            {
+                Height = 3, CornerRadius = new CornerRadius(2), Margin = new Thickness(i == 0 ? 0 : 3, 0, 0, 0),
+                Background = _kit.Brush(i <= index ? "AccentBrush" : "TrackBrush"),
+                Opacity = _skipped.Contains(i) ? 0.35 : 1,
+                ToolTip = _steps[i].Title + (_skipped.Contains(i) ? " (skipped)" : ""),
+            });
+        }
         UIElement page = _steps[index].Page();
         (page as SettingsPageBase)?.EnsureBuilt();
         _page.Content = page;
@@ -126,28 +162,51 @@ internal sealed class SetupWindow : Window
         ShowProblems();
     }
 
+    /// <summary>For --render-ui: a given step, with some steps marked skipped.</summary>
+    internal void ShowForPicture(int index, params int[] skipped)
+    {
+        _skipped.UnionWith(skipped);
+        Show(index);
+    }
+
     private void ShowProblems()
     {
         _problems.Content = _kit.Problems(_draft.ProblemsFor(_steps[_index].Prefixes));
         _buttons.Children.Clear();
+        _leftButtons.Children.Clear();
         bool last = _index == _steps.Length - 1;
-        if (_index == 0)
-        {
-            _buttons.Children.Add(_kit.SmallButton("Not now", Close));
-        }
-        else
+        _leftButtons.Children.Add(_kit.SmallButton("Set up later", Close));
+        if (_index > 0)
         {
             _buttons.Children.Add(_kit.SmallButton("Back", () => Show(_index - 1)));
         }
+        if (_steps[_index].Skip is Func<AppSettings, AppSettings> skip)
+        {
+            _buttons.Children.Add(_kit.SmallButton("Skip this step", () =>
+            {
+                _draft.Update(skip);
+                _skipped.Add(_index);
+                Show(_index + 1);
+            }));
+        }
         _buttons.Children.Add(last
             ? _kit.SmallButton("Finish", Finish, _draft.Problems.Count == 0)
-            : _kit.SmallButton("Next", () => Show(_index + 1)));
+            : _kit.SmallButton(_index == 0 ? "Start" : "Next", () =>
+            {
+                _skipped.Remove(_index);
+                Show(_index + 1);
+            }));
+        foreach (FrameworkElement b in _buttons.Children.OfType<FrameworkElement>().Skip(1))
+        {
+            b.Margin = new Thickness(8, 0, 0, 0);
+        }
     }
 
     private void Finish()
     {
         if (_save(_draft.Current))
         {
+            _finished = true;
             Close();
         }
     }
@@ -157,10 +216,12 @@ internal sealed class SetupWindow : Window
         var p = new StackPanel();
         p.Children.Add(_kit.Card("Welcome", null,
             _kit.Body("PC-TV Console Bridge turns the TV on your PC's HDMI output into a game console, while your desk stays yours."),
-            _kit.Muted("When the TV shows the PC, your games, emulators and console home (Playnite) go to the TV with their sound. " +
+            _kit.Muted("When the TV shows the PC, your games, emulators and console home (Playnite, Steam Big Picture …) go to the TV with their sound. " +
                        "When it switches away, everything comes back to your desk.", 12, new Thickness(0, 8, 0, 0)),
             _kit.Muted("This takes a couple of minutes: which screen is the TV, how the app can tell it shows the PC, where sound " +
-                       "should go, and your console home. Everything can be changed later in Settings.", 12, new Thickness(0, 8, 0, 0))));
+                       "should go, and your console home. Everything can be changed later in Settings.", 12, new Thickness(0, 8, 0, 0)),
+            _kit.Muted("Skip any step you're not ready for, or press “Set up later”: the tray menu has “Set up…” " +
+                       "until it's done.", 12, new Thickness(0, 8, 0, 0))));
         p.Children.Add(_kit.Card("Good to have ready", null,
             _kit.Muted("• The TV connected over HDMI as an extended screen (not mirrored).", 12),
             _kit.Muted("• For automatic detection on an Android/Google TV: network debugging turned on (Settings → System → Developer options), " +
@@ -182,6 +243,13 @@ internal sealed class SetupWindow : Window
                     Show(_index);
                 }),
             _kit.Muted("What the Xbox button and TV switches do is set in Settings → Actions; the defaults suit most people.", 11, new Thickness(0, 10, 0, 0))));
+        if (_skipped.Count > 0)
+        {
+            string names = string.Join(", ", _skipped.Order().Select(i => _steps[i].Title));
+            p.Children.Add(_kit.Card("Skipped", null,
+                _kit.Muted($"{names}: left as it was. Set it up later in Settings, or run this setup again from the tray menu or " +
+                           "Settings → General.", 12)));
+        }
         return p;
     }
 }

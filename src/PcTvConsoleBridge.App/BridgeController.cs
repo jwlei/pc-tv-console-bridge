@@ -454,6 +454,38 @@ internal sealed partial class BridgeController : IDisposable
 
     private void OnDisplayChanged(object? sender, EventArgs e) => _deskBounds = null;
 
+    // ---------- first-run setup ----------
+
+    /// <summary>The user postponed the first-run setup ("Set up later").</summary>
+    public bool SetupPostponed => _stateStore.Load().Value.SetupPostponed;
+
+    public void PostponeSetup() => SetSetupPostponed(true);
+
+    /// <summary>Setup finished (settings saved): no longer a first run.</summary>
+    public void SetupFinished()
+    {
+        FirstRun = false;
+        SetSetupPostponed(false);
+        _log.Write("setup finished");
+    }
+
+    private void SetSetupPostponed(bool value)
+    {
+        try
+        {
+            AppState current = _stateStore.Load().Value;
+            if (current.SetupPostponed != value)
+            {
+                _stateStore.Save(current with { SetupPostponed = value });
+                _log.Write(value ? "setup postponed" : "setup no longer postponed");
+            }
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+        {
+            _log.Write("couldn't save state: " + e.Message);
+        }
+    }
+
     // ---------- state ----------
 
     private void LoadState()

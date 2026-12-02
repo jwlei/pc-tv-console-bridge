@@ -96,6 +96,10 @@ Phases, each ends with a test on the owner's TV:
    first main window = its launcher window; when another game window on the TV closes, launcher windows still open
    or shown again within 15 s get WM_CLOSE (once), so Playnite returns. Settings → Games has Browse… for both lists
    (file names only).
+   **Setup** (`Ui/SetupWindow`): progress bar of thin segments; "Set up later" on every step (also Esc/close) →
+   `state.json` `setupPostponed` (no auto-open; tray menu shows "Set up…" while it's a first run, toast says so);
+   "Skip this step" restores that step's part (TV+Desk / Sound / Launcher) from the settings before the setup; Done
+   lists skipped steps. Finish → `BridgeController.SetupFinished()`. `--render-ui` adds setup-step/setup-done.
 7. Loading screen ("LET'S PLAY", learned ETA) in WPF.
 8. Detailed README, release workflow (checksums + build attestation), v1.0.0.
 

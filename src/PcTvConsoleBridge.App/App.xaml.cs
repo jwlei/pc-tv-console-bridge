@@ -141,12 +141,14 @@ public partial class App : Application
         RegisterHotkeys();
         _controller.SettingsApplied += (_, s) => OnSettingsApplied(s);
         ListenForSignals();
-        if (_controller.FirstRun && !preview)
+        bool setupLater = _controller.FirstRun && !preview && _controller.SetupPostponed;
+        if (_controller.FirstRun && !preview && !setupLater)
         {
             RunSetup();
         }
         Notify("Running", preview
             ? "Preview: watching the TV and logging what it would do, without moving or starting anything."
+            : setupLater ? "Setup isn't finished yet: tray icon → Set up… whenever you're ready."
             : "Watching the TV. Games, their sound and your console home follow it.", NotifyKind.Info);
     }
 
@@ -271,8 +273,10 @@ public partial class App : Application
         }
         BridgeController c = _controller!;
         string logFile = _paths!.LogFile;
+        MenuEntry[] setup = c.FirstRun ? [new("Set up…", RunSetup, Hint: "Finish the first-time setup"), MenuEntry.Divider] : [];
         MenuEntry[] entries =
         [
+            .. setup,
             new("TV mode", c.ToggleTvModeByHand, c.TvMode, Hint: Hotkey.Parse(c.Settings.General.ToggleTvModeHotkey)?.Display),
             new("Mouse lock", c.ToggleMouseLock, c.MouseLock, Hint: Hotkey.Parse(c.Settings.General.MouseLockHotkey)?.Display),
             new("Keep TV game active", () => ChangeSettings(s => s with { Controller = s.Controller with { KeepTvGameActive = !s.Controller.KeepTvGameActive } }),
@@ -362,8 +366,26 @@ public partial class App : Application
             return;
         }
         _settingsWindow?.Close();
-        var draft = new SettingsDraft(SetupWindow.WithGuesses(_controller!.Settings));
-        _setup = new SetupWindow(draft, _paths!, _controller.ApplySettings);
+        BridgeController c = _controller!;
+        var draft = new SettingsDraft(SetupWindow.WithGuesses(c.Settings));
+        _setup = new SetupWindow(draft, c.Settings, _paths!,
+            save: s =>
+            {
+                if (!c.ApplySettings(s))
+                {
+                    return false;
+                }
+                c.SetupFinished();
+                return true;
+            },
+            later: () =>
+            {
+                if (c.FirstRun)
+                {
+                    c.PostponeSetup();
+                    Notify("Setup postponed", "Start it whenever you like: tray icon → Set up…, or Settings → General.", NotifyKind.Info);
+                }
+            });
         _setup.Closed += (_, _) => _setup = null;
         _setup.Show();
         _setup.Activate();
