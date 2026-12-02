@@ -1,5 +1,6 @@
 using System.Security;
 using PcTvConsoleBridge.App.Ui;
+using PcTvConsoleBridge.Core.Diagnostics;
 using PcTvConsoleBridge.Core.Games;
 using PcTvConsoleBridge.Core.Geometry;
 using PcTvConsoleBridge.Core.Settings;
@@ -12,24 +13,46 @@ namespace PcTvConsoleBridge.App;
 /// <summary>Games use the TV's full resolution: a game that would see a scaled-down TV gets Windows' per-program
 /// "high DPI scaling: Application" setting (current user only), applied from its next start — without asking
 /// (Automatic), after asking once per game (Ask), or never (Off).</summary>
-internal sealed partial class BridgeController
+internal sealed class FullResolutionService
 {
     private readonly HashSet<string> _fullResolutionChecked = new(StringComparer.OrdinalIgnoreCase);
+    private readonly Func<AppSettings> _currentSettings;
+    private readonly JsonFileStore<AppState> _stateStore;
+    private readonly RollingLog _log;
+    private readonly Action<string, string, NotifyKind> _notify;
+    private readonly Func<ScreenRect> _deskWorkArea;
+    private readonly bool _preview;
     private PromptWindow? _resolutionPrompt;
 
-    /// <summary>Called for game windows on (or going to) the TV. Each game is checked once per run.</summary>
-    private void EnsureFullResolution(WindowInfo w, ScreenSnapshot screens)
+    public FullResolutionService(Func<AppSettings> settings, JsonFileStore<AppState> stateStore, RollingLog log,
+        Action<string, string, NotifyKind> notify, Func<ScreenRect> deskWorkArea, bool preview)
     {
-        FullResolutionMode mode = _settings.Games.FullResolution;
+        _currentSettings = settings;
+        _stateStore = stateStore;
+        _log = log;
+        _notify = notify;
+        _deskWorkArea = deskWorkArea;
+        _preview = preview;
+    }
+
+    private AppSettings Settings => _currentSettings();
+
+    /// <summary>Games are checked again (settings changed).</summary>
+    public void Reset() => _fullResolutionChecked.Clear();
+
+    /// <summary>Called for game windows on (or going to) the TV. Each game is checked once per run.</summary>
+    public void Check(WindowInfo w, ScreenSnapshot screens)
+    {
+        FullResolutionMode mode = Settings.Games.FullResolution;
         if (mode == FullResolutionMode.Off || _preview || w.ExePath.Length == 0 || !_fullResolutionChecked.Add(w.ExePath))
         {
             return;
         }
-        if (_settings.Games.NoFullResolutionExes.Contains(w.ExeName, StringComparer.OrdinalIgnoreCase))
+        if (Settings.Games.NoFullResolutionExes.Contains(w.ExeName, StringComparer.OrdinalIgnoreCase))
         {
             return;   // the user chose so for this program
         }
-        ScreenDetails? tv = screens.Screens.FirstOrDefault(s => string.Equals(s.Screen.HardwareId, _settings.Tv.ScreenId, StringComparison.OrdinalIgnoreCase));
+        ScreenDetails? tv = screens.Screens.FirstOrDefault(s => string.Equals(s.Screen.HardwareId, Settings.Tv.ScreenId, StringComparison.OrdinalIgnoreCase));
         int mainScale = screens.Primary?.ScalePercent ?? 100;
         if (tv is null)
         {
@@ -91,7 +114,7 @@ internal sealed partial class BridgeController
             ],
             noAnswer: () => _fullResolutionChecked.Remove(w.ExePath));   // closed without answering: ask again later
         _resolutionPrompt.Closed += (_, _) => _resolutionPrompt = null;
-        _resolutionPrompt.ShowAt(Layout().DeskMain?.WorkArea ?? WindowPlacement.WorkAreaAt(0, 0));
+        _resolutionPrompt.ShowAt(_deskWorkArea());
     }
 
     private void AddFullResolution(WindowInfo w, string game, DpiAwareness awareness, (int W, int H) seen, ScreenRect tv)
@@ -118,9 +141,9 @@ internal sealed partial class BridgeController
     }
 
     /// <summary>Setting switched off: take the flag away from exactly the games the app gave it to.</summary>
-    private void UndoFullResolutionIfOff()
+    public void UndoIfOff()
     {
-        if (_settings.Games.FullResolution != FullResolutionMode.Off || _preview)
+        if (Settings.Games.FullResolution != FullResolutionMode.Off || _preview)
         {
             return;
         }
@@ -151,7 +174,7 @@ internal sealed partial class BridgeController
     }
 
     /// <summary>"Forget my answers": games the user said no to are asked again.</summary>
-    public void ForgetFullResolutionAnswers()
+    public void ForgetAnswers()
     {
         AppState state = _stateStore.Load().Value;
         _stateStore.Save(state with { FullResolutionDeclined = [] });

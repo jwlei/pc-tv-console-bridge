@@ -1,3 +1,4 @@
+using PcTvConsoleBridge.Core.Diagnostics;
 using PcTvConsoleBridge.Core.Settings;
 using PcTvConsoleBridge.Platform.Screens;
 
@@ -8,30 +9,29 @@ namespace PcTvConsoleBridge.App;
 /// start on the TV), the desk screens off, and HDR on the TV. All are temporary: Windows' saved display layout is never
 /// changed, so turning TV mode off, exiting, or starting after a crash puts the user's own layout back.
 /// </summary>
-internal sealed partial class BridgeController
+internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFileStore<AppState> stateStore, RollingLog log, bool preview)
 {
-    /// <summary>The desk main screen from before the TV became the main display (for windows going back).</summary>
-    private string? _deskMainBeforeTvMain;
+    private readonly JsonFileStore<AppState> _stateStore = stateStore;
+    private readonly RollingLog _log = log;
 
-    /// <summary>The desk screen windows go back to: the chosen one, else the main display from before TV mode.</summary>
-    private string? DeskMainId => _settings.Desk.MainScreenId.Length > 0 ? _settings.Desk.MainScreenId : _deskMainBeforeTvMain;
+    private AppSettings Settings => settings();
 
-    /// <summary>For notifications: the desk screen to show them on.</summary>
-    public string? DeskMainScreenId => DeskMainId;
+    /// <summary>The main display from before the TV became the main display (windows going back go there).</summary>
+    public string? DeskMainBeforeTvMain { get; private set; }
 
     private static bool WantsDisplayChange(TvSettings tv) => tv.TvMainDisplay || tv.DeskScreensOff;
 
-    /// <summary>TV mode just turned on.</summary>
-    private void ApplyDisplayOptions()
+    /// <summary>TV mode just turned on (and Windows sees the TV).</summary>
+    public void Apply()
     {
-        TvSettings tv = _settings.Tv;
-        if (_preview || (!WantsDisplayChange(tv) && !tv.HdrInTvMode) || Layout().Tv is null)
+        TvSettings tv = Settings.Tv;
+        if (preview || (!WantsDisplayChange(tv) && !tv.HdrInTvMode))
         {
             return;
         }
         if (WantsDisplayChange(tv))
         {
-            _deskMainBeforeTvMain ??= ScreenReader.Read().Primary?.Screen.HardwareId;
+            DeskMainBeforeTvMain ??= ScreenReader.Read().Primary?.Screen.HardwareId;
             MarkDisplaysChanged(true);
             string? problem = DisplayTopology.Apply(tv.ScreenId, makeMain: tv.TvMainDisplay, othersOff: tv.DeskScreensOff);
             if (problem is null)
@@ -61,12 +61,12 @@ internal sealed partial class BridgeController
 
     /// <summary>TV mode off, exit, or a start after a crash: the user's own layout and HDR state back. True when the
     /// screens changed (windows should wait a moment before moving).</summary>
-    private bool RestoreDisplayOptions(string why)
+    public bool Restore(string why)
     {
         AppState state = _stateStore.Load().Value;
         if (state.HdrTurnedOn)
         {
-            bool ok = DisplayTopology.SetHdr(_settings.Tv.ScreenId, false);
+            bool ok = DisplayTopology.SetHdr(Settings.Tv.ScreenId, false);
             _log.Write(ok ? $"HDR on the TV turned back off ({why})" : $"couldn't turn HDR back off ({why})");
             MarkHdrTurnedOn(false);
         }
@@ -77,8 +77,7 @@ internal sealed partial class BridgeController
         bool restored = DisplayTopology.RestoreSaved();
         _log.Write(restored ? $"your display layout is back ({why})" : $"couldn't put your display layout back ({why}): use Settings → Display");
         MarkDisplaysChanged(false);
-        _deskMainBeforeTvMain = null;
-        _deskBounds = null;
+        DeskMainBeforeTvMain = null;
         return restored;
     }
 

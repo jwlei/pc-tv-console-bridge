@@ -143,7 +143,7 @@ guards in `Every()`, `OnObservation`, the Guide loop and the window event handle
 recreated (ADB reconnects). **Display options in TV mode** (`Tv.TvMainDisplay`, `Tv.DeskScreensOff`, `Tv.HdrInTvMode`, all default
 off; `Platform/Screens/DisplayTopology` = QueryDisplayConfig/SetDisplayConfig without SDC_SAVE_TO_DATABASE, so
 `RestoreSaved()` (SDC_USE_DATABASE_CURRENT) always returns the user's layout; HDR via DISPLAYCONFIG advanced-color
-get/set). `BridgeController.Display.cs` applies on TV mode on, restores on off (windows move 2 s later), exit, and at
+get/set). `DisplayOptionsService` applies on TV mode on, restores on off (windows move 2 s later), exit, and at
 start if `state.json` `displaysChanged`/`hdrTurnedOn` survived a crash. While the TV is main, the old main display
 stays the desk main (`DeskMainId`). Desk screens off requires automatic detection (validator). **More TVs + waking** (Core/Tv/TvControl.cs parsers, tested;
 Platform/Tv/TvControl.cs): `TvDetection.Roku` (ECP http :8060, `PcInputId` = app id like tvinput.hdmi1),
@@ -161,7 +161,10 @@ and hint (HelpText); toasts are assertive live regions. **Support** (`SupportToo
 export/import settings (import goes through the upgrade + validator), bug-report zip (`--bug-report <zip>` or
 Settings → General) with `Redactor` (IPs, MACs, TV name, screen IDs, user name, old window titles, keys; program names
 and folder paths kept), opt-in daily update check (`General.CheckForUpdates`, GitHub releases/latest, generic
-User-Agent, release page URL must be this repo's) → toast + tray "Get version X…". Skipped by the owner: status page, several TVs/rooms.
+User-Agent, release page URL must be this repo's) → toast + tray "Get version X…". **Structure**: `BridgeController` partials = `.cs` (detection,
+TV mode, actions, state), `.Windows.cs` (moves, events, keep-active), `.Home.cs` (console home, loading screens, back
+from a game, game launchers), `.Sound.cs`, `.Session.cs` (pause, sleep); separate classes with explicit inputs:
+`FullResolutionService`, `DisplayOptionsService`, `UndoChanges`, `SupportTools`. Skipped by the owner: status page, several TVs/rooms.
 
 ## Behaviour to port (from the AHK script)
 

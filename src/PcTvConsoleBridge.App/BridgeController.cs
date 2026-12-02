@@ -37,6 +37,14 @@ internal sealed partial class BridgeController : IDisposable
     private readonly bool _preview;
     private readonly JsonFileStore<AppSettings> _settingsStore;
     private readonly JsonFileStore<AppState> _stateStore;
+    private readonly FullResolutionService _fullResolution;
+    private readonly DisplayOptionsService _display;
+
+    /// <summary>The desk screen windows go back to: the chosen one, else the main display from before TV mode.</summary>
+    private string? DeskMainId => _settings.Desk.MainScreenId.Length > 0 ? _settings.Desk.MainScreenId : _display.DeskMainBeforeTvMain;
+
+    /// <summary>For notifications: the desk screen to show them on.</summary>
+    public string? DeskMainScreenId => DeskMainId;
     private readonly Controllers _pads = new();
     private readonly PlayStationPads _psPads = new();
 
@@ -45,6 +53,20 @@ internal sealed partial class BridgeController : IDisposable
     /// <summary>D-pad / stick / A / B (✕ / ○) on any controller, for moving around the app's own windows.</summary>
     public Core.Input.NavButtons ReadNav() =>
         _pads.ReadNav() | (_settings.Controller.PlayStationButton ? _psPads.ReadNav() : Core.Input.NavButtons.None);
+
+    /// <summary>"Ask again for games I said no to" (Settings → Games).</summary>
+    public void ForgetFullResolutionAnswers() => _fullResolution.ForgetAnswers();
+
+    /// <summary>Puts the user's own display layout and HDR back. True when the screens changed.</summary>
+    private bool RestoreDisplayOptions(string why)
+    {
+        bool changed = _display.Restore(why);
+        if (changed)
+        {
+            _deskBounds = null;
+        }
+        return changed;
+    }
 
     public bool GameRunningNow() => _rules.IsGameRunning(Snap().Windows);
 
@@ -75,6 +97,9 @@ internal sealed partial class BridgeController : IDisposable
         _preview = preview;
         _settingsStore = SettingsStore.Open(paths.SettingsFile);
         _stateStore = new JsonFileStore<AppState>(paths.StateFile);
+        _display = new DisplayOptionsService(() => _settings, _stateStore, _log, _preview);
+        _fullResolution = new FullResolutionService(() => _settings, _stateStore, _log, _notify,
+            () => Layout().DeskMain?.WorkArea ?? Ui.WindowPlacement.WorkAreaAt(0, 0), _preview);
         _mouseTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = GuideInterval };
         _mouseTimer.Tick += (_, _) => EnforceMouseLock();
         _saveStateTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromSeconds(2) };
@@ -112,8 +137,8 @@ internal sealed partial class BridgeController : IDisposable
         }
 
         LoadState();
-        RestoreDisplayOptions("left over from last time");
-        UndoFullResolutionIfOff();
+        RestoreDisplayOptions("left over from last time");   // a crash or power cut while the displays were changed
+        _fullResolution.UndoIfOff();
         ConfigureDetection(settings);
         _home = CreateHome(settings);
         _audio = CreateAudioRouter(settings.Sound);
@@ -173,8 +198,8 @@ internal sealed partial class BridgeController : IDisposable
         }
         if (next.Games != before.Games)
         {
-            _fullResolutionChecked.Clear();
-            UndoFullResolutionIfOff();
+            _fullResolution.Reset();
+            _fullResolution.UndoIfOff();
             _ = Task.Run(LoadGameFolders);
         }
         if (next.General.StartWithWindows != before.General.StartWithWindows)
@@ -257,7 +282,10 @@ internal sealed partial class BridgeController : IDisposable
         _log.Write($"TV mode {(on ? "ON" : "OFF")}: {reason}");
         if (on)
         {
-            ApplyDisplayOptions();
+            if (Layout().Tv is not null)
+            {
+                _display.Apply();
+            }
             _ = Task.Run(LoadGameFolders);   // pick up games installed since the last time
             _notify("TV mode on", Layout().Tv is null
                 ? "Windows doesn't see the TV right now, so games stay at the desk."
