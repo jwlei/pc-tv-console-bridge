@@ -82,12 +82,34 @@ public partial class App : Application
             return;
         }
 
-        // One copy per user session. A second start just exits (later: tells the first copy to open Settings).
+        if (e.Args.Contains("--exit", StringComparer.OrdinalIgnoreCase))
+        {
+            // Tell the running copy to close cleanly (e.g. before an update), then wait until it has.
+            bool signalled = Signal(AppIdentity.ExitEventName);
+            using (var m = new Mutex(false, AppIdentity.SingleInstanceMutexName))
+            {
+                try
+                {
+                    if (signalled && m.WaitOne(TimeSpan.FromSeconds(15)))
+                    {
+                        m.ReleaseMutex();
+                    }
+                }
+                catch (AbandonedMutexException)
+                {
+                }
+            }
+            Shutdown(0);
+            return;
+        }
+
+        // One copy per user session. A second start opens the running copy's Settings, then exits.
         _singleInstance = new Mutex(initiallyOwned: true, AppIdentity.SingleInstanceMutexName, out bool isFirst);
         if (!isFirst)
         {
             _singleInstance.Dispose();
             _singleInstance = null;
+            Signal(AppIdentity.OpenSettingsEventName);
             Shutdown();
             return;
         }
@@ -106,9 +128,52 @@ public partial class App : Application
             $"PC-TV Console Bridge\nTV mode: {(_controller.TvMode ? "on" : "off")}\n{_controller.Status}");
         _tray.Update(_controller.TvMode, "PC-TV Console Bridge\n" + _controller.Status);
         RegisterHotkeys();
+        ListenForSignals();
         Notify("Running", preview
             ? "Preview: watching the TV and logging what it would do, without moving or starting anything."
             : "Watching the TV. Games, their sound and your console home follow it.", NotifyKind.Info);
+    }
+
+    /// <summary>Signals from a second start or from "--exit" (named events, this user session only, no data).</summary>
+    private void ListenForSignals()
+    {
+        var open = new EventWaitHandle(false, EventResetMode.AutoReset, AppIdentity.OpenSettingsEventName);
+        var exit = new EventWaitHandle(false, EventResetMode.AutoReset, AppIdentity.ExitEventName);
+        var thread = new Thread(() =>
+        {
+            WaitHandle[] handles = [open, exit];
+            while (true)
+            {
+                int which = WaitHandle.WaitAny(handles);
+                if (which == 0)
+                {
+                    Dispatcher.BeginInvoke(() => OpenSettings("Actions"));
+                }
+                else
+                {
+                    Dispatcher.BeginInvoke(() =>
+                    {
+                        _log?.Write("exit (asked by --exit)");
+                        Shutdown();
+                    });
+                    return;
+                }
+            }
+        }) { IsBackground = true, Name = "signals" };
+        thread.Start();
+    }
+
+    /// <summary>Sets a named event if the running copy created it. False when no copy is running.</summary>
+    private static bool Signal(string name)
+    {
+        if (!EventWaitHandle.TryOpenExisting(name, out EventWaitHandle? handle))
+        {
+            return false;
+        }
+        using (handle)
+        {
+            return handle.Set();
+        }
     }
 
     private void RegisterHotkeys()

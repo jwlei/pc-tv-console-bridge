@@ -30,9 +30,9 @@
     <Color x:Key="OnColor">#C9C9D6</Color>
     <SolidColorBrush x:Key="OnBrush" Color="#C9C9D6" />
 
-    <!-- Heading font: Space Grotesk 600, upper case, wide letter spacing. Body: Inter 400/500.
-         The font files are bundled in a later phase (no download at runtime); until then Segoe UI stands in. -->
-    <FontFamily x:Key="HeadingFont">Segoe UI</FontFamily>
-    <FontFamily x:Key="BodyFont">Segoe UI</FontFamily>
+    <!-- Heading font: Space Grotesk (upper case, wide letter spacing). Body: Inter. Both bundled in Fonts/
+         (SIL Open Font License); Segoe UI only if a glyph is missing. -->
+    <FontFamily x:Key="HeadingFont">pack://application:,,,/Fonts/#Space Grotesk, Segoe UI</FontFamily>
+    <FontFamily x:Key="BodyFont">pack://application:,,,/Fonts/#Inter, Segoe UI</FontFamily>
 
 </ResourceDictionary>

@@ -21,6 +21,12 @@
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
 
+  <!-- Bundled fonts (SIL Open Font License 1.1, licences next to them): never downloaded at run time. -->
+  <ItemGroup>
+    <Resource Include="Fonts\*.ttf" />
+    <None Include="Fonts\*-OFL.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- WinForms is only for NotifyIcon: keep its names out of every file (Application, Button… clash with WPF). -->
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
