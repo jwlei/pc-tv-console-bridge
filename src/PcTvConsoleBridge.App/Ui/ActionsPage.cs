@@ -16,18 +16,12 @@ internal sealed class ActionsPage : UserControl
     private readonly TvDetection _detection;
     private readonly string? _homeName;
     private readonly Action<ActionSettings> _save;
-    private readonly Action<bool, bool> _saveScreens;
     private readonly StackPanel _root = new();
     private ActionSettings _actions;
-    private bool _screenOnStart, _screenOnReturn;
 
-    public ActionsPage(ActionSettings current, TvDetection detection, string? homeName, Action<ActionSettings> save,
-        bool loadingScreenOnStart = true, bool loadingScreenOnReturn = true, Action<bool, bool>? saveLoadingScreens = null)
+    public ActionsPage(ActionSettings current, TvDetection detection, string? homeName, Action<ActionSettings> save)
     {
         _actions = current;
-        _screenOnStart = loadingScreenOnStart;
-        _screenOnReturn = loadingScreenOnReturn;
-        _saveScreens = saveLoadingScreens ?? ((_, _) => { });
         _detection = detection;
         _homeName = homeName;
         _save = save;
@@ -49,10 +43,6 @@ internal sealed class ActionsPage : UserControl
         foreach (TriggerInfo info in TriggerInfo.All)
         {
             _root.Children.Add(TriggerCard(info));
-        }
-        if (_homeName is not null)
-        {
-            _root.Children.Add(LoadingScreensCard(_homeName));
         }
         var reset = new Button
         {
@@ -119,34 +109,6 @@ internal sealed class ActionsPage : UserControl
                 a.MouseLock, MouseLabel, v => Change(t, a with { MouseLock = v })));
         }
 
-        return new Border
-        {
-            Child = body,
-            Padding = new Thickness(18, 14, 18, 14),
-            Margin = new Thickness(0, 12, 0, 0),
-            CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(1),
-            BorderBrush = Res<Brush>("TrackBrush"),
-        };
-    }
-
-    /// <summary>The loading screens on the TV: while the console home starts, and between quitting a game and the
-    /// console home being back in front (instead of the bare desktop).</summary>
-    private Border LoadingScreensCard(string home)
-    {
-        var body = new StackPanel();
-        body.Children.Add(new TextBlock { Text = "Loading screens on the TV", Style = Res<Style>("Body"), FontWeight = FontWeights.SemiBold, FontSize = 14 });
-        body.Children.Add(Muted("A calm \"Let's play\" screen instead of the bare desktop.", 0, 4, 6));
-        void Save()
-        {
-            _saveScreens(_screenOnStart, _screenOnReturn);
-            Build();
-        }
-        Button start = SwitchRow($"While {home} starts", null, _screenOnStart, v => { _screenOnStart = v; Save(); });
-        Button back = SwitchRow($"When you quit a game and go back to {home}", null, _screenOnReturn, v => { _screenOnReturn = v; Save(); });
-        start.Margin = back.Margin = new Thickness(0, 4, 0, 0);
-        body.Children.Add(start);
-        body.Children.Add(back);
         return new Border
         {
             Child = body,

@@ -541,9 +541,8 @@ internal sealed partial class BridgeController
         _splash ??= new TvSplashWindow();
         _splashFailed = false;
         _splashMode = mode;
-        (string title, string sub, TimeSpan expected) = mode == SplashMode.Start
-            ? ("Let's play", $"Starting {_home.Name}", TimeSpan.FromSeconds(10))
-            : ("Let's play", $"Back to {_home.Name}", TimeSpan.FromSeconds(4));
+        (string title, string sub) = LoadingScreenText.For(_settings.Launcher, mode == SplashMode.Start, _home.Name);
+        TimeSpan expected = TimeSpan.FromSeconds(mode == SplashMode.Start ? 10 : 4);
         _log.Write(_splash.ShowOn(tv.Bounds, title, sub, progress: true, expected)
             ? $"loading screen ({(mode == SplashMode.Start ? "start" : "back from a game")}) on the TV ({tv.Bounds.Width}x{tv.Bounds.Height} at {tv.Bounds.Left},{tv.Bounds.Top})"
             : "loading screen: Windows wouldn't place it exactly on the TV, so it isn't shown");

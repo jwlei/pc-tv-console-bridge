@@ -5,6 +5,22 @@ using PcTvConsoleBridge.Core.Windows;
 
 namespace PcTvConsoleBridge.Core.Launchers;
 
+/// <summary>The console home's name as the user sees it (null = none set up).</summary>
+public static class ConsoleHomeNames
+{
+    public static string? Of(LauncherSettings launcher)
+    {
+        ArgumentNullException.ThrowIfNull(launcher);
+        return launcher.Kind switch
+        {
+            LauncherKind.Playnite => "Playnite",
+            LauncherKind.SteamBigPicture => "Steam Big Picture",
+            LauncherKind.Custom => CustomHomeRules.DisplayName(launcher.Custom),
+            _ => null,
+        };
+    }
+}
+
 /// <summary>Window rules every console home shares.</summary>
 public static class HomeWindowRules
 {

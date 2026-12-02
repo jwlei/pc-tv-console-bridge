@@ -88,6 +88,9 @@ Phases, each ends with a test on the owner's TV:
    (forward slashes). Homes without `MovesByRestart` are *moved* to the TV by `WatchHome`. Custom: program +
    arguments (split like a command line, never a shell) + optional title part; optionally closed when the TV leaves.
    Not yet tried on the owner's TV (they use Playnite).
+   Loading screens (switches, title + line below for "starting" and "back from a game", live preview) live on the
+   Console home page; texts in `LauncherSettings.StartTitle/StartText/ReturnTitle/ReturnText`, empty = defaults,
+   `{home}` = the home's name (`LoadingScreenText`, `ConsoleHomeNames`, Core, tested).
 7. Loading screen ("LET'S PLAY", learned ETA) in WPF.
 8. Detailed README, release workflow (checksums + build attestation), v1.0.0.
 

@@ -102,3 +102,41 @@ public class ArgumentLineTests
         Assert.Equal(args, ArgumentLine.Split(ArgumentLine.Join(args)));
     }
 }
+
+public class LoadingScreenTextTests
+{
+    [Fact]
+    public void Empty_texts_use_the_defaults_with_the_home_name()
+    {
+        var l = new LauncherSettings();
+        Assert.Equal(("Let's play", "Starting Playnite"), LoadingScreenText.For(l, starting: true, "Playnite"));
+        Assert.Equal(("Let's play", "Back to Playnite"), LoadingScreenText.For(l, starting: false, "Playnite"));
+    }
+
+    [Fact]
+    public void Own_texts_are_used_and_home_is_filled_in()
+    {
+        var l = new LauncherSettings { StartTitle = " Game on ", StartText = "Opening {HOME}…", ReturnTitle = "See you", ReturnText = "  " };
+        Assert.Equal(("Game on", "Opening Big Box…"), LoadingScreenText.For(l, true, "Big Box"));
+        Assert.Equal(("See you", "Back to Big Box"), LoadingScreenText.For(l, false, "Big Box"));
+    }
+
+    [Theory]
+    [InlineData("", true)]
+    [InlineData("Let's play", true)]
+    [InlineData("two\nlines", false)]
+    [InlineData("1234567890123456789012345678901234567890123456789012345678901", false)]
+    public void Texts_are_one_short_line(string text, bool valid)
+    {
+        Assert.Equal(valid, LoadingScreenText.IsValid(text));
+        Assert.Equal(valid, SettingsValidator.Validate(new AppSettings { Launcher = new LauncherSettings { ReturnTitle = text } }).Count == 0);
+    }
+
+    [Fact]
+    public void Home_names()
+    {
+        Assert.Null(ConsoleHomeNames.Of(new LauncherSettings()));
+        Assert.Equal("Steam Big Picture", ConsoleHomeNames.Of(new LauncherSettings { Kind = LauncherKind.SteamBigPicture }));
+        Assert.Equal("ES-DE", ConsoleHomeNames.Of(new LauncherSettings { Kind = LauncherKind.Custom, Custom = new() { ExePath = @"C:\ES-DE\ES-DE.exe" } }));
+    }
+}

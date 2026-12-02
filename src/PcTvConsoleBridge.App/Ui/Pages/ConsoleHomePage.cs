@@ -32,21 +32,25 @@ internal sealed class ConsoleHomePage(SettingsDraft draft) : SettingsPageBase(dr
             : "Opened on the TV (Settings → Actions decides when), kept on the TV, and sent to the background when the TV leaves."));
         Root.Children.Add(Kit.Card("Console home", "The full-screen launcher you use on the TV.", kind));
 
-        if (l.Kind == LauncherKind.SteamBigPicture)
+        switch (l.Kind)
         {
-            BuildSteam(l.Steam);
-            return;
+            case LauncherKind.Playnite:
+                BuildPlaynite(l.Playnite);
+                break;
+            case LauncherKind.SteamBigPicture:
+                BuildSteam(l.Steam);
+                break;
+            case LauncherKind.Custom:
+                BuildCustom(l.Custom);
+                break;
+            default:
+                return;
         }
-        if (l.Kind == LauncherKind.Custom)
-        {
-            BuildCustom(l.Custom);
-            return;
-        }
-        if (l.Kind != LauncherKind.Playnite)
-        {
-            return;
-        }
-        PlayniteSettings p = l.Playnite;
+        BuildLoadingScreens(l);
+    }
+
+    private void BuildPlaynite(PlayniteSettings p)
+    {
         var options = new StackPanel();
         var folder = Kit.Field(p.InstallFolder, v => Type(x => x with { Launcher = x.Launcher with { Playnite = x.Launcher.Playnite with { InstallFolder = v } } }), "Playnite folder");
         options.Children.Add(Kit.Row("Playnite folder", UiKit.FieldWithButtons(folder, Kit.SmallButton("Browse…", () =>
@@ -122,5 +126,71 @@ internal sealed class ConsoleHomePage(SettingsDraft draft) : SettingsPageBase(dr
         options.Children.Add(Kit.Muted("It is moved to the TV when it opens on another screen, and its dialogs follow it.", 11,
             new System.Windows.Thickness(0, 10, 0, 0)));
         Root.Children.Add(Kit.Card(CustomHomeRules.DisplayName(c) is var n && n != "your launcher" ? n : "Other launcher", null, options));
+    }
+
+    /// <summary>The TV loading screens: on/off, their words, and a small preview that follows the typing.</summary>
+    private void BuildLoadingScreens(LauncherSettings l)
+    {
+        string home = ConsoleHomeNames.Of(l) ?? "your console home";
+        var options = new StackPanel();
+        options.Children.Add(Kit.Muted("A calm screen on the TV instead of the bare desktop. Empty fields use the text shown below " +
+                                       "them; {home} becomes the console home's name.", 11, new System.Windows.Thickness(0, 0, 0, 6)));
+        AddScreen(options, starting: true, $"While {home} starts", l.LoadingScreenOnStart, l.StartTitle, l.StartText,
+            on => x => x with { Launcher = x.Launcher with { LoadingScreenOnStart = on } },
+            v => x => x with { Launcher = x.Launcher with { StartTitle = v } },
+            v => x => x with { Launcher = x.Launcher with { StartText = v } });
+        AddScreen(options, starting: false, $"When you quit a game and go back to {home}", l.LoadingScreenOnReturn, l.ReturnTitle, l.ReturnText,
+            on => x => x with { Launcher = x.Launcher with { LoadingScreenOnReturn = on } },
+            v => x => x with { Launcher = x.Launcher with { ReturnTitle = v } },
+            v => x => x with { Launcher = x.Launcher with { ReturnText = v } });
+        Root.Children.Add(Kit.Card("Loading screens on the TV", null, options));
+    }
+
+    private void AddScreen(StackPanel to, bool starting, string label, bool on, string title, string text,
+        Func<bool, Func<AppSettings, AppSettings>> setOn, Func<string, Func<AppSettings, AppSettings>> setTitle,
+        Func<string, Func<AppSettings, AppSettings>> setText)
+    {
+        Button sw = Kit.Switch(label, null, on, v => Set(setOn(v)));
+        to.Children.Add(sw);
+        if (!on)
+        {
+            return;
+        }
+        var previewTitle = new TextBlock
+        {
+            FontFamily = (System.Windows.Media.FontFamily)FindResource("HeadingFont"), FontWeight = System.Windows.FontWeights.SemiBold,
+            FontSize = 20, Foreground = Kit.Brush("SweepBaseBrush"), HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+        };
+        var previewText = new TextBlock
+        {
+            Style = (System.Windows.Style)FindResource("Muted"), FontSize = 11, HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+        };
+        void Refresh()
+        {
+            (string t, string x) = LoadingScreenText.For(S.Launcher, starting, ConsoleHomeNames.Of(S.Launcher) ?? "your console home");
+            previewTitle.Text = Text.Spaced(t);
+            previewText.Text = x;
+        }
+        Refresh();
+        to.Children.Add(Kit.Row("Title",
+            Kit.Field(title, v => { Type(setTitle(v)); Refresh(); }, "Loading screen title", 260),
+            $"Empty = \u201c{LoadingScreenText.DefaultTitle}\u201d"));
+        to.Children.Add(Kit.Row("Text below",
+            Kit.Field(text, v => { Type(setText(v)); Refresh(); }, "Loading screen text", 260),
+            $"Empty = \u201c{(starting ? LoadingScreenText.DefaultStartText : LoadingScreenText.DefaultReturnText)}\u201d"));
+        var stack = new StackPanel { VerticalAlignment = System.Windows.VerticalAlignment.Center };
+        stack.Children.Add(previewTitle);
+        stack.Children.Add(new Border
+        {
+            Width = 120, Height = 2, CornerRadius = new System.Windows.CornerRadius(1), Background = Kit.Brush("AccentBrush"),
+            Margin = new System.Windows.Thickness(0, 10, 0, 6),
+        });
+        stack.Children.Add(previewText);
+        to.Children.Add(new Border
+        {
+            Child = stack, Height = 120, Width = 360, HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
+            Margin = new System.Windows.Thickness(150, 8, 0, 4), CornerRadius = new System.Windows.CornerRadius(6),
+            Background = Kit.Brush("BackgroundBrush"), BorderBrush = Kit.Brush("TrackBrush"), BorderThickness = new System.Windows.Thickness(1),
+        });
     }
 }

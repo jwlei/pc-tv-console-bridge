@@ -333,22 +333,14 @@ public partial class App : Application
         new("Games", ["Games:"], () => new Ui.Pages.GamesPage(d)),
         new("Console home", ["Launcher:"], () => new Ui.Pages.ConsoleHomePage(d)),
         new("Actions", ["Actions:"], () => new ActionsPage(d.Current.Actions, d.Current.Tv.Detection, HomeName(d.Current),
-            a => d.Update(s => s with { Actions = a }),
-            d.Current.Launcher.LoadingScreenOnStart, d.Current.Launcher.LoadingScreenOnReturn,
-            (start, back) => d.Update(s => s with { Launcher = s.Launcher with { LoadingScreenOnStart = start, LoadingScreenOnReturn = back } }))),
+            a => d.Update(s => s with { Actions = a }))),
         new("Controller", [], () => new Ui.Pages.ControllerPage(d, () => go("Actions"))),
         new("Appearance", ["Appearance:"], () => new AppearancePage(d.Current.Appearance, a => d.Update(s => s with { Appearance = a }),
             a => Notify("Test notification", "This is how notifications look with your theme.", NotifyKind.Info, a, force: true))),
         new("General", ["Hotkeys:"], () => new Ui.Pages.GeneralPage(d, _paths!, RunSetup)),
     ];
 
-    private static string? HomeName(AppSettings s) => s.Launcher.Kind switch
-    {
-        LauncherKind.Playnite => "Playnite",
-        LauncherKind.SteamBigPicture => "Steam Big Picture",
-        LauncherKind.Custom => Core.Launchers.CustomHomeRules.DisplayName(s.Launcher.Custom),
-        _ => null,
-    };
+    private static string? HomeName(AppSettings s) => Core.Launchers.ConsoleHomeNames.Of(s.Launcher);
 
     /// <summary>New settings were applied: theme, tray icon and hotkeys follow at once.</summary>
     private void OnSettingsApplied(AppSettings s)

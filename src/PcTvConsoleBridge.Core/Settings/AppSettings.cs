@@ -125,6 +125,13 @@ public sealed record LauncherSettings
     /// <summary>Loading screen on the TV between quitting a game and the console home being back in front.</summary>
     public bool LoadingScreenOnReturn { get; init; } = true;
 
+    /// <summary>Loading screen texts; empty = the defaults (<see cref="LoadingScreenText"/>). "{home}" = the console
+    /// home's name.</summary>
+    public string StartTitle { get; init; } = "";
+    public string StartText { get; init; } = "";
+    public string ReturnTitle { get; init; } = "";
+    public string ReturnText { get; init; } = "";
+
     public PlayniteSettings Playnite { get; init; } = new();
     public SteamSettings Steam { get; init; } = new();
     public CustomLauncherSettings Custom { get; init; } = new();
@@ -256,6 +263,14 @@ public static partial class SettingsValidator
         {
             errors.Add("Launcher: the name or window title is too long.");
         }
+        foreach (string text in new[] { s.Launcher.StartTitle, s.Launcher.StartText, s.Launcher.ReturnTitle, s.Launcher.ReturnText })
+        {
+            if (!LoadingScreenText.IsValid(text))
+            {
+                errors.Add($"Launcher: loading screen texts can be at most {LoadingScreenText.MaxLength} characters, on one line.");
+                break;
+            }
+        }
         if (s.Launcher.Steam.ExePath.Length > 0 && !IsExePath(s.Launcher.Steam.ExePath))
         {
             errors.Add("Launcher: choose steam.exe, or leave it empty to find it automatically.");
@@ -319,4 +334,29 @@ public static partial class SettingsValidator
 
     [GeneratedRegex(@"^[A-Za-z0-9_.:-]{1,64}$", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex SafeToken();
+}
+
+/// <summary>The words on the TV loading screens: the user's own, or the defaults.</summary>
+public static class LoadingScreenText
+{
+    public const int MaxLength = 60;
+    public const string DefaultTitle = "Let's play";
+    public const string DefaultStartText = "Starting {home}";
+    public const string DefaultReturnText = "Back to {home}";
+
+    public static bool IsValid(string? text) => text is null || (text.Length <= MaxLength && !text.Any(char.IsControl));
+
+    /// <summary>Title and line below it for the start screen (<paramref name="starting"/>) or the screen after a game.</summary>
+    public static (string Title, string Text) For(LauncherSettings launcher, bool starting, string homeName)
+    {
+        ArgumentNullException.ThrowIfNull(launcher);
+        (string title, string text) = starting
+            ? (Or(launcher.StartTitle, DefaultTitle), Or(launcher.StartText, DefaultStartText))
+            : (Or(launcher.ReturnTitle, DefaultTitle), Or(launcher.ReturnText, DefaultReturnText));
+        return (Fill(title, homeName), Fill(text, homeName));
+    }
+
+    private static string Or(string value, string fallback) => string.IsNullOrWhiteSpace(value) ? fallback : value.Trim();
+
+    private static string Fill(string text, string homeName) => text.Replace("{home}", homeName, StringComparison.OrdinalIgnoreCase);
 }
