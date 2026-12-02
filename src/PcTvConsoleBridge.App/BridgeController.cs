@@ -42,6 +42,12 @@ internal sealed partial class BridgeController : IDisposable
 
     private bool AnyControllerConnected() => _pads.AnyConnected() || (_settings.Controller.PlayStationButton && _psPads.AnyConnected(Now));
 
+    /// <summary>D-pad / stick / A / B (✕ / ○) on any controller, for moving around the app's own windows.</summary>
+    public Core.Input.NavButtons ReadNav() =>
+        _pads.ReadNav() | (_settings.Controller.PlayStationButton ? _psPads.ReadNav() : Core.Input.NavButtons.None);
+
+    public bool GameRunningNow() => _rules.IsGameRunning(Snap().Windows);
+
     private bool IsGuideDown() => _pads.IsGuideDown(Now) || (_settings.Controller.PlayStationButton && _psPads.IsPsDown(Now));
     private readonly WindowReader _windows = new();
     private readonly GuideButtonTracker _guide = new();

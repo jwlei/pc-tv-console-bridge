@@ -27,7 +27,8 @@ internal sealed class ControllerPage(SettingsDraft draft, Action openActions) : 
                 "Read directly from the controller (USB or Bluetooth), shared with Steam, DS4Windows and games. Hidden controllers " +
                 "(HidHide) can't be read.",
                 S.Controller.PlayStationButton, v => Set(x => x with { Controller = x.Controller with { PlayStationButton = v } })),
-            Kit.Muted("What the button does is set in Settings → Actions."), actions));
+            Kit.Muted("What the button does is set in Settings → Actions. In this app's own windows, the D-pad or left stick moves, " +
+                      "A / ✕ selects and B / ○ closes the window."), actions));
 
         Root.Children.Add(Kit.Card("While you work at the desk", null,
             Kit.Switch("Keep the TV game active",

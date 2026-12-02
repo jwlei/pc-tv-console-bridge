@@ -53,12 +53,19 @@ internal sealed class UiKit(FrameworkElement owner)
         var grid = new Grid { Margin = new Thickness(0, 8, 0, 0) };
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(LabelWidth) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        grid.Children.Add(new TextBlock { Text = label, Style = Res<Style>("Muted"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 10, 0) });
+        var labelText = new TextBlock { Text = label, Style = Res<Style>("Muted"), VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 10, 0) };
+        grid.Children.Add(labelText);
         var right = new StackPanel();
         right.Children.Add(content);
+        // Screen readers: the field is announced with its label and its hint.
+        if (content is TextBox or Grid)
+        {
+            System.Windows.Automation.AutomationProperties.SetLabeledBy(content is Grid g && g.Children.Count > 0 && g.Children[0] is TextBox inner ? inner : content, labelText);
+        }
         if (hint is not null)
         {
             right.Children.Add(Muted(hint));
+            System.Windows.Automation.AutomationProperties.SetHelpText(content, hint);
         }
         Grid.SetColumn(right, 1);
         grid.Children.Add(right);
@@ -140,6 +147,10 @@ internal sealed class UiKit(FrameworkElement owner)
         grid.Children.Add(track);
         var b = new Button { Content = grid, Style = Res<Style>("MenuRow"), HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(-12, 4, 0, 0) };
         System.Windows.Automation.AutomationProperties.SetName(b, $"{label}: {(on ? "on" : "off")}");
+        if (hint is not null)
+        {
+            System.Windows.Automation.AutomationProperties.SetHelpText(b, hint);
+        }
         b.Click += (_, _) => set(!on);
         return b;
     }
@@ -162,6 +173,7 @@ internal sealed class UiKit(FrameworkElement owner)
     public Button SmallButton(string text, Action click, bool enabled = true)
     {
         var b = new Button { Content = Body(text), Style = Res<Style>("SmallButton"), IsEnabled = enabled, Margin = new Thickness(8, 0, 0, 0) };
+        System.Windows.Automation.AutomationProperties.SetName(b, text);
         b.Click += (_, _) => click();
         return b;
     }

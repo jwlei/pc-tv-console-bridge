@@ -153,7 +153,11 @@ Xbox button `TriggerActions.WakeTv` → `ITvRemote.WakeAndSwitchAsync` (Wake-on-
 "Find", ADB KEYCODE_WAKEUP, then `am start -d content://android.media.tv/passthrough/<AdbSwitchInputId>`; the
 owner's TV lists its PC input as ...TvPassThroughService/HW15 = their PcInputId 15). --selftest shows the wake setup. **PlayStation controllers** (`Controller.PlayStationButton`, default on): `Platform/Input/PlayStationPads`
 reads Sony HID devices (shared, read-only; rescan 5 s; non-Sony paths cached) and `Core/Input/PlayStationReports`
-finds the PS bit (DS4/DualSense, USB/BT report kinds, tested); PS button = Xbox button, counts as a connected controller. Skipped by the owner: status page, several TVs/rooms.
+finds the PS bit (DS4/DualSense, USB/BT report kinds, tested); PS button = Xbox button, counts as a connected controller. **Controller navigation** (`Ui/ControllerNavigator`): while one of
+the app's windows is active and no game runs, D-pad/left stick move focus (directional, falls back to next/previous),
+A/✕ invokes the focused button, B/○ closes the window (`NavButtons`, `XInputNav`, `PlayStationReports.Nav`,
+`NavRepeater`, tested). **Screen readers**: UiKit names every control, links field rows to their label (LabeledBy)
+and hint (HelpText); toasts are assertive live regions. Skipped by the owner: status page, several TVs/rooms.
 
 ## Behaviour to port (from the AHK script)
 

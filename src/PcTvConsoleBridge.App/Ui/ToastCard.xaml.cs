@@ -14,6 +14,12 @@ internal sealed partial class ToastCard : UserControl
     {
         TitleText.Text = Text.Spaced(title);
         BodyText.Text = body;
+        // Screen readers read the notification out when it appears.
+        System.Windows.Automation.AutomationProperties.SetName(this, $"{title}. {body}");
+        System.Windows.Automation.AutomationProperties.SetLiveSetting(this, System.Windows.Automation.AutomationLiveSetting.Assertive);
+        (System.Windows.Automation.Peers.UIElementAutomationPeer.FromElement(this)
+            ?? System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(this))
+            ?.RaiseAutomationEvent(System.Windows.Automation.Peers.AutomationEvents.LiveRegionChanged);
         var solid = new SolidColorBrush(color);
         solid.Freeze();
         Frame.BorderBrush = new SolidColorBrush(Color.FromArgb(0x99, color.R, color.G, color.B));

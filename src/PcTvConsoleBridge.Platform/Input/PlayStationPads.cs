@@ -38,6 +38,15 @@ public sealed partial class PlayStationPads : IDisposable
         }
     }
 
+    /// <summary>D-pad, ✕ and ○ on any controller (no rescan: cheap, called often).</summary>
+    public NavButtons ReadNav()
+    {
+        lock (_pads)
+        {
+            return _pads.Values.Aggregate(NavButtons.None, (n, p) => n | (NavButtons)p.Nav);
+        }
+    }
+
     public IReadOnlyList<string> ConnectedModels()
     {
         lock (_pads)
@@ -101,6 +110,7 @@ public sealed partial class PlayStationPads : IDisposable
                 if (PlayStationReports.IsPsButtonDown(pad.Product, buffer.AsSpan(0, n)) is bool down)
                 {
                     pad.PsDown = down;
+                    pad.Nav = (int)PlayStationReports.Nav(pad.Product, buffer.AsSpan(0, n));
                 }
             }
         }
@@ -195,6 +205,7 @@ public sealed partial class PlayStationPads : IDisposable
         public SafeFileHandle Handle { get; } = handle;
         public string Model => PlayStationReports.Models.TryGetValue(Product, out string? m) ? m : "PlayStation controller";
         public volatile bool PsDown;
+        public volatile int Nav;
     }
 
     private const uint GENERIC_READ = 0x80000000, FILE_SHARE_READ = 1, FILE_SHARE_WRITE = 2, OPEN_EXISTING = 3, FILE_FLAG_OVERLAPPED = 0x40000000;

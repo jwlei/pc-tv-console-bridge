@@ -1,3 +1,4 @@
+using PcTvConsoleBridge.Core.Input;
 using PcTvConsoleBridge.Platform.Native;
 
 namespace PcTvConsoleBridge.Platform.Input;
@@ -81,5 +82,24 @@ public sealed unsafe class Controllers
             down |= ok && (s.wButtons & GuideButton) != 0;
         }
         return down;
+    }
+
+    /// <summary>D-pad / left stick / A / B on any connected controller (for moving around the app's windows).</summary>
+    public NavButtons ReadNav()
+    {
+        if (_getState == null)
+        {
+            return NavButtons.None;
+        }
+        NavButtons n = NavButtons.None;
+        XINPUT_STATE s;
+        for (uint i = 0; i < 4; i++)
+        {
+            if (_connected[i] && _getState(i, &s) == ErrorSuccess)
+            {
+                n |= XInputNav.From(s.wButtons, s.sThumbLX, s.sThumbLY);
+            }
+        }
+        return n;
     }
 }

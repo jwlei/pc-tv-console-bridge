@@ -24,6 +24,7 @@ public partial class App : Application
     private TrayIcon? _tray;
     private Hotkeys? _hotkeys;
     private ToastWindow? _toast;
+    private ControllerNavigator? _navigator;
     private TrayMenuWindow? _menu;
     private SettingsWindow? _settingsWindow;
     private AppPaths? _paths;
@@ -130,6 +131,8 @@ public partial class App : Application
             $"PC-TV Console Bridge\nTV mode: {(_controller.TvMode ? "on" : "off")}\n{_controller.Status}");
         _tray.Update(_controller.TvMode, "PC-TV Console Bridge\n" + _controller.Status);
         RegisterHotkeys();
+        _navigator = new ControllerNavigator(() => _controller?.ReadNav() ?? Core.Input.NavButtons.None,
+            () => _controller is not null && !_controller.GameRunningNow());
         _controller.SettingsApplied += (_, s) => OnSettingsApplied(s);
         ListenForSignals();
         bool setupLater = _controller.FirstRun && !preview && _controller.SetupPostponed;
@@ -478,6 +481,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        _navigator?.Dispose();
         _hotkeys?.Dispose();
         _controller?.Dispose();
         _tray?.Dispose();

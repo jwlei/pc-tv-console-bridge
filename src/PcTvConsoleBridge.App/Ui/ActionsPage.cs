@@ -51,6 +51,7 @@ internal sealed class ActionsPage : UserControl
             HorizontalAlignment = HorizontalAlignment.Left,
             Margin = new Thickness(0, 10, 0, 0),
         };
+        System.Windows.Automation.AutomationProperties.SetName(reset, "Reset all actions to the defaults");
         reset.Click += (_, _) =>
         {
             _actions = new ActionSettings();
