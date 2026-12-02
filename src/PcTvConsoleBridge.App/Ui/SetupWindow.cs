@@ -108,6 +108,10 @@ internal sealed class SetupWindow : Window
         {
             s = s with { Launcher = s.Launcher with { Kind = LauncherKind.Playnite } };
         }
+        else if (s.Launcher.Kind == LauncherKind.None && Platform.Launchers.SteamBigPictureHome.FindSteamExe("") is not null)
+        {
+            s = s with { Launcher = s.Launcher with { Kind = LauncherKind.SteamBigPicture } };
+        }
         return s;
     }
 

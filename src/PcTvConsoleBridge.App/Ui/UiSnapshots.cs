@@ -43,6 +43,23 @@ internal static class UiSnapshots
             w.Close();
         }
 
+        // The other console homes.
+        foreach ((string name, LauncherSettings launcher) in new[]
+        {
+            ("steam", new LauncherSettings { Kind = LauncherKind.SteamBigPicture }),
+            ("custom", new LauncherSettings { Kind = LauncherKind.Custom, Custom = new CustomLauncherSettings
+            {
+                Name = "Big Box", ExePath = @"C:\LaunchBox\BigBox.exe", Arguments = ["--fullscreen", "C:\\My Games\\list.xml"],
+            } }),
+        })
+        {
+            var homeDraft = new SettingsDraft(sample with { Launcher = launcher });
+            var hw = new SettingsWindow([new("Console home", ["Launcher:"], () => new ConsoleHomePage(homeDraft))], "Console home", homeDraft, _ => true);
+            hw.Scroll.VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled;
+            Render(Detach(hw), 1100, System.IO.Path.Combine(folder, $"settings-console-home-{name}.png"));
+            hw.Close();
+        }
+
         // A page with a problem (ping detection without an address) shows the banner.
         var broken = new SettingsDraft(sample with { Tv = sample.Tv with { Detection = TvDetection.PingOnly, Host = "" } });
         var bw = new SettingsWindow([new("TV", ["TV:"], () => new TvPage(broken))], "TV", broken, _ => true);

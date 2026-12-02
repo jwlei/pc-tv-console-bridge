@@ -1,10 +1,12 @@
 using System.Windows.Controls;
+using PcTvConsoleBridge.Core.Launchers;
 using PcTvConsoleBridge.Core.Settings;
+using PcTvConsoleBridge.Platform.Launchers;
 
 namespace PcTvConsoleBridge.App.Ui.Pages;
 
-/// <summary>Settings → Console home: the launcher shown on the TV (Playnite now; Steam Big Picture and custom
-/// launchers in a later version) and its options.</summary>
+/// <summary>Settings → Console home: the launcher shown on the TV (Playnite, Steam Big Picture or any other
+/// full-screen launcher) and its options.</summary>
 internal sealed class ConsoleHomePage(SettingsDraft draft) : SettingsPageBase(draft)
 {
     public static string DefaultPlayniteFolder =>
@@ -21,15 +23,25 @@ internal sealed class ConsoleHomePage(SettingsDraft draft) : SettingsPageBase(dr
             [
                 (LauncherKind.None, "None", true),
                 (LauncherKind.Playnite, "Playnite", true),
-                (LauncherKind.SteamBigPicture, "Steam Big Picture (coming)", false),
-                (LauncherKind.Custom, "Other launcher (coming)", false),
+                (LauncherKind.SteamBigPicture, "Steam Big Picture", true),
+                (LauncherKind.Custom, "Other launcher", true),
             ],
             l.Kind, k => Set(x => x with { Launcher = x.Launcher with { Kind = k } }), "Console home"));
         kind.Children.Add(Kit.Muted(l.Kind == LauncherKind.None
             ? "Without a console home, TV mode only moves games and their sound."
-            : "Opened on the TV (Settings → Actions decides when), kept on the TV, and closed to the tray when the TV leaves."));
+            : "Opened on the TV (Settings → Actions decides when), kept on the TV, and sent to the background when the TV leaves."));
         Root.Children.Add(Kit.Card("Console home", "The full-screen launcher you use on the TV.", kind));
 
+        if (l.Kind == LauncherKind.SteamBigPicture)
+        {
+            BuildSteam(l.Steam);
+            return;
+        }
+        if (l.Kind == LauncherKind.Custom)
+        {
+            BuildCustom(l.Custom);
+            return;
+        }
         if (l.Kind != LauncherKind.Playnite)
         {
             return;
@@ -59,5 +71,56 @@ internal sealed class ConsoleHomePage(SettingsDraft draft) : SettingsPageBase(dr
         options.Children.Add(Kit.Muted("In Playnite, keep \"Guide button switches to Fullscreen\" off: this app already handles the Xbox " +
                                        "button and never opens Playnite over a running game.", 11, new System.Windows.Thickness(0, 10, 0, 0)));
         Root.Children.Add(Kit.Card("Playnite", null, options));
+    }
+
+    private void BuildSteam(SteamSettings st)
+    {
+        var options = new StackPanel();
+        string? found = SteamBigPictureHome.FindSteamExe(st.ExePath);
+        var exe = Kit.Field(st.ExePath, v => Type(x => x with { Launcher = x.Launcher with { Steam = x.Launcher.Steam with { ExePath = v } } }), "steam.exe");
+        options.Children.Add(Kit.Row("steam.exe", UiKit.FieldWithButtons(exe, Kit.SmallButton("Browse…", () =>
+            {
+                if (UiKit.PickExe("Choose steam.exe", st.ExePath) is string f)
+                {
+                    Set(x => x with { Launcher = x.Launcher with { Steam = x.Launcher.Steam with { ExePath = f } } });
+                }
+            })),
+            found is null
+                ? "Steam wasn't found. Install it, or choose steam.exe."
+                : st.ExePath.Length == 0 ? $"Empty = found automatically ({found}) ✓" : "Found ✓"));
+        options.Children.Add(Kit.Muted("Big Picture is opened and closed through Steam itself; Steam stays in the tray. It is moved to " +
+                                       "the TV when it opens on another screen.", 11, new System.Windows.Thickness(0, 10, 0, 0)));
+        options.Children.Add(Kit.Muted("In Steam → Settings → Controller, \"Guide button focuses Steam\" lets Steam take the Xbox button too. " +
+                                       "Turn it off if you want only this app's Xbox-button actions.", 11, new System.Windows.Thickness(0, 6, 0, 0)));
+        Root.Children.Add(Kit.Card("Steam Big Picture", null, options));
+    }
+
+    private void BuildCustom(CustomLauncherSettings c)
+    {
+        var options = new StackPanel();
+        options.Children.Add(Kit.Row("Name",
+            Kit.Field(c.Name, v => Type(x => x with { Launcher = x.Launcher with { Custom = x.Launcher.Custom with { Name = v } } }), "Launcher name", 260),
+            "Shown in menus and notifications. Empty = the program's name."));
+        var exe = Kit.Field(c.ExePath, v => Type(x => x with { Launcher = x.Launcher with { Custom = x.Launcher.Custom with { ExePath = v } } }), "Launcher program");
+        options.Children.Add(Kit.Row("Program", UiKit.FieldWithButtons(exe, Kit.SmallButton("Browse…", () =>
+            {
+                if (UiKit.PickExe("Choose the launcher's program", c.ExePath) is string f)
+                {
+                    Set(x => x with { Launcher = x.Launcher with { Custom = x.Launcher.Custom with { ExePath = f } } });
+                }
+            })),
+            c.ExePath.Length == 0 ? "For example BigBox.exe (LaunchBox Big Box), ES-DE.exe or pegasus-fe.exe."
+                : System.IO.File.Exists(c.ExePath) ? "Found ✓" : "This program doesn't exist."));
+        options.Children.Add(Kit.Row("Arguments",
+            Kit.Field(ArgumentLine.Join(c.Arguments), v => Type(x => x with { Launcher = x.Launcher with { Custom = x.Launcher.Custom with { Arguments = ArgumentLine.Split(v) } } }), "Arguments"),
+            "Optional, for example a full-screen switch. Quote arguments that contain spaces. Never run through a command shell."));
+        options.Children.Add(Kit.Row("Main window title",
+            Kit.Field(c.MainWindowTitle, v => Type(x => x with { Launcher = x.Launcher with { Custom = x.Launcher.Custom with { MainWindowTitle = v } } }), "Main window title", 260),
+            "Optional: part of its full-screen window's title. Empty = any big window of the program."));
+        options.Children.Add(Kit.Switch("Close it when the TV leaves the PC", "Off = it keeps running in the background.", c.CloseWhenTvLeaves,
+            v => Set(x => x with { Launcher = x.Launcher with { Custom = x.Launcher.Custom with { CloseWhenTvLeaves = v } } })));
+        options.Children.Add(Kit.Muted("It is moved to the TV when it opens on another screen, and its dialogs follow it.", 11,
+            new System.Windows.Thickness(0, 10, 0, 0)));
+        Root.Children.Add(Kit.Card(CustomHomeRules.DisplayName(c) is var n && n != "your launcher" ? n : "Other launcher", null, options));
     }
 }

@@ -126,6 +126,7 @@ public sealed record LauncherSettings
     public bool LoadingScreenOnReturn { get; init; } = true;
 
     public PlayniteSettings Playnite { get; init; } = new();
+    public SteamSettings Steam { get; init; } = new();
     public CustomLauncherSettings Custom { get; init; } = new();
 }
 
@@ -141,13 +142,25 @@ public sealed record PlayniteSettings
     public bool StartFilterInstalledOnly { get; init; }
 }
 
+public sealed record SteamSettings
+{
+    /// <summary>steam.exe. Empty = where Steam's own setup put it (found in the registry).</summary>
+    public string ExePath { get; init; } = "";
+}
+
 public sealed record CustomLauncherSettings
 {
+    /// <summary>Shown in menus and notifications. Empty = the program's name.</summary>
+    public string Name { get; init; } = "";
+
     public string ExePath { get; init; } = "";
     public IReadOnlyList<string> Arguments { get; init; } = [];
 
     /// <summary>Window title that marks its main window (empty = any window of the program).</summary>
     public string MainWindowTitle { get; init; } = "";
+
+    /// <summary>Close its windows when the TV leaves the PC (otherwise it is left running).</summary>
+    public bool CloseWhenTvLeaves { get; init; } = true;
 }
 
 public sealed record ControllerSettings
@@ -234,6 +247,18 @@ public static partial class SettingsValidator
         if (s.Launcher.Kind == LauncherKind.Custom && !IsExePath(s.Launcher.Custom.ExePath))
         {
             errors.Add("Launcher: choose the program to start.");
+        }
+        if (s.Launcher.Custom.Arguments.Any(a => a.Contains('\0', StringComparison.Ordinal) || a.Length > 1000))
+        {
+            errors.Add("Launcher: an argument of the program is too long or has an invalid character.");
+        }
+        if (s.Launcher.Custom.Name.Length > 60 || s.Launcher.Custom.MainWindowTitle.Length > 200)
+        {
+            errors.Add("Launcher: the name or window title is too long.");
+        }
+        if (s.Launcher.Steam.ExePath.Length > 0 && !IsExePath(s.Launcher.Steam.ExePath))
+        {
+            errors.Add("Launcher: choose steam.exe, or leave it empty to find it automatically.");
         }
         foreach (string color in new[] { s.Appearance.Accent, s.Appearance.OnColor, s.Appearance.OffColor })
         {

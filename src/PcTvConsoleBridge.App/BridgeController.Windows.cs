@@ -394,15 +394,15 @@ internal sealed partial class BridgeController
             _log.Write($"TV left the PC: {_home.Name} left open because a game is running");
             return;
         }
-        _log.Write($"TV left the PC: closing {_home.Name} to the tray");
-        if (Act($"close {_home.Name} to the tray", () => { }))
+        _log.Write($"TV left the PC: sending {_home.Name} to the background");
+        if (Act($"send {_home.Name} to the background", () => { }))
         {
             await RunHomeTask(() => _home.CloseToBackgroundAsync(_stop.Token));
         }
     }
 
-    /// <summary>Every 2 s: keep the console home on the TV (Playnite: restart, at most once a minute — its menus follow
-    /// its own screen setting), and prepare its next start a few seconds after it closed.</summary>
+    /// <summary>Every 2 s: keep the console home on the TV (moved there; Playnite: restarted, at most once a minute —
+    /// its menus follow its own screen setting), and prepare its next start a few seconds after it closed.</summary>
     private void WatchHome()
     {
         if (_home is null)
@@ -412,9 +412,16 @@ internal sealed partial class BridgeController
         bool running = _home.IsRunning();
         if (running && TvMode && !_homeBusy && (_lastHomeRestart is null || Now - _lastHomeRestart.Value > TimeSpan.FromMinutes(1)))
         {
-            (_, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
+            (ScreenSnapshot screens, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
             WindowInfo? off = _home.MainWindowOffTv([.. windows.Where(w => !_movedByHand.Contains(w.Handle))], layout);
-            if (off is not null && _home.MovesByRestart)
+            if (off is not null && !_home.MovesByRestart)
+            {
+                if (MoveWindow(off, Side.Tv, screens, layout))
+                {
+                    _log.Write($"{_home.Name} opened on another screen ({off.ScreenId}): moved to the TV");
+                }
+            }
+            else if (off is not null)
             {
                 _lastHomeRestart = Now;
                 _log.Write($"{_home.Name} opened on another screen ({off.ScreenId}): restarting it on the TV");

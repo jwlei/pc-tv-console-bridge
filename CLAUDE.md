@@ -80,7 +80,14 @@ Phases, each ends with a test on the owner's TV:
    Fonts bundled (Space Grotesk Medium/Bold, Inter Regular/Medium/SemiBold, OFL). Second start → opens Settings;
    `--exit` → clean shutdown (named events). Window moves via `EVENT_OBJECT_LOCATIONCHANGE` (debounced 300 ms);
    polling reduced to 2 s (games) / 1 s (console home windows) as a safety net.
-6. `SteamBigPictureProfile` + `CustomProfile` (LaunchBox Big Box, ES-DE, Xbox full-screen experience …).
+6. Steam Big Picture + custom launchers (LaunchBox Big Box, ES-DE, Pegasus …). **(built 2026-12-02)**
+   `SteamBigPictureRules`/`CustomHomeRules`/`HomeWindowRules`/`ArgumentLine` (Core/Launchers/OtherHomes.cs, tested);
+   `SteamBigPictureHome`/`CustomHome` (Platform). Steam: windows are steamwebhelper.exe class `SDL_app`, desktop client
+   titled "Steam", Big Picture's title contains "Big Picture"; opened/closed with `steam.exe steam://open/bigpicture`
+   / `steam://close/bigpicture` (Steam stays in the tray); steam.exe from HKCU\Software\Valve\Steam `SteamExe`
+   (forward slashes). Homes without `MovesByRestart` are *moved* to the TV by `WatchHome`. Custom: program +
+   arguments (split like a command line, never a shell) + optional title part; optionally closed when the TV leaves.
+   Not yet tried on the owner's TV (they use Playnite).
 7. Loading screen ("LET'S PLAY", learned ETA) in WPF.
 8. Detailed README, release workflow (checksums + build attestation), v1.0.0.
 

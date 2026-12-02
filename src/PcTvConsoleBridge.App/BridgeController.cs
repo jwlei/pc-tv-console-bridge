@@ -206,8 +206,13 @@ internal sealed partial class BridgeController : IDisposable
             : "TV detection is off until the settings are fixed";
     }
 
-    private PlayniteHome? CreateHome(AppSettings s) =>
-        s.Launcher.Kind == LauncherKind.Playnite ? new PlayniteHome(s.Launcher.Playnite, _log.Write) : null;
+    private IConsoleHome? CreateHome(AppSettings s) => s.Launcher.Kind switch
+    {
+        LauncherKind.Playnite => new PlayniteHome(s.Launcher.Playnite, _log.Write),
+        LauncherKind.SteamBigPicture => new SteamBigPictureHome(s.Launcher.Steam, _log.Write),
+        LauncherKind.Custom when s.Launcher.Custom.ExePath.Length > 0 => new CustomHome(s.Launcher.Custom, _log.Write),
+        _ => null,
+    };
 
     private void SyncStartup()
     {

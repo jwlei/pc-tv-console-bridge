@@ -346,7 +346,7 @@ public partial class App : Application
     {
         LauncherKind.Playnite => "Playnite",
         LauncherKind.SteamBigPicture => "Steam Big Picture",
-        LauncherKind.Custom => "your launcher",
+        LauncherKind.Custom => Core.Launchers.CustomHomeRules.DisplayName(s.Launcher.Custom),
         _ => null,
     };
 
