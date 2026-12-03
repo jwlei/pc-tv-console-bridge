@@ -6,8 +6,8 @@ using PcTvConsoleBridge.Core.Geometry;
 namespace PcTvConsoleBridge.App.Ui;
 
 /// <summary>
-/// A notification in the loading-screen style, bottom-right of a chosen screen, framed in its theme color. Never
-/// takes focus, clicks go through, one at a time (a new one replaces the old, like the old tray tips).
+/// A notification in the loading-screen style, at one of 8 spots of a chosen screen, framed in its theme color. Never
+/// takes focus, a click dismisses it, one at a time (a new one replaces the old, like the old tray tips).
 /// </summary>
 internal sealed partial class ToastWindow : Window
 {
@@ -18,39 +18,106 @@ internal sealed partial class ToastWindow : Window
     public ToastWindow()
     {
         InitializeComponent();
-        WindowPlacement.MakePassive(this);
-        _timer.Tick += (_, _) =>
+        WindowPlacement.MakePassive(this, clickThrough: false);   // also creates the window handle
+        System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle)?.AddHook(OnMessage);
+        _timer.Tick += (_, _) => Dismiss();
+        // A click on the card dismisses it (the window never takes focus, so the game or program in front keeps it).
+        Card.Cursor = System.Windows.Input.Cursors.Hand;
+        Card.ToolTip = Core.Localization.Tr("Click to dismiss");
+        Card.MouseLeftButtonUp += (_, e) =>
         {
-            _timer.Stop();
-            var fadeOut = new DoubleAnimation(0, Fade);
-            fadeOut.Completed += (_, _) => Hide();
-            BeginAnimation(OpacityProperty, fadeOut);
+            e.Handled = true;
+            Dismiss();
         };
     }
 
-    private const double CardWidth = 344, Glow = 18;
+    private void Dismiss()
+    {
+        _timer.Stop();
+        var fadeOut = new DoubleAnimation(0, Fade);
+        fadeOut.Completed += (_, _) =>
+        {
+            if (!_timer.IsEnabled)   // a new message during the fade keeps the window
+            {
+                Hide();
+            }
+        };
+        BeginAnimation(OpacityProperty, fadeOut);
+    }
 
+    private const double CardWidth = 344, Glow = 18;
+    private const int WM_DISPLAYCHANGE = 0x007E, WM_DPICHANGED = 0x02E0;
+    private Func<ScreenRect>? _area;
+    private double _scale = 1;
+    private Core.Settings.NotificationPosition _position;
+
+    /// <param name="area">Asked again whenever the toast is placed: the screens can change while it shows (the TV
+    /// turning on and becoming the main display moves every screen's coordinates).</param>
     /// <param name="scale">1 = normal; larger for reading from further away (never wider than the screen).</param>
-    public void ShowMessage(string title, string body, Color color, ScreenRect workArea, double scale = 1)
+    public void ShowMessage(string title, string body, Color color, Func<ScreenRect> area, double scale = 1,
+        Core.Settings.NotificationPosition position = Core.Settings.NotificationPosition.BottomRight)
     {
         Card.Set(title, body, color);
-        double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
-        double maxScale = Math.Max(1, (workArea.Width / dpi * 0.9 - 2 * Glow) / CardWidth);
-        scale = Math.Clamp(scale, 1, Math.Min(2, maxScale));
-        Card.LayoutTransform = scale == 1 ? Transform.Identity : new ScaleTransform(scale, scale);
-        Width = CardWidth * scale + 2 * Glow;
+        _area = area;
+        _scale = scale;
+        _position = position;
         if (!IsVisible)
         {
             Show();
         }
-        UpdateLayout();
-        (int w, int h) = WindowPlacement.PixelSize(this);
-        WindowPlacement.MoveTo(this, workArea.Right - w - 8, workArea.Bottom - h - 8);
+        Place();
 
         BeginAnimation(OpacityProperty, new DoubleAnimation(1, Fade));
         Card.RunBar(Visible);
         _timer.Stop();
         _timer.Interval = Visible;
         _timer.Start();
+    }
+
+    /// <summary>Sizes and moves the toast to its spot. Moving onto a screen with other scaling makes WPF resize it, so
+    /// it measures again and moves again until it stays put (at most 3 times).</summary>
+    private void Place()
+    {
+        if (_area is null)
+        {
+            return;
+        }
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            ScreenRect workArea = _area();
+            double dpi = VisualTreeHelper.GetDpi(this).DpiScaleX;
+            double maxScale = Math.Max(1, (workArea.Width / dpi * 0.9 - 2 * Glow) / CardWidth);
+            double scale = Math.Clamp(_scale, 1, Math.Min(2, maxScale));
+            Card.LayoutTransform = scale == 1 ? Transform.Identity : new ScaleTransform(scale, scale);
+            Width = CardWidth * scale + 2 * Glow;
+            UpdateLayout();
+            (int w, int h) = WindowPlacement.PixelSize(this);
+            (int x, int y) = Core.Settings.NotificationPlacement.Place(_position, workArea, w, h, 8);
+            WindowPlacement.MoveTo(this, x, y);
+            UpdateLayout();
+            if (WindowPlacement.PixelSize(this) == (w, h) && VisualTreeHelper.GetDpi(this).DpiScaleX == dpi)
+            {
+                return;
+            }
+        }
+    }
+
+    /// <summary>Screens changed while the toast shows: place it again once they have settled.</summary>
+    private nint OnMessage(nint hwnd, int msg, nint wParam, nint lParam, ref bool handled)
+    {
+        if (msg is WM_DISPLAYCHANGE or WM_DPICHANGED && IsVisible)
+        {
+            _ = PlaceAgainSoonAsync();
+        }
+        return 0;
+    }
+
+    private async Task PlaceAgainSoonAsync()
+    {
+        await Task.Delay(400);
+        if (IsVisible)
+        {
+            Place();
+        }
     }
 }

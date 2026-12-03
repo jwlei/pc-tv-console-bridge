@@ -111,7 +111,23 @@ public sealed class AdbRemote(TvSettings tv, TvAddress address) : ITvRemote
         string uri = AndroidTvInputs.PassthroughUri(tv.AdbSwitchInputId);
         ProcessResult open = await Task.Run(() => SafeProcess.Run(tv.AdbPath,
             ["-s", target, "shell", "am", "start", "-a", "android.intent.action.VIEW", "-d", uri], AdbTimeout, cancel), cancel).ConfigureAwait(false);
-        done.Add(open.ExitCode == 0 && !open.Output.Contains("Error", StringComparison.OrdinalIgnoreCase) ? "switched to the PC input" : "switching input failed");
+        if (open.ExitCode == 0 && !open.Output.Contains("Error", StringComparison.OrdinalIgnoreCase))
+        {
+            done.Add("switched to the PC input");
+            return string.Join("; ", done);
+        }
+        // The standard link needs the TV's own live-TV app (missing, or disabled for another launcher): press the
+        // HDMI input key for the PC's port instead.
+        ProcessResult inputs = await Task.Run(() => SafeProcess.Run(tv.AdbPath, ["-s", target, "shell", "dumpsys", "tv_input"], TimeSpan.FromSeconds(10), cancel), cancel)
+            .ConfigureAwait(false);
+        if (AndroidTvInputs.HdmiPort(inputs.Output, tv.AdbSwitchInputId) is not int port)
+        {
+            done.Add("switching input failed (the TV has no app for it, and the PC's HDMI port wasn't found)");
+            return string.Join("; ", done);
+        }
+        ProcessResult key = await Task.Run(() => SafeProcess.Run(tv.AdbPath, ["-s", target, "shell", "input", "keyevent", AndroidTvInputs.HdmiKey(port)], AdbTimeout, cancel), cancel)
+            .ConfigureAwait(false);
+        done.Add(key.ExitCode == 0 ? $"pressed the TV's HDMI {port} input key" : "switching input failed");
         return string.Join("; ", done);
     }
 

@@ -28,9 +28,9 @@ internal sealed class ConsoleHomePage(SettingsDraft draft) : SettingsPageBase(dr
             ],
             l.Kind, k => Set(x => x with { Launcher = x.Launcher with { Kind = k } }), "Console home"));
         kind.Children.Add(Kit.Muted(l.Kind == LauncherKind.None
-            ? "Without a console home, TV mode only moves games and their sound."
-            : "Opened on the TV (Settings → Actions decides when), kept on the TV, and sent to the background when the TV leaves."));
-        Root.Children.Add(Kit.Card("Console home", "The full-screen launcher you use on the TV.", kind));
+            ? "Without one, TV mode only moves games and their sound."
+            : "Opened on the TV (when: Settings → Actions), kept there, and sent to the background when the TV leaves the PC."));
+        Root.Children.Add(Kit.Card("Console home", "The full-screen launcher PlayBridge opens on the TV, like a console's home screen.", kind));
 
         switch (l.Kind)
         {
@@ -46,7 +46,6 @@ internal sealed class ConsoleHomePage(SettingsDraft draft) : SettingsPageBase(dr
             default:
                 return;
         }
-        BuildLoadingScreens(l);
     }
 
     private void BuildPlaynite(PlayniteSettings p)
@@ -65,15 +64,15 @@ internal sealed class ConsoleHomePage(SettingsDraft draft) : SettingsPageBase(dr
                 : "Playnite.FullscreenApp.exe isn't in this folder."));
         options.Children.Add(Kit.Row("Start filter preset",
             Kit.Field(p.StartFilterPresetId, v => Type(x => x with { Launcher = x.Launcher with { Playnite = x.Launcher.Playnite with { StartFilterPresetId = v } } }), "Start filter preset ID"),
-            "Optional: the ID of a Playnite filter preset Fullscreen mode always opens on. Empty = Playnite's own choice."));
+            "Optional. The ID of a Playnite filter preset to always open on. Empty = Playnite decides."));
         if (p.StartFilterPresetId.Length > 0)
         {
             options.Children.Add(Kit.Switch("Also reset the filter to installed games, by name",
-                "Playnite remembers the last filter separately from the preset.", p.StartFilterInstalledOnly,
+                "Playnite keeps the last filter apart from the preset.", p.StartFilterInstalledOnly,
                 v => Set(x => x with { Launcher = x.Launcher with { Playnite = x.Launcher.Playnite with { StartFilterInstalledOnly = v } } })));
         }
-        options.Children.Add(Kit.Muted("In Playnite, keep \"Guide button switches to Fullscreen\" off: this app already handles the Xbox " +
-                                       "button and never opens Playnite over a running game.", 11, new System.Windows.Thickness(0, 10, 0, 0)));
+        options.Children.Add(Kit.Muted("Tip: in Playnite, turn off \"Guide button switches to Fullscreen\". PlayBridge already handles the Xbox " +
+                                       "button, and never over a running game.", 11, new System.Windows.Thickness(0, 10, 0, 0)));
         Root.Children.Add(Kit.Card("Playnite", null, options));
     }
 
@@ -92,16 +91,17 @@ internal sealed class ConsoleHomePage(SettingsDraft draft) : SettingsPageBase(dr
             found is null
                 ? "Steam wasn't found. Install it, or choose steam.exe."
                 : st.ExePath.Length == 0 ? $"Empty = found automatically ({found}) ✓" : "Found ✓"));
-        options.Children.Add(Kit.Muted("Big Picture is opened and closed through Steam itself; Steam stays in the tray. It is moved to " +
-                                       "the TV when it opens on another screen.", 11, new System.Windows.Thickness(0, 10, 0, 0)));
-        options.Children.Add(Kit.Muted("In Steam → Settings → Controller, \"Guide button focuses Steam\" lets Steam take the Xbox button too. " +
-                                       "Turn it off if you want only this app's Xbox-button actions.", 11, new System.Windows.Thickness(0, 6, 0, 0)));
+        options.Children.Add(Kit.Muted("Big Picture is opened and closed through Steam, which stays in the tray. It is moved to the TV " +
+                                       "if it opens on another screen.", 11, new System.Windows.Thickness(0, 10, 0, 0)));
+        options.Children.Add(Kit.Muted("Tip: in Steam → Settings → Controller, turn off \"Guide button focuses Steam\" so only PlayBridge " +
+                                       "reacts to the Xbox button.", 11, new System.Windows.Thickness(0, 6, 0, 0)));
         Root.Children.Add(Kit.Card("Steam Big Picture", null, options));
     }
 
     private void BuildCustom(CustomLauncherSettings c)
     {
         var options = new StackPanel();
+        options.Children.Add(Kit.Group("Program", first: true));
         options.Children.Add(Kit.Row("Name",
             Kit.Field(c.Name, v => Type(x => x with { Launcher = x.Launcher with { Custom = x.Launcher.Custom with { Name = v } } }), "Launcher name", 260),
             "Shown in menus and notifications. Empty = the program's name."));
@@ -117,80 +117,15 @@ internal sealed class ConsoleHomePage(SettingsDraft draft) : SettingsPageBase(dr
                 : System.IO.File.Exists(c.ExePath) ? "Found ✓" : "This program doesn't exist."));
         options.Children.Add(Kit.Row("Arguments",
             Kit.Field(ArgumentLine.Join(c.Arguments), v => Type(x => x with { Launcher = x.Launcher with { Custom = x.Launcher.Custom with { Arguments = ArgumentLine.Split(v) } } }), "Arguments"),
-            "Optional, for example a full-screen switch. Quote arguments that contain spaces. Never run through a command shell."));
+            "Optional, e.g. a full-screen switch. Put arguments with spaces in quotes."));
+        options.Children.Add(Kit.Group("Window"));
         options.Children.Add(Kit.Row("Main window title",
             Kit.Field(c.MainWindowTitle, v => Type(x => x with { Launcher = x.Launcher with { Custom = x.Launcher.Custom with { MainWindowTitle = v } } }), "Main window title", 260),
-            "Optional: part of its full-screen window's title. Empty = any big window of the program."));
+            "Optional. Part of its full-screen window's title. Empty = its biggest window."));
         options.Children.Add(Kit.Switch("Close it when the TV leaves the PC", "Off = it keeps running in the background.", c.CloseWhenTvLeaves,
             v => Set(x => x with { Launcher = x.Launcher with { Custom = x.Launcher.Custom with { CloseWhenTvLeaves = v } } })));
         options.Children.Add(Kit.Muted("It is moved to the TV when it opens on another screen, and its dialogs follow it.", 11,
             new System.Windows.Thickness(0, 10, 0, 0)));
         Root.Children.Add(Kit.Card(CustomHomeRules.DisplayName(c) is var n && n != "your launcher" ? n : "Other launcher", null, options));
-    }
-
-    /// <summary>The TV loading screens: on/off, their words, and a small preview that follows the typing.</summary>
-    private void BuildLoadingScreens(LauncherSettings l)
-    {
-        string home = ConsoleHomeNames.Of(l) ?? "your console home";
-        var options = new StackPanel();
-        options.Children.Add(Kit.Muted("A calm screen on the TV instead of the bare desktop. Empty fields use the text shown below " +
-                                       "them; {home} becomes the console home's name.", 11, new System.Windows.Thickness(0, 0, 0, 6)));
-        AddScreen(options, starting: true, $"While {home} starts", l.LoadingScreenOnStart, l.StartTitle, l.StartText,
-            on => x => x with { Launcher = x.Launcher with { LoadingScreenOnStart = on } },
-            v => x => x with { Launcher = x.Launcher with { StartTitle = v } },
-            v => x => x with { Launcher = x.Launcher with { StartText = v } });
-        AddScreen(options, starting: false, $"When you quit a game and go back to {home}", l.LoadingScreenOnReturn, l.ReturnTitle, l.ReturnText,
-            on => x => x with { Launcher = x.Launcher with { LoadingScreenOnReturn = on } },
-            v => x => x with { Launcher = x.Launcher with { ReturnTitle = v } },
-            v => x => x with { Launcher = x.Launcher with { ReturnText = v } });
-        Root.Children.Add(Kit.Card("Loading screens on the TV", null, options));
-    }
-
-    private void AddScreen(StackPanel to, bool starting, string label, bool on, string title, string text,
-        Func<bool, Func<AppSettings, AppSettings>> setOn, Func<string, Func<AppSettings, AppSettings>> setTitle,
-        Func<string, Func<AppSettings, AppSettings>> setText)
-    {
-        Button sw = Kit.Switch(label, null, on, v => Set(setOn(v)));
-        to.Children.Add(sw);
-        if (!on)
-        {
-            return;
-        }
-        var previewTitle = new TextBlock
-        {
-            FontFamily = (System.Windows.Media.FontFamily)FindResource("HeadingFont"), FontWeight = System.Windows.FontWeights.SemiBold,
-            FontSize = 20, Foreground = Kit.Brush("SweepBaseBrush"), HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-        };
-        var previewText = new TextBlock
-        {
-            Style = (System.Windows.Style)FindResource("Muted"), FontSize = 11, HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
-        };
-        void Refresh()
-        {
-            (string t, string x) = LoadingScreenText.For(S.Launcher, starting, ConsoleHomeNames.Of(S.Launcher) ?? "your console home");
-            previewTitle.Text = Text.Spaced(t);
-            previewText.Text = x;
-        }
-        Refresh();
-        to.Children.Add(Kit.Row("Title",
-            Kit.Field(title, v => { Type(setTitle(v)); Refresh(); }, "Loading screen title", 260),
-            $"Empty = \u201c{LoadingScreenText.DefaultTitle}\u201d"));
-        to.Children.Add(Kit.Row("Text below",
-            Kit.Field(text, v => { Type(setText(v)); Refresh(); }, "Loading screen text", 260),
-            $"Empty = \u201c{(starting ? LoadingScreenText.DefaultStartText : LoadingScreenText.DefaultReturnText)}\u201d"));
-        var stack = new StackPanel { VerticalAlignment = System.Windows.VerticalAlignment.Center };
-        stack.Children.Add(previewTitle);
-        stack.Children.Add(new Border
-        {
-            Width = 120, Height = 2, CornerRadius = new System.Windows.CornerRadius(1), Background = Kit.Brush("AccentBrush"),
-            Margin = new System.Windows.Thickness(0, 10, 0, 6),
-        });
-        stack.Children.Add(previewText);
-        to.Children.Add(new Border
-        {
-            Child = stack, Height = 120, Width = 360, HorizontalAlignment = System.Windows.HorizontalAlignment.Left,
-            Margin = new System.Windows.Thickness(150, 8, 0, 4), CornerRadius = new System.Windows.CornerRadius(6),
-            Background = Kit.Brush("BackgroundBrush"), BorderBrush = Kit.Brush("TrackBrush"), BorderThickness = new System.Windows.Thickness(1),
-        });
     }
 }

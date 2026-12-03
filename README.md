@@ -27,6 +27,7 @@ console home.
 - [Requirements](#requirements)
 - [Install](#install)
 - [First start](#first-start)
+- [Setting up ADB (Android / Google TV)](#setting-up-adb-android--google-tv)
 - [How it decides that the TV shows the PC](#how-it-decides-that-the-tv-shows-the-pc)
 - [Using it](#using-it)
 - [Settings](#settings)
@@ -45,7 +46,7 @@ console home.
 - For the TV to be noticed automatically, one of:
   - an **Android / Google TV** (TCL, Sony, Philips, Hisense, Xiaomi, Chromecast with Google TV…) with network
     debugging on, and Google's [platform-tools](https://developer.android.com/tools/releases/platform-tools)
-    (`adb.exe`) — the most complete option;
+    (`adb.exe`) — the most complete option, see [Setting up ADB](#setting-up-adb-android--google-tv);
   - a **Roku TV**;
   - an **LG webOS** TV (experimental);
   - any TV through a **Pulse-Eight USB-CEC adapter** and [libCEC](https://github.com/Pulse-Eight/libcec) (experimental);
@@ -76,6 +77,57 @@ A short setup opens. Every step can be skipped, or the whole setup postponed (tr
 2. **Sound** — the TV's sound output, and your desk's.
 3. **Console home** — Playnite, Steam Big Picture, another launcher, or none.
 4. **Done** — start with Windows (recommended).
+
+## Setting up ADB (Android / Google TV)
+
+ADB (Android Debug Bridge) is Google's tool for talking to Android devices over the network. PlayBridge uses it to ask
+the TV which input it shows, and to wake the TV and switch it to the PC. It takes about five minutes, once.
+
+**1. Turn on developer options on the TV**
+
+1. On the TV: **Settings → System → About** (on some TVs **Settings → Device preferences → About**).
+2. Select **Android TV OS build** (or **Build**) seven times. The TV says "You are now a developer".
+
+**2. Allow ADB over the network**
+
+1. Go back to **Settings → System → Developer options** (or **Device preferences → Developer options**).
+2. Turn on **USB debugging**.
+3. If there is a separate **Network debugging**, **ADB over network** or **Wireless debugging** switch, turn it on too.
+   (Most TVs allow network ADB with USB debugging alone.)
+
+**3. Give the TV a fixed address**
+
+In your router, reserve the TV's IP address ("DHCP reservation" or "static lease"), or note its network name. The
+TV's address is in **Settings → Network & Internet → (your network)**.
+
+**4. Get ADB on the PC**
+
+1. Download Google's [SDK Platform-Tools for Windows](https://developer.android.com/tools/releases/platform-tools).
+2. Unzip it to a folder that stays, for example `C:\platform-tools\`. No install is needed.
+
+**5. Connect PlayBridge**
+
+1. Settings → **TV** → TV detection: choose **Android / Google TV (ADB)**.
+2. Enter the TV's name or address.
+3. Next to **ADB (adb.exe)**, press **Find**, or **Browse…** to the `adb.exe` you unzipped.
+4. Press **Test now**. The TV asks **Allow USB debugging?**: tick **Always allow from this computer** and choose
+   **Allow** (with the TV remote). Press **Test now** again: it should say the TV answers.
+5. Press **Learn PC input…** and follow the two steps (TV on the PC, then on another input). Now only the PC's input
+   counts.
+6. Optional: **Wake the TV with the controller** → press **Find** while the TV is on, and turn on **Xbox / PS button
+   wakes the TV**. In the TV's settings, turn on **network standby** / **Wake on LAN** so it can be woken.
+
+**If it doesn't work**
+
+- *"ADB couldn't ask it"*: the TV hasn't allowed this PC yet (step 5.4), or network debugging is off. Some TVs turn
+  it off after an update: check step 2 again.
+- *The "Allow" question never shows*: on the TV, Developer options → **Revoke USB debugging authorizations**, then
+  press Test now again.
+- *Works, then stops after the TV sleeps*: turn on network standby / quick start in the TV's settings.
+- To take the permission back at any time: Developer options → **Revoke USB debugging authorizations**.
+
+What ADB allows on the TV, and why that's safe here: see [Security and privacy](#security-and-privacy). Other TV
+brands: [TV setup guide](docs/tv-setup.md).
 
 ## How it decides that the TV shows the PC
 
@@ -110,18 +162,21 @@ What happens on each of those (and on the Xbox / PS button) is yours to choose i
 
 ## Settings
 
-Tray icon → **Settings…** (or start the program a second time). Changes are saved as you go.
+Double-click the tray icon (or tray menu → **Settings…**, or start the program a second time). Changes are saved as
+you go. The window can be resized and maximised. **Search** (Ctrl+F) finds any setting on any page, even with a typo,
+and points at it.
 
 | Page | What |
 |---|---|
-| **TV** | The TV screen, the main desk screen, how the TV is detected, waking the TV, and display options while TV mode is on: the TV as main display (for games that always open there), desk screens off, HDR on. |
+| **General** | Start with Windows, notifications, update check (off by default), language, hotkeys, the setup, undo all changes. |
+| **Games** | Game folders (Steam, Epic, GOG, Ubisoft, Xbox found automatically, plus your own), **full resolution on the TV** (ask for each game / always / never) and per-program options: type (game, game launcher, desk program), sound stays put, keep its resolution. |
+| **TV** | Display options while TV mode is on (the TV as main display, desk screens off, HDR on), the TV screen, the desk screen, how the TV is detected, waking the TV with the controller. |
 | **Sound** | Sound follows the windows, per program; the TV and desk outputs; the method (Windows' own per-app setting or NirSoft svcl). |
-| **Games** | Game folders (Steam, Epic, GOG, Ubisoft, Xbox found automatically, plus your own), per-program options (stays at the desk, game launcher, sound stays, no full resolution) and **full resolution on the TV** (off / ask for each game / automatic). |
-| **Console home** | Playnite, Steam Big Picture or another launcher, and the loading screens (texts you can change). |
+| **Console home** | Playnite, Steam Big Picture or another launcher. |
 | **Actions** | What the TV switching, the TV turning off and the Xbox / PS button do. |
 | **Controller** | Connected controllers, the PS button, keep the TV game active. |
-| **Appearance** | 10 colors, one color or one per action, notification size (up to 2× for the couch), 10 tray icons. |
-| **General** | Start with Windows, notifications, language, update check (off by default), hotkeys, diagnostics, export / import settings, bug-report file, undo all changes. |
+| **Appearance** | 10 colors, one color or one per action, notification size (up to 2× for the couch), position (8 spots) and screen, 10 tray icons, and the loading screens on the TV (texts you can change). |
+| **Report a bug** | A bug-report file and a pre-filled GitHub form, the log, the self-test, export / import settings. |
 
 <p>
   <img src="docs/images/settings-games.png" width="420" alt="Settings, Games page with per-program options">
@@ -161,7 +216,7 @@ launcher* (Settings → Games) and the app closes it after the game, so you land
 
 ## Troubleshooting
 
-1. **Settings → TV → Test now** and **Settings → General → Run self-test** say what works and what doesn't.
+1. **Settings → TV → Test now** and **Settings → Report a bug → Run the self-test** say what works and what doesn't.
 2. The log: tray menu → **Open log** (`%APPDATA%\PlayBridge\logs\bridge.log`). It records decisions and
    program names, never what you type or window titles.
 
@@ -174,7 +229,7 @@ launcher* (Settings → Games) and the app closes it after the game, so you land
 | The Xbox button doesn't wake the TV | The TV must stay reachable in standby: *network standby*, *Wake on LAN* or *Quick Start+*; then **Find** on Settings → TV. |
 | The controller stops working in the TV game when you click at the desk | Settings → Controller → **Keep the TV game active** (most games accept it; a few don't). |
 
-Reporting a bug: Settings → General → **Save a bug report file…** and attach it to a
+Reporting a bug: Settings → **Report a bug** → **Save a bug report file…** and attach it to a
 [new issue](https://github.com/jwlei/pc-tv-console-bridge/issues/new/choose).
 
 ## Uninstall

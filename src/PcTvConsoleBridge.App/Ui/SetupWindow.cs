@@ -226,7 +226,7 @@ internal sealed class SetupWindow : Window
         p.Children.Add(_kit.Card("Good to have ready", null,
             _kit.Muted("• The TV connected over HDMI as an extended screen (not mirrored).", 12),
             _kit.Muted("• For automatic detection on an Android/Google TV: network debugging turned on (Settings → System → Developer options), " +
-                       "and Android platform-tools (adb.exe) unzipped somewhere.", 12),
+                       "and Google's platform-tools (ADB) unzipped somewhere. The ADB setup guide in Settings → TV shows each step.", 12),
             _kit.Muted("• The TV's name or IP address on your network (a fixed address is best).", 12)));
         return p;
     }

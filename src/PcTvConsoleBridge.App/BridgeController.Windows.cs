@@ -15,7 +15,7 @@ namespace PcTvConsoleBridge.App;
 /// windows, keeping the TV game active, and the "move this window" hotkey.</summary>
 internal sealed partial class BridgeController
 {
-    private static readonly TimeSpan SplashTimeout = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan SplashTimeout = TimeSpan.FromSeconds(30);
     private static readonly int[] NewWindowChecksMs = [300, 2000, 5000];   // programs reposition themselves while starting
 
     private readonly HashSet<nint> _movedByHand = [];

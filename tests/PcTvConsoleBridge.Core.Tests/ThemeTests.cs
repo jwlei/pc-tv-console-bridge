@@ -86,6 +86,30 @@ public class ThemeTests
 
 public class NotificationSizeTests
 {
+    [Theory]
+    [InlineData(NotificationPosition.TopLeft, 108, 58)]
+    [InlineData(NotificationPosition.Top, 1010, 58)]
+    [InlineData(NotificationPosition.TopRight, 1912, 58)]
+    [InlineData(NotificationPosition.Left, 108, 500)]
+    [InlineData(NotificationPosition.Right, 1912, 500)]
+    [InlineData(NotificationPosition.BottomLeft, 108, 942)]
+    [InlineData(NotificationPosition.Bottom, 1010, 942)]
+    [InlineData(NotificationPosition.BottomRight, 1912, 942)]
+    public void Notifications_sit_in_the_chosen_spot_inside_the_work_area(NotificationPosition p, int x, int y)
+    {
+        // Work area 100,50 .. 2100,1050; notification 180×100; 8 px from the edges.
+        Assert.Equal((x, y), NotificationPlacement.Place(p, new Geometry.ScreenRect(100, 50, 2100, 1050), 180, 100, 8));
+    }
+
+    [Fact]
+    public void Default_spot_is_bottom_right_of_the_desk_screen()
+    {
+        var a = new AppearanceSettings();
+        Assert.Equal(NotificationPosition.BottomRight, a.NotificationPosition);
+        Assert.Equal("", a.NotificationScreen);
+        Assert.Equal(8, Enum.GetValues<NotificationPosition>().Length);
+    }
+
     [Fact]
     public void Sizes_grow_and_unknown_values_are_rejected()
     {

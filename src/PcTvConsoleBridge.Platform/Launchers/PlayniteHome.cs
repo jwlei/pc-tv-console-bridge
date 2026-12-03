@@ -50,6 +50,44 @@ public sealed class PlayniteHome(PlayniteSettings settings, Action<string> log) 
 
     public bool IsRunning() => SafeProcess.IsRunning(PlayniteRules.FullscreenExe);
 
+    /// <summary>
+    /// Fullscreen running for a while without any visible window: usually an earlier Playnite stuck while closing (it
+    /// waits for a library import), and a new start waits for it.
+    /// </summary>
+    public string? StartProblem()
+    {
+        Process[] running = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(PlayniteRules.FullscreenExe));
+        try
+        {
+            var visible = new WindowReader().ReadAll(ScreenReader.Read())
+                .Where(w => w.ExeName == PlayniteRules.FullscreenExe && w.IsVisible && !w.IsCloaked)
+                .Select(w => w.ProcessId).ToHashSet();
+            foreach (Process p in running)
+            {
+                try
+                {
+                    if (!visible.Contains(p.Id) && DateTime.Now - p.StartTime > TimeSpan.FromSeconds(40))
+                    {
+                        return "Playnite is still running without a window, probably stuck while closing. Close it in Task " +
+                               "Manager, then press the Xbox button.";
+                    }
+                }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+                {
+                    // exited meanwhile, or not ours to read
+                }
+            }
+            return null;
+        }
+        finally
+        {
+            foreach (Process p in running)
+            {
+                p.Dispose();
+            }
+        }
+    }
+
     public Task<bool> OpenAsync(int tvScreenIndex, CancellationToken cancel)
     {
         bool starting = !IsRunning();

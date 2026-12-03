@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thanks! Please attach the bug-report file: Settings → General → **Save a bug report file…**
+        Thanks! Please attach the bug-report file: Settings → Report a bug → **Save a bug report file…**
         (or `PlayBridge.exe --bug-report report.zip`). It has personal details removed; have a look before you attach it.
         Security problems: please report them privately (see SECURITY.md), not here.
   - type: textarea

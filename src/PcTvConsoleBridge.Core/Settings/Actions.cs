@@ -97,19 +97,19 @@ public sealed record TriggerInfo(ActionTrigger Trigger, string Title, string Des
     public static readonly IReadOnlyList<TriggerInfo> All =
     [
         new(ActionTrigger.TvSwitchedToPc, "TV switches to the PC",
-            "The TV starts showing the PC (with ping-only or HDMI-CEC detection: the TV turns on).",
+            "The TV starts showing the PC. With ping-only or HDMI-CEC detection: the TV turns on.",
             [TvDetection.AndroidTvAdb, TvDetection.Roku, TvDetection.LgWebOs, TvDetection.PingOnly, TvDetection.Cec]),
         new(ActionTrigger.TvLeftPc, "TV switches to another input",
-            "The TV is still on but shows something else (needs Android TV, Roku or LG detection).",
+            "The TV stays on but shows something else. Needs Android TV, Roku or LG detection.",
             [TvDetection.AndroidTvAdb, TvDetection.Roku, TvDetection.LgWebOs]),
         new(ActionTrigger.TvTurnedOff, "TV turns off",
-            "The TV turns off (stops answering).",
+            "The TV turns off or stops answering on the network.",
             [TvDetection.AndroidTvAdb, TvDetection.Roku, TvDetection.LgWebOs, TvDetection.PingOnly, TvDetection.Cec]),
-        new(ActionTrigger.XboxButton, "Xbox button",
-            "A short press of the Xbox (Guide) button, or the PS button on a PlayStation controller.",
+        new(ActionTrigger.XboxButton, "Xbox / PS button",
+            "A short press of the Xbox button, or the PS button on a PlayStation controller.",
             [.. Enum.GetValues<TvDetection>()]),
-        new(ActionTrigger.XboxButtonHeld, "Xbox button held",
-            "Holding the Xbox button for a second. While something is set here, short presses act when the button is released.",
+        new(ActionTrigger.XboxButtonHeld, "Xbox / PS button held",
+            "Holding the button for a second. While something is set here, a short press acts when you let go.",
             [.. Enum.GetValues<TvDetection>()]),
     ];
 
@@ -148,7 +148,8 @@ public sealed record ActionPlan(bool? SetTvMode, bool OpenHome, bool CloseHome, 
 /// <summary>The situation when a trigger happens.</summary>
 /// <param name="TvShowsPc">The TV is known to show the PC right now (detection says so).</param>
 public readonly record struct ActionContext(
-    bool TvModeOn, bool TvAnswers, bool ControllerConnected, bool GameRunning, bool GameOnTv, bool HomeConfigured, bool TvShowsPc = false)
+    bool TvModeOn, bool TvAnswers, bool ControllerConnected, bool GameRunning, bool GameOnTv, bool HomeConfigured, bool TvShowsPc = false,
+    bool TvInputKnown = false)
 {
     /// <summary>For TV switches, a game on the TV blocks the console home; for the Xbox button any running game does
     /// (the original script's rules).</summary>
@@ -160,9 +161,11 @@ public static class ActionPlanner
     public static ActionPlan Plan(ActionTrigger trigger, TriggerActions a, ActionContext c)
     {
         ArgumentNullException.ThrowIfNull(a);
-        if (TriggerChoices.IsXbox(trigger) && a.WakeTv && !c.TvShowsPc && !c.TvModeOn)
+        // Like a console: the button turns the TV on and onto the PC; "TV switches to the PC" does the rest. When the
+        // detection knows the TV's input, that decides (TV mode can still be on for a few seconds after the TV left the
+        // PC); otherwise TV mode being off is the best guess.
+        if (TriggerChoices.IsXbox(trigger) && a.WakeTv && !c.TvShowsPc && (c.TvInputKnown || !c.TvModeOn))
         {
-            // Like a console: the button turns the TV on and onto the PC; "TV switches to the PC" does the rest.
             return new ActionPlan(null, false, false, null, "waking the TV and switching it to the PC", WakeTv: true);
         }
         if (TriggerChoices.IsXbox(trigger) && a.OnlyWhenTvOn && !c.TvModeOn && !c.TvAnswers)

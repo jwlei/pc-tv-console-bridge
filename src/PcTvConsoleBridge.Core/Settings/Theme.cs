@@ -33,6 +33,51 @@ public sealed record AppearanceSettings
 
     /// <summary>How big notifications are (bigger = readable from further away).</summary>
     public NotificationSize NotificationSize { get; init; } = NotificationSize.Normal;
+
+    /// <summary>Where on the screen notifications appear (8 spots around the edge).</summary>
+    public NotificationPosition NotificationPosition { get; init; } = NotificationPosition.BottomRight;
+
+    /// <summary>Which screen shows notifications: "" = the desk screen, <see cref="NotificationPlacement.FollowMouse"/>
+    /// = the screen with the mouse, else a screen's hardware ID (falls back to the desk screen when it's not connected).</summary>
+    public string NotificationScreen { get; init; } = "";
+}
+
+/// <summary>The 8 spots around the screen's edge, in reading order (the middle is left out).</summary>
+public enum NotificationPosition
+{
+    TopLeft,
+    Top,
+    TopRight,
+    Left,
+    Right,
+    BottomLeft,
+    Bottom,
+    BottomRight,
+}
+
+public static class NotificationPlacement
+{
+    public const string FollowMouse = "mouse";
+
+    /// <summary>Top-left corner for a <paramref name="width"/>×<paramref name="height"/> notification in the work area,
+    /// <paramref name="margin"/> pixels from the edges it sits against.</summary>
+    public static (int X, int Y) Place(NotificationPosition position, Geometry.ScreenRect area, int width, int height, int margin)
+    {
+        int left = area.Left + margin, right = area.Right - width - margin;
+        int top = area.Top + margin, bottom = area.Bottom - height - margin;
+        int centerX = area.Left + (area.Width - width) / 2, centerY = area.Top + (area.Height - height) / 2;
+        return position switch
+        {
+            NotificationPosition.TopLeft => (left, top),
+            NotificationPosition.Top => (centerX, top),
+            NotificationPosition.TopRight => (right, top),
+            NotificationPosition.Left => (left, centerY),
+            NotificationPosition.Right => (right, centerY),
+            NotificationPosition.BottomLeft => (left, bottom),
+            NotificationPosition.Bottom => (centerX, bottom),
+            _ => (right, bottom),
+        };
+    }
 }
 
 public enum NotificationSize

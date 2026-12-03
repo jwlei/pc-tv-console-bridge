@@ -385,6 +385,10 @@ public static partial class SettingsValidator
         {
             errors.Add("Appearance: unknown notification size.");
         }
+        if (!Enum.IsDefined(s.Appearance.NotificationPosition))
+        {
+            errors.Add("Appearance: unknown notification position.");
+        }
         if (!TrayIcons.IsKnown(s.Appearance.TrayIcon))
         {
             errors.Add($"Appearance: \"{s.Appearance.TrayIcon}\" isn't one of the tray icons.");

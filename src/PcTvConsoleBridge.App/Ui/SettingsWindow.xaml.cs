@@ -7,8 +7,9 @@ using static PcTvConsoleBridge.Core.Localization;
 
 namespace PcTvConsoleBridge.App.Ui;
 
-/// <summary>One page of the settings window: its name, the setting prefixes whose problems it shows, and how to build it.</summary>
-internal sealed record SettingsPage(string Name, string[] ProblemPrefixes, Func<UIElement> Create);
+/// <summary>One page of the settings window: its name, the setting prefixes whose problems it shows, and how to build it.
+/// <paramref name="AtBottom"/> pages are listed apart, at the bottom of the page list (Report a bug).</summary>
+internal sealed record SettingsPage(string Name, string[] ProblemPrefixes, Func<UIElement> Create, bool AtBottom = false);
 
 /// <summary>
 /// The settings window in the loading-screen style. All pages edit one shared draft; valid changes are saved and
@@ -40,14 +41,24 @@ internal sealed partial class SettingsWindow : Window
         };
         Header.Text = Text.Spaced("Settings");
         CloseButton.Click += (_, _) => Close();
+        MinButton.Click += (_, _) => WindowState = WindowState.Minimized;
+        MaxButton.Click += (_, _) => ToggleMaximize();
+        StateChanged += (_, _) => ShowState();
         Closing += (_, _) => SaveNow();
         TitleBar.MouseLeftButtonDown += (_, e) =>
         {
-            if (e.ButtonState == MouseButtonState.Pressed)
+            if (e.ClickCount == 2)
+            {
+                ToggleMaximize();
+            }
+            else if (e.ButtonState == MouseButtonState.Pressed)
             {
                 DragMove();
             }
         };
+        SourceInitialized += (_, _) => MaximizedWindow.KeepInWorkArea(this);
+        SetUpSearch();
+        SearchHint.Text = Tr("Search settings") + "  (Ctrl+F)";
         KeyDown += (_, e) =>
         {
             if (e.Key == Key.Escape)
@@ -55,13 +66,34 @@ internal sealed partial class SettingsWindow : Window
                 Close();
             }
         };
-        Loaded += (_, _) => Scroll.MaxHeight = SystemParameters.WorkArea.Height * 0.85 - 90;
+        // Same size on every page; smaller only when the screen is.
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height * 0.92);
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width * 0.95);
         ShowPage(startPage);
+    }
+
+    private void ToggleMaximize() =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    /// <summary>Maximised: no shadow margin or rounded corners; the button shows "restore".</summary>
+    private void ShowState()
+    {
+        bool max = WindowState == WindowState.Maximized;
+        Frame.Margin = new Thickness(max ? 0 : 16);
+        Frame.CornerRadius = new CornerRadius(max ? 0 : 10);
+        MaxButton.Content = max ? "❐" : "□";
+        string name = max ? "Restore" : "Maximise";
+        MaxButton.ToolTip = Tr(name);
+        System.Windows.Automation.AutomationProperties.SetName(MaxButton, name);
     }
 
     /// <summary>Switches to a page (by name).</summary>
     public void ShowPage(string page)
     {
+        if (Searching)
+        {
+            SearchBox.Text = "";   // leaves search mode first
+        }
         SettingsPage p = _pages.FirstOrDefault(x => x.Name == page) ?? _pages[0];
         _current = p.Name;
         UIElement content = p.Create();
@@ -93,9 +125,11 @@ internal sealed partial class SettingsWindow : Window
     private void BuildNav()
     {
         Nav.Children.Clear();
+        NavBottom.Children.Clear();
         foreach (SettingsPage p in _pages)
         {
-            bool on = p.Name == _current;
+            bool on = p.Name == _current && !Searching;
+            int hits = HitCount(p);
             bool problem = _draft.ProblemsFor(p.ProblemPrefixes).Count > 0;
             var label = new Grid();
             label.Children.Add(new Border
@@ -107,15 +141,37 @@ internal sealed partial class SettingsWindow : Window
             });
             label.Children.Add(new TextBlock
             {
-                Text = Tr(p.Name) + (problem ? "  •" : ""),
+                Text = Tr(p.Name) + (problem ? "  •" : "") + (hits > 0 ? $"  ({hits})" : ""),
                 Style = (Style)FindResource("Body"),
+                FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal,
                 Margin = new Thickness(14, 0, 0, 0),
                 Foreground = on ? (Brush)FindResource("TextBrush") : (Brush)FindResource("MutedTextBrush"),
             });
             var b = new Button { Content = label, Style = (Style)FindResource("MenuRow"), HorizontalContentAlignment = HorizontalAlignment.Stretch };
             System.Windows.Automation.AutomationProperties.SetName(b, p.Name + (on ? ", selected" : "") + (problem ? ", has problems" : ""));
-            b.Click += (_, _) => ShowPage(p.Name);
-            Nav.Children.Add(b);
+            b.Click += (_, _) =>
+            {
+                if (Searching)
+                {
+                    OpenPageFromSearch(p.Name);
+                }
+                else
+                {
+                    ShowPage(p.Name);
+                }
+            };
+            if (p.AtBottom)
+            {
+                if (NavBottom.Children.Count == 0)
+                {
+                    NavBottom.Children.Add(new Border { Style = (Style)FindResource("Divider") });
+                }
+                NavBottom.Children.Add(b);
+            }
+            else
+            {
+                Nav.Children.Add(b);
+            }
         }
     }
 }

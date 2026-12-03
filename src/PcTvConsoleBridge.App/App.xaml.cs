@@ -151,7 +151,11 @@ public partial class App : Application
         _controller.Start();
         Languages.Load(_paths, _controller.Settings.General.Language);
         Theme.Apply(Resources, _controller.Settings.Appearance);
-        _tray = new TrayIcon(_controller.Settings.Appearance, ToggleMenu);
+        _tray = new TrayIcon(_controller.Settings.Appearance, ToggleMenu, () =>
+        {
+            _menu?.Close();
+            OpenSettings("General");
+        });
         _controller.Changed += (_, _) => _tray.Update(_controller.TvMode,
             $"PlayBridge\nTV mode: {(_controller.TvMode ? "on" : "off")}\n{_controller.Status}");
         _tray.Update(_controller.TvMode, "PlayBridge\n" + _controller.Status);
@@ -215,7 +219,7 @@ public partial class App : Application
                 int which = WaitHandle.WaitAny(handles);
                 if (which == 0)
                 {
-                    Dispatcher.BeginInvoke(() => OpenSettings("Actions"));
+                    Dispatcher.BeginInvoke(() => OpenSettings("General"));
                 }
                 else
                 {
@@ -338,8 +342,8 @@ public partial class App : Application
             new("Pause", c.TogglePause, c.PausedByHand, Hint: "Stop watching for now (e.g. while streaming)"),
             MenuEntry.Divider,
             new("Open log", () => SafeProcess.Start(System.IO.Path.Combine(Environment.SystemDirectory, "notepad.exe"), [logFile])),
-            new("Settings…", () => OpenSettings("TV"), Hint: "TV, sound, games, console home, actions…"),
-            new("Appearance…", () => OpenSettings("Appearance"), Hint: "Theme colors and tray icon"),
+            new("Settings…", () => OpenSettings("General"), Hint: "Or double-click the tray icon"),
+            new("Report a bug…", () => OpenSettings("Report a bug")),
             MenuEntry.Divider,
             new("Exit", ExitApp),
         ];
@@ -373,6 +377,7 @@ public partial class App : Application
         BridgeController c = _controller!;
         _settingsDraft = new SettingsDraft(c.Settings);
         _settingsWindow = new SettingsWindow(SettingsPages(_settingsDraft, page => _settingsWindow?.ShowPage(page)), page, _settingsDraft, c.ApplySettings);
+        _settingsWindow.Icon = TrayIcon.WindowIcon(c.Settings.Appearance);
         _settingsWindow.Closed += (_, _) =>
         {
             _settingsWindow = null;
@@ -382,19 +387,23 @@ public partial class App : Application
         _settingsWindow.Activate();
     }
 
-    /// <summary>All settings pages over one draft. Pages are created fresh when opened.</summary>
+    /// <summary>All settings pages over one draft, in the order shown (most used first). Pages are created fresh
+    /// when opened.</summary>
     private SettingsPage[] SettingsPages(SettingsDraft d, Action<string> go) =>
     [
+        new("General", ["Hotkeys:"], () => new Ui.Pages.GeneralPage(d, RunSetup, UndoAllAndExit)),
+        new("Games", ["Games:"], () => new Ui.Pages.GamesPage(d, () => _controller?.ForgetFullResolutionAnswers())),
         new("TV", ["TV:"], () => new Ui.Pages.TvPage(d)),
         new("Sound", ["Sound:"], () => new Ui.Pages.SoundPage(d)),
-        new("Games", ["Games:"], () => new Ui.Pages.GamesPage(d, () => _controller?.ForgetFullResolutionAnswers())),
         new("Console home", ["Launcher:"], () => new Ui.Pages.ConsoleHomePage(d)),
         new("Actions", ["Actions:"], () => new ActionsPage(d.Current.Actions, d.Current.Tv.Detection, HomeName(d.Current),
             a => d.Update(s => s with { Actions = a }))),
         new("Controller", [], () => new Ui.Pages.ControllerPage(d, () => go("Actions"))),
-        new("Appearance", ["Appearance:"], () => new AppearancePage(d.Current.Appearance, a => d.Update(s => s with { Appearance = a }),
-            a => Notify("Test notification", "This is how notifications look with your theme.", NotifyKind.Info, a, force: true))),
-        new("General", ["Hotkeys:"], () => new Ui.Pages.GeneralPage(d, _paths!, RunSetup, UndoAllAndExit, new Ui.Pages.SupportCallbacks(
+        new("Appearance", ["Appearance:"], () => Ui.Pages.LoadingScreensPage.WithAppearance(
+            new AppearancePage(d.Current.Appearance, a => d.Update(s => s with { Appearance = a }),
+                a => Notify("Test notification", "This is how notifications look with your theme.", NotifyKind.Info, a, force: true)),
+            new Ui.Pages.LoadingScreensPage(d))),
+        new("Report a bug", [], () => new Ui.Pages.ReportBugPage(d, _paths!, new Ui.Pages.SupportCallbacks(
             path => SupportTools.Export(_paths!, path),
             path =>
             {
@@ -406,7 +415,7 @@ public partial class App : Application
                 }
                 return message;
             },
-            path => Task.Run(() => SupportTools.SaveBugReport(_paths!, d.Current, path))))),
+            path => Task.Run(() => SupportTools.SaveBugReport(_paths!, d.Current, path)))), AtBottom: true),
     ];
 
     private static string? HomeName(AppSettings s) => Core.Launchers.ConsoleHomeNames.Of(s.Launcher);
@@ -421,6 +430,10 @@ public partial class App : Application
         }
         Theme.Apply(Resources, s.Appearance);
         _tray?.Apply(s.Appearance);
+        if (_settingsWindow is not null)
+        {
+            _settingsWindow.Icon = TrayIcon.WindowIcon(s.Appearance);
+        }
         _hotkeys?.Dispose();
         RegisterHotkeys();
     }
@@ -456,6 +469,7 @@ public partial class App : Application
                     Notify("Setup postponed", "Start it whenever you like: tray icon → Set up…, or Settings → General.", NotifyKind.Info);
                 }
             });
+        _setup.Icon = TrayIcon.WindowIcon(c.Settings.Appearance);
         _setup.Closed += (_, _) => _setup = null;
         _setup.Show();
         _setup.Activate();
@@ -470,9 +484,26 @@ public partial class App : Application
             return;
         }
         AppearanceSettings a = appearance ?? _controller?.Settings.Appearance ?? new AppearanceSettings();
-        ScreenLayout layout = ScreenReader.Read().ToLayout(_controller?.Settings.Tv.ScreenId ?? "", _controller?.DeskMainScreenId);
-        ScreenRect area = layout.DeskMain?.WorkArea ?? WindowPlacement.WorkAreaAt(0, 0);
-        _toast.ShowMessage(Core.Localization.Tr(title), Core.Localization.Tr(body), Theme.ToMedia(ThemePalette.For(a, kind).Hex), area, NotificationSizes.Scale(a.NotificationSize));
+        _toast.ShowMessage(Core.Localization.Tr(title), Core.Localization.Tr(body), Theme.ToMedia(ThemePalette.For(a, kind).Hex),
+            () => NotificationArea(a), NotificationSizes.Scale(a.NotificationSize), a.NotificationPosition);
+    }
+
+    /// <summary>The work area notifications go on: the chosen screen, the one with the mouse, or the desk screen.</summary>
+    private ScreenRect NotificationArea(AppearanceSettings a)
+    {
+        ScreenSnapshot screens = ScreenReader.Read();
+        if (a.NotificationScreen == NotificationPlacement.FollowMouse)
+        {
+            (int x, int y) = WindowPlacement.Cursor();
+            return WindowPlacement.WorkAreaAt(x, y);
+        }
+        if (a.NotificationScreen.Length > 0 && screens.Screens.FirstOrDefault(s =>
+                string.Equals(s.Screen.HardwareId, a.NotificationScreen, StringComparison.OrdinalIgnoreCase)) is { } chosen)
+        {
+            return chosen.Screen.WorkArea;
+        }
+        ScreenLayout layout = screens.ToLayout(_controller?.Settings.Tv.ScreenId ?? "", _controller?.DeskMainScreenId);
+        return layout.DeskMain?.WorkArea ?? WindowPlacement.WorkAreaAt(0, 0);
     }
 
     /// <summary>Settings → General → "Undo all changes": stop everything, take the changes back, show what was done,

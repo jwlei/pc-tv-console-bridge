@@ -48,6 +48,36 @@ public static partial class AndroidTvInputs
         return "content://android.media.tv/passthrough/" + Uri.EscapeDataString(inputId);
     }
 
+    /// <summary>
+    /// The HDMI port (1-4) of an input from "dumpsys tv_input" ("id=15, type=9, … hdmi_port=1" for …/HW15), for the
+    /// TV's HDMI input keys. They work where the standard link doesn't: the link needs the TV's own live-TV app, which
+    /// some TVs don't have or users disable (e.g. with another launcher).
+    /// </summary>
+    public static int? HdmiPort(string? dumpsys, string? inputId)
+    {
+        if (string.IsNullOrEmpty(dumpsys) || HardwareNumber().Match(inputId ?? "") is not { Success: true } hw)
+        {
+            return null;
+        }
+        foreach (Match m in HardwareInfo().Matches(dumpsys))
+        {
+            if (m.Groups[1].Value == hw.Groups[1].Value)
+            {
+                return int.TryParse(m.Groups[2].Value, CultureInfo.InvariantCulture, out int port) && port is >= 1 and <= 4 ? port : null;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>Android's key for an HDMI input (KEYCODE_TV_INPUT_HDMI_1 … _4).</summary>
+    public static string HdmiKey(int port) => "KEYCODE_TV_INPUT_HDMI_" + port.ToString(CultureInfo.InvariantCulture);
+
+    [GeneratedRegex(@"/HW(\d+)$", RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex HardwareNumber();
+
+    [GeneratedRegex(@"\bid=(\d+),[^}\n]*?\bhdmi_port=(\d+)", RegexOptions.CultureInvariant, 1000)]
+    private static partial Regex HardwareInfo();
+
     [GeneratedRegex(@"\b[A-Za-z][\w.]*/[\w.$]+/HW\d+\b", RegexOptions.CultureInvariant, 1000)]
     private static partial Regex InputIdPattern();
 

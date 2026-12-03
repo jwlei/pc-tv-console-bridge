@@ -27,14 +27,16 @@ internal static class UiSnapshots
         AppPaths paths = AppPaths.ForCurrentUser();
         SettingsPage[] pages =
         [
+            new("General", ["Hotkeys:"], () => new GeneralPage(draft, () => { }, (_, _) => { })),
+            new("Games", ["Games:"], () => new GamesPage(draft)),
             new("TV", ["TV:"], () => new TvPage(draft)),
             new("Sound", ["Sound:"], () => new SoundPage(draft)),
-            new("Games", ["Games:"], () => new GamesPage(draft)),
             new("Console home", ["Launcher:"], () => new ConsoleHomePage(draft)),
             new("Actions", ["Actions:"], () => new ActionsPage(sample.Actions, sample.Tv.Detection, "Playnite", _ => { })),
             new("Controller", [], () => new ControllerPage(draft, () => { })),
-            new("Appearance", ["Appearance:"], () => new AppearancePage(sample.Appearance, _ => { }, _ => { })),
-            new("General", ["Hotkeys:"], () => new GeneralPage(draft, paths, () => { }, (_, _) => { })),
+            new("Appearance", ["Appearance:"], () => LoadingScreensPage.WithAppearance(
+                new AppearancePage(sample.Appearance, _ => { }, _ => { }), new LoadingScreensPage(draft))),
+            new("Report a bug", [], () => new ReportBugPage(draft, paths, new SupportCallbacks(_ => "", _ => "", _ => Task.FromResult(""))), AtBottom: true),
         ];
         foreach (SettingsPage p in pages)
         {
@@ -43,6 +45,13 @@ internal static class UiSnapshots
             Render(Detach(w), 1100, System.IO.Path.Combine(folder, "settings-" + p.Name.ToLowerInvariant().Replace(' ', '-') + ".png"));
             w.Close();
         }
+
+        // Searching: settings from every page that match "notifcation" (with a typo).
+        var search = new SettingsWindow(pages, "TV", draft, _ => true);
+        search.SearchBox.Text = "notifcation";
+        search.Scroll.VerticalScrollBarVisibility = System.Windows.Controls.ScrollBarVisibility.Disabled;
+        Render(Detach(search), 1100, System.IO.Path.Combine(folder, "settings-search.png"));
+        search.Close();
 
         // The other console homes.
         foreach ((string name, LauncherSettings launcher) in new[]
@@ -87,8 +96,8 @@ internal static class UiSnapshots
             new("Pause", () => { }, false, Hint: "Stop watching for now (e.g. while streaming)"),
             MenuEntry.Divider,
             new("Open log", () => { }),
-            new("Settings…", () => { }, Hint: "TV, sound, games, console home, actions…"),
-            new("Appearance…", () => { }, Hint: "Theme colors and tray icon"),
+            new("Settings…", () => { }, Hint: "Or double-click the tray icon"),
+            new("Report a bug…", () => { }),
             MenuEntry.Divider,
             new("Exit", () => { }),
         ]);

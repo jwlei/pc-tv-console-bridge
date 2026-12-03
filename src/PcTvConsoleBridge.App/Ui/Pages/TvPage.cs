@@ -18,15 +18,34 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
         ScreenSnapshot screens = ScreenReader.Read();
         TvSettings tv = S.Tv;
 
+        var display = new StackPanel();
+        display.Children.Add(Kit.Switch("Make the TV the main display",
+            "For games that always open on the main display (many older and Unity games). The taskbar moves to the TV meanwhile.",
+            tv.TvMainDisplay, v => Set(x => x with { Tv = x.Tv with { TvMainDisplay = v } })));
+        display.Children.Add(Kit.Switch("Turn off the desk screens",
+            tv.Detection == TvDetection.Manual
+                ? "Needs automatic TV detection (below), so the screens come back on when the TV leaves the PC."
+                : "Only the TV stays on, like a console.",
+            tv.DeskScreensOff, v => Set(x => x with { Tv = x.Tv with { DeskScreensOff = v } })));
+        display.Children.Add(Kit.Switch("Turn on HDR on the TV",
+            "If the TV supports HDR.",
+            tv.HdrInTvMode, v => Set(x => x with { Tv = x.Tv with { HdrInTvMode = v } })));
+        Root.Children.Add(Kit.Card("While TV mode is on",
+            "Temporary: your own display layout comes back when TV mode turns off, when PlayBridge exits, and after a crash.", display));
+
         // TV screen
         var tvChoices = screens.Screens.Select(s => (s.Screen.HardwareId, ScreenLabel(s), true)).ToList();
+        if (tv.ScreenId.Length == 0)
+        {
+            tvChoices.Insert(0, ("", "Choose the TV's screen", false));
+        }
         UIElement tvScreen = tvChoices.Count == 0
             ? Kit.Muted("No screens found.")
-            : Kit.Choices(tvChoices, tv.ScreenId, id => Set(x => x with { Tv = x.Tv with { ScreenId = id } }), "TV screen");
+            : Kit.Dropdown(tvChoices, tv.ScreenId, id => Set(x => x with { Tv = x.Tv with { ScreenId = id } }), "TV screen", 420);
         var identify = Kit.SmallButton("Identify screens", () => IdentifyWindow.ShowAll(screens));
         identify.HorizontalAlignment = HorizontalAlignment.Left;
         identify.Margin = new Thickness(0, 6, 0, 0);
-        var tvCard = Kit.Card("TV screen", "Which screen is the TV. Screens are recognised by their hardware ID, so this stays right when Windows renumbers them.",
+        var tvCard = Kit.Card("TV screen", "Which screen is the TV. Recognised by its hardware ID, so it stays right when Windows renumbers screens.",
             tvScreen, identify);
         if (tv.ScreenId.Length > 0 && screens.IndexOf(tv.ScreenId) < 0)
         {
@@ -38,44 +57,55 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
         var deskChoices = new List<(string, string, bool)> { ("", "Windows' main display", true) };
         deskChoices.AddRange(screens.Screens.Where(s => !s.Screen.HardwareId.Equals(tv.ScreenId, StringComparison.OrdinalIgnoreCase))
             .Select(s => (s.Screen.HardwareId, ScreenLabel(s), true)));
-        Root.Children.Add(Kit.Card("Main desk screen", "Where windows go back to when they leave the TV (unless they remember a spot).",
-            Kit.Choices(deskChoices, S.Desk.MainScreenId, id => Set(x => x with { Desk = x.Desk with { MainScreenId = id } }), "Main desk screen")));
+        Root.Children.Add(Kit.Card("Desk screen", "Where windows go when they leave the TV, unless they remember their own place.",
+            Kit.Dropdown(deskChoices, S.Desk.MainScreenId, id => Set(x => x with { Desk = x.Desk with { MainScreenId = id } }), "Desk screen", 420)));
 
         // Detection
         var detection = new StackPanel();
-        detection.Children.Add(Kit.Choices(
+        detection.Children.Add(Kit.Group("Method", first: true));
+        detection.Children.Add(Kit.Dropdown(
             [
                 (TvDetection.AndroidTvAdb, "Android / Google TV (ADB)", true), (TvDetection.Roku, "Roku TV", true),
                 (TvDetection.LgWebOs, "LG webOS (experimental)", true), (TvDetection.Cec, "HDMI-CEC adapter (experimental)", true),
                 (TvDetection.PingOnly, "Ping only", true), (TvDetection.Manual, "Manual", true),
             ],
-            tv.Detection, d => Set(x => x with { Tv = x.Tv with { Detection = d } }), "Detection"));
+            tv.Detection, d => Set(x => x with { Tv = x.Tv with { Detection = d } }), "TV detection", 420));
         detection.Children.Add(Kit.Muted(tv.Detection switch
         {
-            TvDetection.AndroidTvAdb => "Best: the TV says over the network which input it shows. Needs network debugging on the TV " +
-                                        "(Settings → System → Developer options) and adb.exe (Android platform-tools).",
-            TvDetection.PingOnly => "For TVs without ADB: the TV answering on the network counts as \"showing the PC\" (it can't see inputs).",
-            TvDetection.Roku => "Roku TVs say over the network which input is in front. On the TV: Settings → System → Advanced system " +
-                                "settings → Control by mobile apps → Network access: Default or Permissive.",
-            TvDetection.LgWebOs => "LG webOS TVs say over the network which input is in front. The TV asks once to allow the app. " +
-                                   "Not yet tried on a real LG TV: please report how it works.",
-            TvDetection.Cec => "With a Pulse-Eight USB-CEC adapter and libCEC's cec-client: the TV being on counts as \"showing the PC\". " +
-                               "Not yet tried on real hardware: please report how it works.",
-            _ => "The app never switches by itself: use the hotkey, the tray menu or the Xbox button.",
-        }, 11, new Thickness(0, 0, 0, 4)));
+            TvDetection.AndroidTvAdb => "The TV tells over the network which input it shows. Needs network debugging on the TV " +
+                                        "(Developer options) and ADB from Google's platform-tools.",
+            TvDetection.PingOnly => "The TV answering on the network counts as showing the PC. It can't tell inputs apart.",
+            TvDetection.Roku => "The TV tells over the network which input it shows. On the TV: Settings → System → Advanced system " +
+                                "settings → Control by mobile apps → Network access: Default.",
+            TvDetection.LgWebOs => "The TV tells over the network which input it shows; it asks once to allow PlayBridge. Not yet tried " +
+                                   "on a real LG TV: please report how it works.",
+            TvDetection.Cec => "Needs a Pulse-Eight USB-CEC adapter and libCEC. The TV being on counts as showing the PC. Not yet tried " +
+                               "on real hardware: please report how it works.",
+            _ => "TV mode only switches with the hotkey, the tray menu or the Xbox button.",
+        }, 11, new Thickness(0, 4, 0, 4)));
+        if (tv.Detection == TvDetection.AndroidTvAdb)
+        {
+            var guide = Kit.SmallButton("ADB setup guide", Guides.OpenAdb);
+            guide.HorizontalAlignment = HorizontalAlignment.Left;
+            guide.Margin = new Thickness(0, 2, 0, 4);
+            guide.ToolTip = "Step by step, in the README on GitHub";
+            detection.Children.Add(guide);
+        }
         if (tv.Detection is not (TvDetection.Manual or TvDetection.Cec))
         {
+            detection.Children.Add(Kit.Group("Address"));
             detection.Children.Add(Kit.Row("TV name or address",
                 Kit.Field(tv.Host, v => Type(x => x with { Tv = x.Tv with { Host = v } }), "TV name or address"),
-                "Its network name (e.g. living-room-tv) or IP address. A fixed address (DHCP reservation) is most reliable."));
+                "Its network name (e.g. living-room-tv) or IP address. Give it a fixed address in your router for best results."));
             detection.Children.Add(Kit.Row("Fallback address",
                 Kit.Field(tv.FallbackIp, v => Type(x => x with { Tv = x.Tv with { FallbackIp = v } }), "Fallback address"),
-                "Optional: used when the name can't be found."));
+                "Optional. Used when the name can't be found."));
         }
         if (tv.Detection == TvDetection.AndroidTvAdb)
         {
-            TextBox adb = Kit.Field(tv.AdbPath, v => Type(x => x with { Tv = x.Tv with { AdbPath = v } }), "adb.exe");
-            detection.Children.Add(Kit.Row("adb.exe", UiKit.FieldWithButtons(adb,
+            TextBox adb = Kit.Field(tv.AdbPath, v => Type(x => x with { Tv = x.Tv with { AdbPath = v } }), "ADB program (adb.exe)");
+            detection.Children.Add(Kit.Group("ADB"));
+            detection.Children.Add(Kit.Row("ADB (adb.exe)", UiKit.FieldWithButtons(adb,
                 Kit.SmallButton("Find", () =>
                 {
                     if (AdbTools.FindAdb() is string found)
@@ -84,7 +114,7 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
                     }
                     else
                     {
-                        MessageBox.Show(Window.GetWindow(this), "adb.exe wasn't found. Download Android platform-tools, unzip them, then use Browse.",
+                        MessageBox.Show(Window.GetWindow(this), "ADB (adb.exe) wasn't found. Download Google's platform-tools, unzip them, then use Browse. The ADB setup guide shows each step.",
                             "PlayBridge");
                     }
                 }),
@@ -100,8 +130,8 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
                     v => Type(x => x with { Tv = x.Tv with { AdbPort = ParseInt(v, 0) } }), "ADB port", 100)));
 
             string learned = tv.AdbInputSetting.Length > 0
-                ? $"\"{tv.AdbInputSetting}\" = {tv.PcInputId}" + (tv.AdbViewerActivity.Length > 0 ? $", viewer {tv.AdbViewerActivity}" : "")
-                : tv.AdbViewerActivity.Length > 0 ? $"viewer {tv.AdbViewerActivity} (any input counts)" : "not learned yet: any input counts as the PC";
+                ? $"Learned: \"{tv.AdbInputSetting}\" = {tv.PcInputId}" + (tv.AdbViewerActivity.Length > 0 ? $", viewer {tv.AdbViewerActivity}" : "")
+                : tv.AdbViewerActivity.Length > 0 ? $"Learned: viewer {tv.AdbViewerActivity} (any input counts)" : "Not learned yet: every HDMI input counts as the PC.";
             var learnRow = new StackPanel();
             learnRow.Children.Add(Kit.Body(learned));
             var learn = Kit.SmallButton("Learn PC input…", () =>
@@ -115,10 +145,9 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
             learn.HorizontalAlignment = HorizontalAlignment.Left;
             learn.Margin = new Thickness(0, 6, 0, 0);
             learnRow.Children.Add(learn);
-            detection.Children.Add(Kit.Row("PC input", learnRow, "Shows the TV which input is the PC, so other inputs don't count."));
-            detection.Children.Add(Kit.Switch("Stop adb when the app exits",
-                "adb keeps a small background service running (on this PC only, port 5037). Turn off if you use other Android tools " +
-                "and want it kept; they start it again when needed anyway.",
+            detection.Children.Add(Kit.Row("PC input", learnRow, "Teaches PlayBridge which input is the PC, so other inputs don't count."));
+            detection.Children.Add(Kit.Switch("Stop ADB when PlayBridge exits",
+                "ADB leaves a small helper running on this PC. Turn this off if you use other Android tools.",
                 tv.StopAdbOnExit, v => Set(x => x with { Tv = x.Tv with { StopAdbOnExit = v } })));
         }
         if (tv.Detection is TvDetection.Roku or TvDetection.LgWebOs)
@@ -153,12 +182,14 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
             read.Margin = new Thickness(0, 6, 0, 0);
             inputRow.Children.Add(read);
             inputRow.Children.Add(status);
+            detection.Children.Add(Kit.Group("PC input"));
             detection.Children.Add(Kit.Row("PC input", inputRow,
                 (lg ? "e.g. com.webos.app.hdmi1" : "e.g. tvinput.hdmi1") + ". Switch the TV to the PC, then press the button. Empty = any HDMI input counts."));
         }
         if (tv.Detection == TvDetection.Cec)
         {
             TextBox cec = Kit.Field(tv.CecClientPath, v => Type(x => x with { Tv = x.Tv with { CecClientPath = v } }), "cec-client.exe");
+            detection.Children.Add(Kit.Group("Adapter"));
             detection.Children.Add(Kit.Row("cec-client.exe", UiKit.FieldWithButtons(cec, Kit.SmallButton("Browse…", () =>
             {
                 if (UiKit.PickExe("Choose cec-client.exe", tv.CecClientPath) is string picked)
@@ -169,10 +200,11 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
         }
         if (tv.Detection != TvDetection.Manual)
         {
+            detection.Children.Add(Kit.Group("Timing and test"));
             detection.Children.Add(Kit.Row("TV mode off after",
                 Kit.Field(tv.OffDelaySeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),
                     v => Type(x => x with { Tv = x.Tv with { OffDelaySeconds = ParseInt(v, -1) } }), "Seconds before TV mode turns off", 100),
-                "Seconds the TV must be away from the PC (or off) first."));
+                "Seconds the TV must be off or on another input before TV mode turns off."));
             var resultText = Kit.Body(_testResult);
             var test = Kit.SmallButton("Test now", async () =>
             {
@@ -185,28 +217,12 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
             detection.Children.Add(test);
             detection.Children.Add(resultText);
         }
-        Root.Children.Add(Kit.Card("How the app knows the TV shows the PC", null, detection));
+        Root.Children.Add(Kit.Card("TV detection", "How PlayBridge finds out that the TV is showing the PC.", detection));
         if (tv.Detection != TvDetection.Manual)
         {
             Root.Children.Add(WakeCard(tv));
         }
 
-        var display = new StackPanel();
-        display.Children.Add(Kit.Switch("Make the TV the main display",
-            "Games that always open on the main display (many older and Unity games) start on the TV. The taskbar and " +
-            "desktop icons move to the TV meanwhile.",
-            tv.TvMainDisplay, v => Set(x => x with { Tv = x.Tv with { TvMainDisplay = v } })));
-        display.Children.Add(Kit.Switch("Turn the desk screens off",
-            tv.Detection == TvDetection.Manual
-                ? "Needs automatic detection (above), so the screens come back when the TV leaves the PC."
-                : "Only the TV stays on, like a console. They come back when TV mode turns off.",
-            tv.DeskScreensOff, v => Set(x => x with { Tv = x.Tv with { DeskScreensOff = v } })));
-        display.Children.Add(Kit.Switch("Turn HDR on on the TV",
-            "If the TV supports it. Turned back off when TV mode turns off.",
-            tv.HdrInTvMode, v => Set(x => x with { Tv = x.Tv with { HdrInTvMode = v } })));
-        display.Children.Add(Kit.Muted("Nothing is saved in Windows' display settings: when TV mode turns off, the app exits, or starts " +
-                                       "again after a crash, your own layout comes back.", 11, new Thickness(0, 8, 0, 0)));
-        Root.Children.Add(Kit.Card("While TV mode is on", null, display));
     }
 
     private static string ScreenLabel(ScreenDetails s) =>
@@ -215,24 +231,27 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
     private IReadOnlyList<string> _inputs = [];
     private string _findResult = "";
 
-    /// <summary>"Waking the TV": what the Xbox button's "wake the TV" action needs (Settings → Actions turns it on).</summary>
+    /// <summary>"Wake the TV with the controller": the Xbox button's "wake the TV" action (the same switch as in Settings →
+    /// Actions → Xbox button) and what it needs.</summary>
     private Border WakeCard(TvSettings tv)
     {
         var wake = new StackPanel();
+        wake.Children.Add(Kit.Switch("Xbox / PS button wakes the TV",
+            "When the TV is off or on another input, the button turns it on and switches it to the PC.", S.Actions.XboxButton.WakeTv,
+            v => Set(x => x with { Actions = x.Actions with { XboxButton = x.Actions.XboxButton with { WakeTv = v } } })));
         wake.Children.Add(Kit.Muted(tv.Detection switch
         {
-            TvDetection.AndroidTvAdb => "The Xbox button can wake the TV over ADB (it must stay reachable in standby: \u201cnetwork standby\u201d " +
-                                        "or Wake-on-LAN on) and switch it to the PC's input.",
-            TvDetection.Roku => "The Xbox button can power on the Roku TV (Fast TV start on) and open the PC input.",
-            TvDetection.LgWebOs => "The Xbox button can wake the LG TV with Wake-on-LAN (Quick Start+ / \u201cTurn on via Wi-Fi\u201d on) and open the PC input.",
-            TvDetection.Cec => "The Xbox button can turn the TV on over HDMI-CEC and make the PC the active input.",
-            _ => "The Xbox button can wake the TV with Wake-on-LAN, if the TV supports it.",
-        } + " Turn it on in Settings → Actions → Xbox button.", 11, new Thickness(0, 0, 0, 6)));
+            TvDetection.AndroidTvAdb => "The TV must stay reachable in standby: turn on \u201cnetwork standby\u201d or Wake-on-LAN in its settings.",
+            TvDetection.Roku => "On the TV: Settings → System → Power → Fast TV start on.",
+            TvDetection.LgWebOs => "On the TV: Quick Start+ and \u201cTurn on via Wi-Fi\u201d on.",
+            TvDetection.Cec => "The TV is turned on over HDMI-CEC and the PC made the active input.",
+            _ => "Uses Wake-on-LAN, if the TV supports it.",
+        }, 11, new Thickness(0, 4, 0, 6)));
         if (tv.Detection != TvDetection.Cec)
         {
             wake.Children.Add(Kit.Row("Network address",
                 Kit.Field(tv.MacAddress, v => Type(x => x with { Tv = x.Tv with { MacAddress = v } }), "TV network (MAC) address", 260),
-                "For Wake-on-LAN, e.g. AA:BB:CC:DD:EE:FF. Find fills it in while the TV is on."));
+                "For Wake-on-LAN (e.g. AA:BB:CC:DD:EE:FF). Find fills it in."));
         }
         if (tv.Detection == TvDetection.AndroidTvAdb)
         {
@@ -240,11 +259,14 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
             IReadOnlyList<string> shown = _inputs.Count > 0 ? _inputs : tv.AdbSwitchInputId.Length > 0 ? [tv.AdbSwitchInputId] : [];
             if (shown.Count > 0)
             {
-                inputs.Children.Add(Kit.Choices(shown.Select(i => (i, i.Split('/')[^1], true)), tv.AdbSwitchInputId,
-                    i => Set(x => x with { Tv = x.Tv with { AdbSwitchInputId = i } }), "PC input to switch to"));
+                inputs.Children.Add(Kit.Dropdown(shown.Select(i => (i, InputLabel(i), true)), tv.AdbSwitchInputId,
+                    i => Set(x => x with { Tv = x.Tv with { AdbSwitchInputId = i } }), "Input to switch to", 260));
             }
-            inputs.Children.Add(Kit.Muted(tv.AdbSwitchInputId.Length > 0 ? tv.AdbSwitchInputId : "Not set: press Find with the TV on.", 11));
-            wake.Children.Add(Kit.Row("PC input to switch to", inputs, "The TV's HDMI inputs (HWnn); the PC's is picked when the app knows it."));
+            else
+            {
+                inputs.Children.Add(Kit.Muted("Not set yet: press Find while the TV is on.", 11));
+            }
+            wake.Children.Add(Kit.Row("Input to switch to", inputs, "The TV's inputs as Android names them (HWnn). Find picks the PC's when it knows it."));
         }
         if (tv.Detection != TvDetection.Cec)
         {
@@ -271,7 +293,14 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
             wake.Children.Add(find);
             wake.Children.Add(result);
         }
-        return Kit.Card("Waking the TV", null, wake);
+        return Kit.Card("Wake the TV with the controller", null, wake);
+    }
+
+    /// <summary>"…/HW15" → "HW15 (the PC)" when it's the learned PC input.</summary>
+    private string InputLabel(string id)
+    {
+        string name = id.Split('/')[^1];
+        return AndroidTvInputs.PickForPc([id], S.Tv.PcInputId) is not null ? name + " (the PC)" : name;
     }
 
     private static async Task<string> TestAsync(TvSettings tv)

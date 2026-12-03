@@ -83,9 +83,24 @@ internal sealed partial class AppearancePage : UserControl
         Options.Children.Add(sizes);
         Options.Children.Add(new TextBlock
         {
-            Text = "\u201cShow a real notification\u201d shows it at this size on your desk screen.",
+            Text = "\u201cShow a real notification\u201d shows one with these choices.",
             Style = (Style)FindResource("Muted"), FontSize = 11, Margin = new Thickness(0, 2, 0, 0),
         });
+
+        Section("Notification position");
+        var where = new WrapPanel();
+        where.Children.Add(PositionGrid());
+        var screenPick = new StackPanel { Margin = new Thickness(20, 0, 0, 8), Width = 240 };
+        screenPick.Children.Add(new TextBlock { Text = Tr("Screen"), Style = (Style)FindResource("Muted"), Margin = new Thickness(0, 0, 0, 6) });
+        screenPick.Children.Add(new UiKit(this).Dropdown(ScreenChoices(), _a.NotificationScreen,
+            v => Change(_a with { NotificationScreen = v }), "Notification screen"));
+        screenPick.Children.Add(new TextBlock
+        {
+            Text = Tr("Click a spot on the screen. Notifications about the TV itself also show on the TV."),
+            Style = (Style)FindResource("Muted"), FontSize = 11, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap,
+        });
+        where.Children.Add(screenPick);
+        Options.Children.Add(where);
 
         Section("Tray icon");
         Options.Children.Add(IconChoices());
@@ -176,6 +191,70 @@ internal sealed partial class AppearancePage : UserControl
         return panel;
     }
 
+    /// <summary>A small screen with the 8 spots around its edge; the chosen one is lit.</summary>
+    private Border PositionGrid()
+    {
+        var grid = new Grid { Width = 216, Height = 126 };
+        for (int i = 0; i < 3; i++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition());
+            grid.RowDefinitions.Add(new RowDefinition());
+        }
+        NotificationPosition[] spots = Enum.GetValues<NotificationPosition>();
+        int[] cells = [0, 1, 2, 3, 5, 6, 7, 8];   // the middle cell (4) is the screen itself
+        for (int k = 0; k < spots.Length; k++)
+        {
+            NotificationPosition spot = spots[k];
+            bool selected = _a.NotificationPosition == spot;
+            var chip = new Border
+            {
+                Width = 44, Height = 18, CornerRadius = new CornerRadius(3),
+                Background = selected ? (Brush)FindResource("AccentBrush") : (Brush)FindResource("TrackBrush"),
+                BorderThickness = new Thickness(1),
+                BorderBrush = selected ? (Brush)FindResource("AccentBrush") : new SolidColorBrush(Color.FromArgb(0x40, 0xF2, 0xF2, 0xF7)),
+            };
+            var b = new Button
+            {
+                Content = chip, Style = (Style)FindResource("MenuRow"), Padding = new Thickness(4),
+                HorizontalAlignment = (cells[k] % 3) switch { 0 => HorizontalAlignment.Left, 1 => HorizontalAlignment.Center, _ => HorizontalAlignment.Right },
+                VerticalAlignment = (cells[k] / 3) switch { 0 => VerticalAlignment.Top, 1 => VerticalAlignment.Center, _ => VerticalAlignment.Bottom },
+                ToolTip = Tr(SpotName(spot)),
+            };
+            AutomationName(b, $"{SpotName(spot)}{(selected ? ", selected" : "")}");
+            b.Click += (_, _) => Change(_a with { NotificationPosition = spot });
+            Grid.SetColumn(b, cells[k] % 3);
+            Grid.SetRow(b, cells[k] / 3);
+            grid.Children.Add(b);
+        }
+        return new Border
+        {
+            Child = grid, Padding = new Thickness(4), CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1.5),
+            BorderBrush = (Brush)FindResource("MutedTextBrush"), Background = new SolidColorBrush(Color.FromRgb(0x12, 0x12, 0x18)),
+        };
+    }
+
+    private static string SpotName(NotificationPosition p) => p switch
+    {
+        NotificationPosition.TopLeft => "Top left",
+        NotificationPosition.Top => "Top",
+        NotificationPosition.TopRight => "Top right",
+        NotificationPosition.Left => "Left",
+        NotificationPosition.Right => "Right",
+        NotificationPosition.BottomLeft => "Bottom left",
+        NotificationPosition.Bottom => "Bottom",
+        _ => "Bottom right",
+    };
+
+    private static List<(string Value, string Label, bool Enabled)> ScreenChoices()
+    {
+        var list = new List<(string, string, bool)> { ("", "Desk screen", true), (NotificationPlacement.FollowMouse, "Screen with the mouse", true) };
+        foreach (Platform.Screens.ScreenDetails s in Platform.Screens.ScreenReader.Read().Screens)
+        {
+            list.Add((s.Screen.HardwareId, $"{s.Screen.HardwareId} · {s.Screen.Bounds.Width}×{s.Screen.Bounds.Height}", true));
+        }
+        return list;
+    }
+
     private WrapPanel IconChoices()
     {
         (System.Drawing.Color off, System.Drawing.Color on) = TrayIcon.Colors(_a);
@@ -206,7 +285,7 @@ internal sealed partial class AppearancePage : UserControl
             Padding = new Thickness(12, 10, 12, 10),
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
-            BorderBrush = selected ? (Brush)FindResource("AccentBrush") : (Brush)FindResource("TrackBrush"),
+            BorderBrush = selected ? (Brush)FindResource("AccentBrush") : (Brush)FindResource("CardBorderBrush"),
         };
         var b = new Button { Content = frame, Style = (Style)FindResource("MenuRow"), Margin = new Thickness(0, 0, 8, 8) };
         AutomationName(b, name);

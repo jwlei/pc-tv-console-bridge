@@ -21,19 +21,18 @@ internal sealed class ControllerPage(SettingsDraft draft, Action openActions) : 
         var actions = Kit.SmallButton("Open Actions", openActions);
         actions.HorizontalAlignment = HorizontalAlignment.Left;
         actions.Margin = new Thickness(0, 8, 0, 0);
-        Root.Children.Add(Kit.Card("Controller", "Xbox and compatible (XInput) controllers, and PlayStation controllers (DualShock 4, DualSense).",
+        Root.Children.Add(Kit.Card("Controllers", "Xbox and compatible controllers, and PlayStation controllers (DualShock 4, DualSense).",
             Kit.Body(status), Kit.Body(ps),
             Kit.Switch("PS button works like the Xbox button",
-                "Read directly from the controller (USB or Bluetooth), shared with Steam, DS4Windows and games. Hidden controllers " +
-                "(HidHide) can't be read.",
+                "Over USB or Bluetooth, alongside Steam, DS4Windows and games. Controllers hidden by HidHide can't be read.",
                 S.Controller.PlayStationButton, v => Set(x => x with { Controller = x.Controller with { PlayStationButton = v } })),
-            Kit.Muted("What the button does is set in Settings → Actions. In this app's own windows, the D-pad or left stick moves, " +
-                      "A / ✕ selects and B / ○ closes the window."), actions));
+            Kit.Muted("What the button does: Settings → Actions. In PlayBridge's windows, the D-pad or left stick moves, " +
+                      "A / ✕ selects and B / ○ closes."), actions));
 
         Root.Children.Add(Kit.Card("While you work at the desk", null,
             Kit.Switch("Keep the TV game active",
-                "Windows has one active window; most games stop reading the controller without it. This tells the game (and the " +
-                "console home) on the TV that it's still active when you click at the desk. Most games accept it; some don't.",
+                "Most games stop reading the controller when you click something at the desk. This keeps the game and the " +
+                "console home on the TV listening. Works with most games, not all.",
                 S.Controller.KeepTvGameActive, v => Set(x => x with { Controller = x.Controller with { KeepTvGameActive = v } }))));
     }
 }

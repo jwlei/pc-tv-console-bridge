@@ -29,6 +29,9 @@ public interface IConsoleHome
 
     bool IsRunning();
 
+    /// <summary>When the console home didn't appear: a known reason, for the user (null = none known).</summary>
+    string? StartProblem() => null;
+
     /// <summary>Starts it, switches it to its TV mode, or brings it to the front. Returns true when it was a real
     /// start (the loading screen is shown until <see cref="IsMainWindow"/> appears on the TV).</summary>
     Task<bool> OpenAsync(int tvScreenIndex, CancellationToken cancel);

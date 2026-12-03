@@ -7,7 +7,7 @@ namespace PcTvConsoleBridge.App.Ui;
 
 /// <summary>
 /// The notification-area icon, in the chosen design and theme colors: outline when TV mode is off, lit when on.
-/// Any click opens the menu.
+/// A click opens the menu; a double click opens Settings.
 /// </summary>
 internal sealed partial class TrayIcon : IDisposable
 {
@@ -16,18 +16,40 @@ internal sealed partial class TrayIcon : IDisposable
     private Icon? _on, _off;
     private bool _tvMode;
 
-    public TrayIcon(AppearanceSettings appearance, Action openMenu)
+    public TrayIcon(AppearanceSettings appearance, Action openMenu, Action openSettings)
     {
         _icon = new Forms.NotifyIcon { Visible = false, Text = "PlayBridge" };
         Apply(appearance);
         _icon.Visible = true;
+        bool afterDoubleClick = false;
         _icon.MouseUp += (_, e) =>
         {
+            if (afterDoubleClick)
+            {
+                afterDoubleClick = false;   // the button-up that ends a double click
+                return;
+            }
             if (e.Button is Forms.MouseButtons.Left or Forms.MouseButtons.Right)
             {
                 openMenu();
             }
         };
+        _icon.MouseDoubleClick += (_, e) =>
+        {
+            if (e.Button == Forms.MouseButtons.Left)
+            {
+                afterDoubleClick = true;
+                openSettings();
+            }
+        };
+    }
+
+    /// <summary>The design for windows' taskbar buttons: the "on" look in the theme's on color, large.</summary>
+    public static System.Windows.Media.ImageSource WindowIcon(AppearanceSettings appearance)
+    {
+        ArgumentNullException.ThrowIfNull(appearance);
+        using Bitmap bmp = TrayIconArt.Draw(appearance.TrayIcon, on: true, Colors(appearance).On, 64);
+        return TrayIconArt.ToImage(bmp);
     }
 
     /// <summary>Redraws both looks for a new design or theme.</summary>

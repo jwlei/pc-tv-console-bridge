@@ -23,6 +23,15 @@ public class TvControlTests
     }
 
     [Fact]
+    public void Hdmi_port_of_an_input_for_the_input_keys()
+    {
+        Assert.Equal(1, AndroidTvInputs.HdmiPort(Dumpsys, "com.vendor.tvinput/.TvPassThroughService/HW15"));
+        Assert.Null(AndroidTvInputs.HdmiPort(Dumpsys, "com.vendor.tvinput/.TvPassThroughService/HW16"));
+        Assert.Null(AndroidTvInputs.HdmiPort("id=7, type=9, hdmi_port=9", "a/.B/HW7"));   // only HDMI 1-4 have keys
+        Assert.Equal("KEYCODE_TV_INPUT_HDMI_3", AndroidTvInputs.HdmiKey(3));
+    }
+
+    [Fact]
     public void Passthrough_link_is_fully_encoded_and_unsafe_ids_are_refused()
     {
         Assert.Equal("content://android.media.tv/passthrough/com.vendor.tvinput%2F.TvPassThroughService%2FHW15",
@@ -97,6 +106,12 @@ public class TvControlTests
         ActionPlan normal = ActionPlanner.Plan(ActionTrigger.XboxButton, a, off with { TvAnswers = true, TvShowsPc = true });
         Assert.False(normal.WakeTv);
         Assert.True(normal.OpenHome);
+
+        // TV on another input while TV mode is still on (it turns off after a delay): the input decides.
+        var otherInput = off with { TvModeOn = true, TvAnswers = true, TvInputKnown = true };
+        Assert.True(ActionPlanner.Plan(ActionTrigger.XboxButton, a, otherInput).WakeTv);
+        // Without knowing the input (ping only), TV mode on means the TV is in use: no wake.
+        Assert.False(ActionPlanner.Plan(ActionTrigger.XboxButton, a, otherInput with { TvInputKnown = false }).WakeTv);
 
         Assert.False(TriggerChoices.IsValid(ActionTrigger.TvLeftPc, new TriggerActions { TvMode = TvModeAction.TurnOff, WakeTv = true }));
         Assert.True(new ActionSettings { XboxButtonHeld = new TriggerActions { WakeTv = true } }.UsesHold);

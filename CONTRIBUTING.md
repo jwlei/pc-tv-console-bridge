@@ -6,7 +6,7 @@ are all welcome.
 ## Reporting a bug
 
 Use the [bug report form](https://github.com/jwlei/pc-tv-console-bridge/issues/new/choose) and attach the file from
-Settings → General → **Save a bug report file…** (or `PlayBridge.exe --bug-report report.zip`). It contains the
+Settings → Report a bug → **Save a bug report file…** (or `PlayBridge.exe --bug-report report.zip`). It contains the
 self-test, logs and settings with IP and network addresses, the TV's name, screen IDs, your user name, window titles
 and keys removed; program names and folder paths stay. Have a look before you attach it.
 

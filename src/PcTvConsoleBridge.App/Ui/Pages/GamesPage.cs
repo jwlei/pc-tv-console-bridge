@@ -1,123 +1,118 @@
+using System.Windows;
+using System.Windows.Controls;
 using PcTvConsoleBridge.Core.Games;
 using PcTvConsoleBridge.Core.Settings;
 using PcTvConsoleBridge.Platform.Games;
 
 namespace PcTvConsoleBridge.App.Ui.Pages;
 
-/// <summary>Settings → Games: which programs count as games (folders), games' own launchers, ignored programs, and full
-/// resolution on the TV.</summary>
+/// <summary>Settings → Games: which programs count as games (folders), full resolution on the TV, and exceptions for
+/// single programs.</summary>
 internal sealed class GamesPage(SettingsDraft draft, Action? forgetAnswers = null) : SettingsPageBase(draft)
 {
     private IReadOnlyList<string>? _found;
     private string? _pendingProgram;
 
+    /// <summary>What a program is: one choice, because these exclude each other.</summary>
+    private enum ProgramType
+    {
+        Game,
+        Launcher,
+        Desk,
+    }
+
     protected override void Build()
     {
         GameSettings g = S.Games;
-        var found = new System.Windows.Controls.StackPanel();
-        found.Children.Add(Kit.Switch("Find game folders automatically", "Steam, Epic, GOG, Ubisoft and Xbox (X:\\XboxGames) libraries.",
+
+        var folders = new StackPanel();
+        folders.Children.Add(Kit.Group("Libraries", first: true));
+        folders.Children.Add(Kit.Switch("Find game libraries automatically", "Steam, Epic, GOG, Ubisoft Connect and the Xbox app (X:\\XboxGames).",
             g.AutoDetect, v => Set(x => x with { Games = x.Games with { AutoDetect = v } })));
         if (g.AutoDetect)
         {
             if (_found is null)
             {
-                found.Children.Add(Kit.Muted("Looking…"));
+                folders.Children.Add(Kit.Muted("Looking…"));
                 _ = FindAsync();
             }
             else
             {
-                found.Children.Add(Kit.Muted(_found.Count == 0 ? "None found." : $"Found {_found.Count}:"));
+                folders.Children.Add(Kit.Muted(_found.Count == 0 ? "None found." : $"Found {_found.Count}:"));
                 foreach (string f in _found)
                 {
-                    found.Children.Add(Kit.Muted("   " + f, 11, new System.Windows.Thickness(0, 1, 0, 0)));
+                    folders.Children.Add(Kit.Muted("   " + f, 11, new Thickness(0, 1, 0, 0)));
                 }
             }
         }
-        Root.Children.Add(Kit.Card("Game folders", "Every program inside a game folder counts as a game (emulators too): its windows go to the TV in TV mode.", found));
-
-        Root.Children.Add(Kit.Card("More game folders", "Folders the automatic search doesn't know, e.g. D:\\Games or your emulators.",
-            Kit.ListEditor(g.ExtraFolders, l => Set(x => x with { Games = x.Games with { ExtraFolders = l } }), "Add a folder",
+        folders.Children.Add(Kit.Group("Your own folders"));
+        folders.Children.Add(Kit.Row("More folders",
+            Kit.ListEditor(g.ExtraFolders, l => Set(x => x with { Games = x.Games with { ExtraFolders = l } }), "Folders the search doesn't know, e.g. D:\\Games or your emulators.",
                 pickToAdd: () => UiKit.PickFolder("Choose a game folder"),
                 check: t => GameCatalog.NormalizeRoot(t) is null ? "A whole drive can't be a game folder." : null)));
+        Root.Children.Add(Kit.Card("Game folders",
+            "Every program inside these folders is a game, emulators too. In TV mode, games and their sound go to the TV.", folders));
 
-        Root.Children.Add(Kit.Card("Per-program options",
-            "Choices for single programs, e.g. a game you play at the desk, or one whose launcher opens first.",
-            ProgramOptionsEditor()));
+        Root.Children.Add(FullResolutionCard(g));
 
-        var full = new System.Windows.Controls.StackPanel();
+        Root.Children.Add(Kit.Card("Per-program options", "Exceptions for single programs.", ProgramOptionsEditor()));
+    }
+
+    private Border FullResolutionCard(GameSettings g)
+    {
+        var full = new StackPanel();
         full.Children.Add(Kit.Choices(
             [
                 (FullResolutionMode.Ask, "Ask for each game", true),
-                (FullResolutionMode.Automatic, "Automatic", true),
-                (FullResolutionMode.Off, "Off", true),
+                (FullResolutionMode.Automatic, "Always", true),
+                (FullResolutionMode.Off, "Never", true),
             ],
             g.FullResolution, m => Set(x => x with { Games = x.Games with { FullResolution = m } }), "Full resolution on the TV"));
-        full.Children.Add(Kit.Muted(
-            "Games that only see a scaled-down TV (e.g. 1280×720 on a 4K TV at 300 % scaling) can get Windows' \"high DPI scaling: " +
-            "Application\" setting, so they use the TV's full resolution from their next start. It also applies at the desk, where " +
-            "their text may get smaller. Choosing Off removes it again from the games the app changed.", 11, new System.Windows.Thickness(0, 6, 0, 0)));
+        full.Children.Add(Kit.Muted(g.FullResolution switch
+        {
+            FullResolutionMode.Ask => "When a game sees a scaled-down TV, PlayBridge asks whether to fix it.",
+            FullResolutionMode.Automatic => "Games that see a scaled-down TV are fixed without asking.",
+            _ => "Nothing is changed, and the setting is removed again from games PlayBridge changed.",
+        }, 11, new Thickness(0, 4, 0, 0)));
         if (g.FullResolution == FullResolutionMode.Ask && forgetAnswers is not null)
         {
-            System.Windows.Controls.Button? forget = null;
+            Button? forget = null;
             forget = Kit.SmallButton("Ask again for games I said no to", () =>
             {
                 forgetAnswers();
                 int at = full.Children.IndexOf(forget);
                 full.Children.RemoveAt(at);
-                full.Children.Insert(at, Kit.Muted("Done: those games will be asked about again.", 11, new System.Windows.Thickness(0, 8, 0, 0)));
+                full.Children.Insert(at, Kit.Muted("Done: those games will be asked about again.", 11, new Thickness(0, 8, 0, 0)));
             });
-            forget.Margin = new System.Windows.Thickness(0, 8, 0, 0);
-            forget.HorizontalAlignment = System.Windows.HorizontalAlignment.Left;
+            forget.Margin = new Thickness(0, 8, 0, 0);
+            forget.HorizontalAlignment = HorizontalAlignment.Left;
             full.Children.Add(forget);
         }
-        Root.Children.Add(Kit.Card("Full resolution on the TV", null, full));
+        return Kit.Card("Full resolution on the TV",
+            "When the TV uses more scaling than your desk screen (e.g. 300 % vs 100 %), many older games see only part of the TV's " +
+            "resolution (1280×720 instead of 4K) and look blurry. The fix is Windows' \u201cOverride high DPI scaling\u201d for that " +
+            "game, from its next start. At the desk, its text may then look smaller.", full);
     }
 
-    private System.Windows.Controls.StackPanel ProgramOptionsEditor()
+    private StackPanel ProgramOptionsEditor()
     {
-        var panel = new System.Windows.Controls.StackPanel();
+        var panel = new StackPanel();
         IReadOnlyList<ProgramOption> options = ProgramOptions.From(S);
         if (_pendingProgram is not null && options.Any(p => string.Equals(p.Exe, _pendingProgram, StringComparison.OrdinalIgnoreCase)))
         {
             _pendingProgram = null;   // it has an option now: it's in the lists
         }
-        IEnumerable<ProgramOption> rows = _pendingProgram is null ? options
+        List<ProgramOption> rows = _pendingProgram is null ? [.. options]
             : [.. options, new ProgramOption(_pendingProgram, StaysAtDesk: false, IsLauncher: false, SoundStays: false, NoFullResolution: false)];
+        if (rows.Count > 0)
+        {
+            panel.Children.Add(HeaderRow());
+        }
         foreach (ProgramOption o in rows)
         {
-            var row = new System.Windows.Controls.Grid { Margin = new System.Windows.Thickness(0, 4, 0, 4) };
-            row.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition { Width = new System.Windows.GridLength(200) });
-            row.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition { Width = new System.Windows.GridLength(1, System.Windows.GridUnitType.Star) });
-            row.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition { Width = System.Windows.GridLength.Auto });
-            row.Children.Add(new System.Windows.Controls.TextBlock
-            {
-                Text = o.Exe, Style = (System.Windows.Style)FindResource("Body"), VerticalAlignment = System.Windows.VerticalAlignment.Center,
-                TextTrimming = System.Windows.TextTrimming.CharacterEllipsis, ToolTip = o.Exe,
-            });
-            var chips = new System.Windows.Controls.WrapPanel();
-            chips.Children.Add(Kit.Toggle("Stays at the desk", o.StaysAtDesk, v => Set(x => ProgramOptions.With(x, o with { StaysAtDesk = v })), o.Exe,
-                "Never moved to the TV or treated as a game (crash reporters, tools, games you play at the desk)."));
-            chips.Children.Add(Kit.Toggle("Game launcher", o.IsLauncher, v => Set(x => ProgramOptions.With(x, o with { IsLauncher = v })), o.Exe,
-                "Opens first and comes back when the game quits: kept on the TV, closed after its game so the console home returns."));
-            chips.Children.Add(Kit.Toggle("Sound stays", o.SoundStays, v => Set(x => ProgramOptions.With(x, o with { SoundStays = v })), o.Exe,
-                "Its sound is never moved to or from the TV."));
-            chips.Children.Add(Kit.Toggle("No full resolution", o.NoFullResolution, v => Set(x => ProgramOptions.With(x, o with { NoFullResolution = v })), o.Exe,
-                "Never given Windows' full-resolution scaling setting."));
-            System.Windows.Controls.Grid.SetColumn(chips, 1);
-            row.Children.Add(chips);
-            var remove = Kit.SmallButton("✕", () =>
-            {
-                if (!o.Any)
-                {
-                    _pendingProgram = null;
-                }
-                Set(x => ProgramOptions.Remove(x, o.Exe));
-            });
-            System.Windows.Automation.AutomationProperties.SetName(remove, "Remove " + o.Exe);
-            System.Windows.Controls.Grid.SetColumn(remove, 2);
-            row.Children.Add(remove);
-            panel.Children.Add(row);
+            panel.Children.Add(ProgramRow(o));
         }
+
         var input = Kit.Field("", _ => { }, "Add a program", double.NaN);
         var error = Kit.Muted("", 11);
         void Add(string? name)
@@ -138,7 +133,7 @@ internal sealed class GamesPage(SettingsDraft draft, Action? forgetAnswers = nul
                 error.Text = "It's already in the list.";
                 return;
             }
-            _pendingProgram = name;   // shown with every option off until one is picked
+            _pendingProgram = name;   // shown as a normal game until something is changed
             Rebuild();
         }
         input.KeyDown += (_, k) =>
@@ -150,11 +145,90 @@ internal sealed class GamesPage(SettingsDraft draft, Action? forgetAnswers = nul
         };
         var addRow = UiKit.FieldWithButtons(input, Kit.SmallButton("Add", () => Add(input.Text)),
             Kit.SmallButton("Browse…", () => Add(PickProgram("Choose the program"))));
-        addRow.Margin = new System.Windows.Thickness(0, 8, 0, 0);
+        addRow.Margin = new Thickness(0, 10, 0, 0);
         panel.Children.Add(addRow);
-        panel.Children.Add(Kit.Muted("Add a program (e.g. game.exe), then pick its options. A program with no option left is removed.", 11));
+        panel.Children.Add(Kit.Muted("Add a program by its file name (e.g. game.exe), then choose its type and options. A normal game " +
+                                     "with no options is taken off the list.", 11));
         panel.Children.Add(error);
+
+        var legend = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
+        legend.Children.Add(Kit.Muted("Game: goes to the TV in TV mode (as games in the folders above).", 11, new Thickness(0, 2, 0, 0)));
+        legend.Children.Add(Kit.Muted("Game launcher: a game's own launcher that opens first and comes back when the game quits. It stays " +
+                                      "on the TV and is closed after the game, so the console home comes back.", 11, new Thickness(0, 2, 0, 0)));
+        legend.Children.Add(Kit.Muted("Desk program: never moved to the TV and never counted as a game (tools, crash reporters, games " +
+                                      "you play at the desk).", 11, new Thickness(0, 2, 0, 0)));
+        panel.Children.Add(legend);
         return panel;
+    }
+
+    private Grid HeaderRow()
+    {
+        Grid row = Columns();
+        string[] heads = ["Program", "Type", "Sound stays put", "Keep its resolution", ""];
+        for (int i = 0; i < 4; i++)
+        {
+            TextBlock t = Kit.Muted(heads[i], 11, new Thickness(0));
+            Grid.SetColumn(t, i);
+            row.Children.Add(t);
+        }
+        row.Margin = new Thickness(0, 0, 0, 2);
+        return row;
+    }
+
+    private static Grid Columns()
+    {
+        var row = new Grid { Margin = new Thickness(0, 4, 0, 4) };
+        foreach (GridLength w in new[] { new GridLength(1, GridUnitType.Star), new GridLength(170), new GridLength(130), new GridLength(150), new GridLength(48) })
+        {
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
+        }
+        return row;
+    }
+
+    private Grid ProgramRow(ProgramOption o)
+    {
+        Grid row = Columns();
+        var name = new TextBlock
+        {
+            Text = o.Exe, Style = (Style)FindResource("Body"), VerticalAlignment = VerticalAlignment.Center,
+            TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = o.Exe, Margin = new Thickness(0, 0, 10, 0),
+        };
+        row.Children.Add(name);
+
+        ProgramType type = o.StaysAtDesk ? ProgramType.Desk : o.IsLauncher ? ProgramType.Launcher : ProgramType.Game;
+        ComboBox kind = Kit.Dropdown(
+            [(ProgramType.Game, "Game", true), (ProgramType.Launcher, "Game launcher", true), (ProgramType.Desk, "Desk program", true)],
+            type, t => Set(x => ProgramOptions.With(x, o with { StaysAtDesk = t == ProgramType.Desk, IsLauncher = t == ProgramType.Launcher })),
+            "Type of " + o.Exe, 156);
+        Grid.SetColumn(kind, 1);
+        row.Children.Add(kind);
+
+        Button sound = Kit.Check(o.SoundStays, v => Set(x => ProgramOptions.With(x, o with { SoundStays = v })),
+            $"{o.Exe}: sound stays put", "Its sound is never moved to or from the TV.");
+        Grid.SetColumn(sound, 2);
+        row.Children.Add(sound);
+
+        if (type != ProgramType.Desk)
+        {
+            Button keep = Kit.Check(o.NoFullResolution, v => Set(x => ProgramOptions.With(x, o with { NoFullResolution = v })),
+                $"{o.Exe}: keep its resolution", "Never given the full-resolution fix (see above).");
+            Grid.SetColumn(keep, 3);
+            row.Children.Add(keep);
+        }
+
+        var remove = Kit.SmallButton("✕", () =>
+        {
+            if (!o.Any)
+            {
+                _pendingProgram = null;
+            }
+            Set(x => ProgramOptions.Remove(x, o.Exe));
+        });
+        remove.ToolTip = "Remove";
+        System.Windows.Automation.AutomationProperties.SetName(remove, "Remove " + o.Exe);
+        Grid.SetColumn(remove, 4);
+        row.Children.Add(remove);
+        return row;
     }
 
     /// <summary>Only the file name is kept: the same game may live in another folder later.</summary>

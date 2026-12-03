@@ -13,13 +13,31 @@ internal static unsafe partial class WindowPlacement
     private const uint SWP_NOZORDER = 0x4, SWP_NOACTIVATE = 0x10, SWP_NOSIZE = 0x1;
     private const uint MONITOR_DEFAULTTONEAREST = 2;
 
-    /// <summary>Never takes focus, not in Alt+Tab, clicks go through (toasts, loading screen).</summary>
-    public static void MakePassive(Window w)
+    /// <summary>Never takes focus and not in Alt+Tab. With <paramref name="clickThrough"/> clicks go to whatever is
+    /// below (loading screen); without it the window gets clicks but still never becomes the active window (toasts:
+    /// a click dismisses them, and the game keeps the focus).</summary>
+    public static void MakePassive(Window w, bool clickThrough = true)
     {
         nint h = new WindowInteropHelper(w).EnsureHandle();
         nint ex = GetWindowLongPtr(h, GWL_EXSTYLE);
-        SetWindowLongPtr(h, GWL_EXSTYLE, (nint)((long)ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TRANSPARENT | WS_EX_LAYERED));
+        long style = (long)ex | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_LAYERED;
+        SetWindowLongPtr(h, GWL_EXSTYLE, (nint)(clickThrough ? style | WS_EX_TRANSPARENT : style & ~WS_EX_TRANSPARENT));
     }
+
+    /// <summary>The whole window's transparency (255 = solid), for fades: WPF's Opacity only works on windows created
+    /// with AllowsTransparency. The window must be layered (<see cref="MakePassive"/>).</summary>
+    /// <returns>False when Windows refused (the window draws its own transparency).</returns>
+    public static bool SetAlpha(Window w, byte alpha)
+    {
+        nint h = new WindowInteropHelper(w).EnsureHandle();
+        return SetLayeredWindowAttributes(h, 0, alpha, LWA_ALPHA);
+    }
+
+    private const uint LWA_ALPHA = 0x2;
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool SetLayeredWindowAttributes(nint hwnd, uint key, byte alpha, uint flags);
 
     /// <summary>The window's size in screen pixels.</summary>
     public static (int Width, int Height) PixelSize(Window w)

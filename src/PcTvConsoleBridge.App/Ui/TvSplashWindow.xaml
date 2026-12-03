@@ -17,8 +17,11 @@
                             Background="{DynamicResource AccentBrush}" />
                 </Grid>
                 <TextBlock x:Name="SubText" Style="{StaticResource Muted}" FontSize="16" Margin="0,14,0,0"
-                           HorizontalAlignment="Center" />
+                           HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="1100" TextWrapping="Wrap" />
             </StackPanel>
+            <!-- The way out when the console home doesn't come. -->
+            <TextBlock x:Name="HintText" Style="{StaticResource Muted}" FontSize="14" Opacity="0.6" Margin="0,0,0,64"
+                       HorizontalAlignment="Center" VerticalAlignment="Bottom" />
         </Grid>
     </Viewbox>
 </Window>

@@ -138,7 +138,9 @@ internal static unsafe partial class User32
     [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
     public static partial int GetClassName(nint hwnd, char* buffer, int max);
 
-    [LibraryImport("user32.dll", EntryPoint = "GetWindowTextW")]
+    /// <summary>The title as Windows keeps it, without sending WM_GETTEXT: never waits for the window's thread (a hung
+    /// program, or another thread of this app — that deadlocked the UI thread).</summary>
+    [LibraryImport("user32.dll", EntryPoint = "InternalGetWindowText")]
     public static partial int GetWindowText(nint hwnd, char* buffer, int max);
 
     [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]

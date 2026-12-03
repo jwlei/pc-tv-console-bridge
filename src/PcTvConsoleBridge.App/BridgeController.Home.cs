@@ -189,6 +189,19 @@ internal sealed partial class BridgeController
     private static readonly TimeSpan ReturnSplashTimeout = TimeSpan.FromSeconds(20);
     private SplashMode _splashMode;
 
+    /// <summary>The loading screen is up (read by the controller loop: B / ○ closes it).</summary>
+    private volatile bool _splashUp;
+
+    /// <summary>B / ○ while the loading screen is up: the way out when the console home doesn't come.</summary>
+    private void CloseSplashByController()
+    {
+        if (_splash is { IsVisible: true })
+        {
+            _splash.HideNow();
+            _log.Write("loading screen closed with B / ○");
+        }
+    }
+
     /// <summary>"Starting Playnite" (a real start) or "Back to Playnite" (a game on the TV just closed).</summary>
     private void ShowSplash(SplashMode mode)
     {
@@ -201,28 +214,47 @@ internal sealed partial class BridgeController
         {
             return;
         }
-        _splash ??= new TvSplashWindow();
+        if (_splash is null)
+        {
+            _splash = new TvSplashWindow();
+            _splash.Hidden += (_, _) => _splashUp = false;
+            _splash.ClosedByUser += (_, _) => _log.Write("loading screen closed with a click");
+        }
         _splashFailed = false;
         _splashMode = mode;
         (string title, string sub) = LoadingScreenText.For(_settings.Launcher, mode == SplashMode.Start, _home.Name);
         TimeSpan expected = TimeSpan.FromSeconds(mode == SplashMode.Start ? 10 : 4);
-        _log.Write(_splash.ShowOn(tv.Bounds, title, sub, progress: true, expected)
+        bool shown = _splash.ShowOn(tv.Bounds, title, sub, progress: true, expected);
+        _splashUp = shown;
+        _log.Write(shown
             ? $"loading screen ({(mode == SplashMode.Start ? "start" : "back from a game")}) on the TV ({tv.Bounds.Width}x{tv.Bounds.Height} at {tv.Bounds.Left},{tv.Bounds.Top})"
             : "loading screen: Windows wouldn't place it exactly on the TV, so it isn't shown");
     }
 
+    /// <summary>At once (TV mode off).</summary>
     private void HideSplash()
     {
         if (_splash is { IsVisible: true })
         {
-            _splash.Hide();
+            _splash.HideNow();
             _log.Write($"loading screen hidden after {(DateTime.UtcNow - _splash.ShownAt).TotalSeconds:F1} s");
+        }
+    }
+
+    /// <summary>The console home is there: the loading screen fills its bar, waits for the home's first picture and
+    /// fades out (no white frame, no hard cut).</summary>
+    private void FadeOutSplash()
+    {
+        if (_splash is { IsVisible: true, IsFinishing: false } splash)
+        {
+            double seconds = (DateTime.UtcNow - splash.ShownAt).TotalSeconds;
+            splash.FinishAndFadeOut(() => _log.Write($"loading screen faded out after {seconds:F1} s"));
         }
     }
 
     private void CheckSplash(ScreenLayout layout, IReadOnlyList<WindowInfo> windows)
     {
-        if (_splash is not { IsVisible: true } || _home is null)
+        if (_splash is not { IsVisible: true, IsFinishing: false } || _home is null)
         {
             return;
         }
@@ -233,35 +265,36 @@ internal sealed partial class BridgeController
             bool gameOnTv = _rules.IsGameOnTv(windows, layout);
             if (homeInFront || gameOnTv || DateTime.UtcNow - _splash.ShownAt > ReturnSplashTimeout)
             {
-                HideSplash();
+                FadeOutSplash();
             }
             return;
         }
         if (windows.Any(w => _home.IsMainWindow(w) && w.IsVisible && !w.IsMinimized && layout.IsTv(w.ScreenId)))
         {
-            HideSplash();
+            FadeOutSplash();
             return;
         }
         if (!_splashFailed && DateTime.UtcNow - _splash.ShownAt > SplashTimeout && layout.Tv is DisplayScreen tv)
         {
             _splashFailed = true;
-            _log.Write($"{_home.Name} didn't appear on the TV within 60 s");
-            _splash.ShowOn(tv.Bounds, $"{_home.Name} didn't start", "Press the Xbox button to try again", progress: false);
-            _ = HideSplashLaterAsync();
+            string? why = _home.StartProblem();
+            _log.Write($"{_home.Name} didn't appear on the TV within {SplashTimeout.TotalSeconds:F0} s" + (why is null ? "" : ": " + why));
+            _splash.ShowOn(tv.Bounds, $"{_home.Name} didn't start", why ?? "Press the Xbox button to try again", progress: false);
+            _ = HideSplashLaterAsync(why is null ? 5000 : 12000);
         }
     }
 
-    private async Task HideSplashLaterAsync()
+    private async Task HideSplashLaterAsync(int milliseconds)
     {
         try
         {
-            await Task.Delay(5000, _stop.Token);
+            await Task.Delay(milliseconds, _stop.Token);
         }
         catch (OperationCanceledException)
         {
             return;
         }
-        HideSplash();
+        FadeOutSplash();
     }
 
     // ---------- back from a game ----------

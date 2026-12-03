@@ -22,8 +22,12 @@ internal sealed partial class BridgeController
 
     private void StartSessionWatch()
     {
-        SystemEvents.PowerModeChanged += OnPowerModeChanged;
-        SystemEvents.SessionSwitch += OnSessionSwitch;
+        WithoutUiContext(() =>
+        {
+            SystemEvents.PowerModeChanged += OnPowerModeChanged;
+            SystemEvents.SessionSwitch += OnSessionSwitch;
+            SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
+        });
         if (IsRemoteSession())
         {
             SetRemotePause(true);
@@ -34,6 +38,27 @@ internal sealed partial class BridgeController
     {
         SystemEvents.PowerModeChanged -= OnPowerModeChanged;
         SystemEvents.SessionSwitch -= OnSessionSwitch;
+        SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
+    }
+
+    /// <summary>
+    /// Subscribes to Windows' system events so they arrive on .NET's own system-events thread, not through the UI
+    /// thread. Otherwise that thread waits for the UI thread on every event (SynchronizationContext.Send), and the UI
+    /// thread reading that thread's hidden window (title, messages) waits for it: both stop forever. That froze the
+    /// app right after display changes. Every handler here hands its work to the UI thread with BeginInvoke.
+    /// </summary>
+    private static void WithoutUiContext(Action subscribe)
+    {
+        SynchronizationContext? ui = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(null);
+        try
+        {
+            subscribe();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(ui);
+        }
     }
 
     public void TogglePause()

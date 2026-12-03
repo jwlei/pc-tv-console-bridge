@@ -44,9 +44,21 @@ internal sealed class UiKit(FrameworkElement owner)
             Margin = new Thickness(0, 12, 0, 0),
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
-            BorderBrush = Brush("TrackBrush"),
+            BorderBrush = Brush("CardBorderBrush"),
+            Background = Brush("CardFillBrush"),
         };
     }
+
+    /// <summary>A small upper-case label that starts a group of rows inside a long card (with a thin line above it,
+    /// except for the first group).</summary>
+    public Border Group(string label, bool first = false) => new()
+    {
+        BorderThickness = new Thickness(0, first ? 0 : 1, 0, 0),
+        BorderBrush = Brush("TrackBrush"),
+        Margin = new Thickness(0, first ? 6 : 14, 0, 0),
+        Padding = new Thickness(0, first ? 0 : 10, 0, 0),
+        Child = new TextBlock { Text = Text.Spaced(Tr(label)), Style = Res<Style>("Heading"), FontSize = 10 },
+    };
 
     /// <summary>A label on the left, anything on the right.</summary>
     public Grid Row(string label, UIElement content, string? hint = null)
@@ -59,7 +71,7 @@ internal sealed class UiKit(FrameworkElement owner)
         var right = new StackPanel();
         right.Children.Add(content);
         // Screen readers: the field is announced with its label and its hint.
-        if (content is TextBox or Grid)
+        if (content is TextBox or Grid or ComboBox)
         {
             System.Windows.Automation.AutomationProperties.SetLabeledBy(content is Grid g && g.Children.Count > 0 && g.Children[0] is TextBox inner ? inner : content, labelText);
         }
@@ -91,7 +103,7 @@ internal sealed class UiKit(FrameworkElement owner)
                     Padding = new Thickness(12, 6, 12, 6),
                     CornerRadius = new CornerRadius(6),
                     BorderThickness = new Thickness(1),
-                    BorderBrush = on ? Brush("AccentBrush") : Brush("TrackBrush"),
+                    BorderBrush = on ? Brush("AccentBrush") : Brush("CardBorderBrush"),
                     Child = new TextBlock { Text = Tr(label), Style = Res<Style>("Body"), Foreground = on ? Brush("TextBrush") : Brush("MutedTextBrush") },
                 },
             };
@@ -102,50 +114,23 @@ internal sealed class UiKit(FrameworkElement owner)
         return row;
     }
 
-    /// <summary>A chip that can be on or off on its own (several in a row can be on), framed in the accent color when on.</summary>
-    public Button Toggle(string label, bool on, Action<bool> set, string name, string? tooltip = null)
-    {
-        var b = new Button
-        {
-            Style = Res<Style>("MenuRow"),
-            Padding = new Thickness(0),
-            Margin = new Thickness(0, 0, 6, 4),
-            ToolTip = tooltip,
-            Content = new Border
-            {
-                Padding = new Thickness(10, 4, 10, 4),
-                CornerRadius = new CornerRadius(6),
-                BorderThickness = new Thickness(1),
-                BorderBrush = on ? Brush("AccentBrush") : Brush("TrackBrush"),
-                Child = new TextBlock { Text = Tr(label), Style = Res<Style>("Body"), FontSize = 12, Foreground = on ? Brush("TextBrush") : Brush("MutedTextBrush") },
-            },
-        };
-        System.Windows.Automation.AutomationProperties.SetName(b, $"{name}: {label}, {(on ? "on" : "off")}");
-        b.Click += (_, _) => set(!on);
-        return b;
-    }
-
-    /// <summary>An on/off line with the loading-screen switch (a lit 3 px bar when on).</summary>
+    /// <summary>An on/off line: the text on the left, a switch with a knob and the word On/Off on the right. The whole
+    /// line is clickable.</summary>
     public Button Switch(string label, string? hint, bool on, Action<bool> set)
     {
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var left = new StackPanel();
+        var left = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         left.Children.Add(new TextBlock { Text = Tr(label), Style = Res<Style>("Body"), TextWrapping = TextWrapping.Wrap });
         if (hint is not null)
         {
             left.Children.Add(Muted(hint, 11, new Thickness(0, 2, 0, 0)));
         }
         grid.Children.Add(left);
-        var track = new Border { Style = Res<Style>("Switch"), Margin = new Thickness(16, 0, 0, 0) };
-        if (on)
-        {
-            track.Background = Brush("OnBrush");
-            track.Effect = new DropShadowEffect { BlurRadius = 10, ShadowDepth = 0, Color = Res<Color>("OnColor"), Opacity = 0.55 };
-        }
-        Grid.SetColumn(track, 1);
-        grid.Children.Add(track);
+        UIElement toggle = SwitchGraphic(on);
+        Grid.SetColumn(toggle, 1);
+        grid.Children.Add(toggle);
         var b = new Button { Content = grid, Style = Res<Style>("MenuRow"), HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(-12, 4, 0, 0) };
         System.Windows.Automation.AutomationProperties.SetName(b, $"{label}: {(on ? "on" : "off")}");
         if (hint is not null)
@@ -154,6 +139,96 @@ internal sealed class UiKit(FrameworkElement owner)
         }
         b.Click += (_, _) => set(!on);
         return b;
+    }
+
+    /// <summary>"On ●━" / "Off ━●": a 40×22 pill with a round knob, filled with the on color (and glowing) when on.</summary>
+    public StackPanel SwitchGraphic(bool on)
+    {
+        var knob = new Border
+        {
+            Width = 16, Height = 16, CornerRadius = new CornerRadius(8),
+            HorizontalAlignment = on ? HorizontalAlignment.Right : HorizontalAlignment.Left,
+            Margin = new Thickness(3, 0, 3, 0),
+            Background = on ? Brush("BackgroundBrush") : Brush("MutedTextBrush"),
+        };
+        var pill = new Border
+        {
+            Width = 40, Height = 22, CornerRadius = new CornerRadius(11),
+            BorderThickness = new Thickness(on ? 0 : 1.5),
+            BorderBrush = Brush("MutedTextBrush"),
+            Background = on ? Brush("OnBrush") : Brushes.Transparent,
+            Child = knob,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        if (on)
+        {
+            pill.Effect = new DropShadowEffect { BlurRadius = 10, ShadowDepth = 0, Color = Res<Color>("OnColor"), Opacity = 0.45 };
+        }
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
+        row.Children.Add(new TextBlock
+        {
+            Text = Tr(on ? "On" : "Off"), Style = Res<Style>("Body"), FontSize = 12, Width = 30, TextAlignment = TextAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0),
+            Foreground = on ? Brush("TextBrush") : Brush("MutedTextBrush"),
+        });
+        row.Children.Add(pill);
+        return row;
+    }
+
+    /// <summary>A check box (square with a tick in the on color) for options in a table row.</summary>
+    public Button Check(bool on, Action<bool> set, string name, string? tooltip = null)
+    {
+        var box = new Border
+        {
+            Width = 20, Height = 20, CornerRadius = new CornerRadius(4),
+            BorderThickness = new Thickness(on ? 0 : 1.5),
+            BorderBrush = Brush("MutedTextBrush"),
+            Background = on ? Brush("OnBrush") : Brushes.Transparent,
+            Child = on ? new TextBlock
+            {
+                Text = "✓", FontSize = 13, FontWeight = FontWeights.Bold, Foreground = Brush("BackgroundBrush"),
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center,
+            } : null,
+        };
+        var b = new Button
+        {
+            Content = box, Style = Res<Style>("MenuRow"), Padding = new Thickness(6), HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center, ToolTip = tooltip is null ? null : Tr(tooltip),
+        };
+        System.Windows.Automation.AutomationProperties.SetName(b, $"{name}, {(on ? "on" : "off")}");
+        b.Click += (_, _) => set(!on);
+        return b;
+    }
+
+    /// <summary>A dropdown for longer lists (screens, sound outputs, TV inputs): the chosen one shows in the box.</summary>
+    public ComboBox Dropdown<T>(IEnumerable<(T Value, string Label, bool Enabled)> choices, T selected, Action<T> pick, string name,
+        double width = double.NaN)
+    {
+        var box = new ComboBox
+        {
+            Style = Res<Style>("Dropdown"),
+            Width = width,
+            HorizontalAlignment = double.IsNaN(width) ? HorizontalAlignment.Stretch : HorizontalAlignment.Left,
+        };
+        foreach ((T value, string label, bool enabled) in choices)
+        {
+            var item = new ComboBoxItem { Content = Tr(label), Tag = value, IsEnabled = enabled };
+            box.Items.Add(item);
+            if (EqualityComparer<T>.Default.Equals(value, selected))
+            {
+                box.SelectedItem = item;
+            }
+        }
+        System.Windows.Automation.AutomationProperties.SetName(box, name);
+        box.SelectionChanged += (_, _) =>
+        {
+            if (box.SelectedItem is ComboBoxItem { Tag: T v } && !EqualityComparer<T>.Default.Equals(v, selected))
+            {
+                // After the list has closed: picking rebuilds the page, which removes this box.
+                box.Dispatcher.BeginInvoke(() => pick(v));
+            }
+        };
+        return box;
     }
 
     /// <summary>A text field that reports every change (the window saves valid settings shortly after typing stops).</summary>

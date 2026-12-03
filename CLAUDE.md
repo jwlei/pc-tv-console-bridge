@@ -133,7 +133,23 @@ tested) decides; `BridgeController.RunTrigger` executes. Defaults = the original
 from those lists (new triggers/choices appear by themselves), uses the console home's own name, hides home rows when
 none is set up and greys out triggers the detection method can't notice. Replaced `Launcher.OpenOnSwitchToPc`,
 `Launcher.RequireController`, `Controller.GuideButtonOpensHome`.
-**Settings window** (`Ui/SettingsWindow`): pages on the left (Actions, Appearance so far; the rest in phase 5).
+**Settings window** (`Ui/SettingsWindow`, reworked 2026-12-02 on the owner's request): resizable (WindowChrome,
+min/max/close, `MaximizedWindow` keeps a maximised borderless window off the taskbar), fixed 1100×800 on every page,
+taskbar icon = the chosen tray design (`TrayIcon.WindowIcon`). Tray: click = menu, double-click = Settings. Page order:
+General (default: start with Windows, notifications, updates, language, hotkeys, setup, undo), Games (folders, full
+resolution, per-program options with one Type dropdown: Game / Game launcher / Desk program + check boxes), TV (While
+TV mode is on first), Sound, Console home, Actions, Controller, Appearance (theme, notification size / position grid /
+screen, tray icon, then `LoadingScreensPage`), and **Report a bug** at the bottom (`AtBottom`): bug-report file, GitHub
+form pre-filled with the version (`ReportBugPage.IssueFormUrl`), log, self-test, export/import. UiKit: `Switch` (pill
+with knob + On/Off word), `Dropdown` (styled ComboBox, `Dropdown`/`DropdownItem` styles) for screens, outputs, inputs,
+detection, language; `Check` for table check boxes; `Group` (small upper-case label inside long cards: TV
+detection, game folders, custom launcher); scroll bars styled app-wide. Contrast: hints `#B4B4C6`, card/field edges
+`CardBorderBrush` (14 % white) with `CardFillBrush`. **Search** (`SettingsWindow.Search.cs`, Ctrl+F): builds every
+page offscreen once and indexes the texts shown (with their card/heading as section; ToastCard previews skipped),
+scores with `Core/Search/FuzzySearch` (phrase > word start > typo ≤1–2 edits > letters in order, tested), lists hits
+in place of the page, Enter/click opens the page and highlights the text. Toasts: a click dismisses them (not
+click-through, still never activate); they re-place themselves on WM_DISPLAYCHANGE/WM_DPICHANGED. Text style: short,
+plain, says what happens.
 
 Security rules: asInvoker (never admin), no listening sockets, no telemetry, network only ping + ADB to the configured
 TV; start processes with `ProcessStartInfo.ArgumentList`, never a shell; validate hosts/paths; atomic file writes;
@@ -268,3 +284,18 @@ menus follow the configured monitor; close to tray = close FS + `Playnite.Deskto
   the Edit tool or `[IO.File]::ReadAllText(path, [Text.Encoding]::UTF8)`; never round-trip through `Get-Content`.
   Commit messages with apostrophes: `git commit -F <file>`.
 - Steam may take the Guide button while it runs (Steam setting "Guide button focuses Steam").
+- **Deadlock (froze the app after display changes, 2026-12-02):** .NET's SystemEvents thread hands every event to
+  the subscriber's SynchronizationContext with a *synchronous* Send. The UI thread reading window titles with
+  GetWindowText sends WM_GETTEXT to that thread's hidden window and waits → both wait forever. Fixes: subscribe to
+  SystemEvents without the UI context (`WithoutUiContext` in `BridgeController.Session.cs`, handlers BeginInvoke),
+  and `User32.GetWindowText` is bound to `InternalGetWindowText` (never sends a message). Never call anything that
+  sends a message to another thread's window from the UI thread without a timeout.
+- **Android "open input" link needs the TV's own live-TV app.** The owner disabled it (another launcher shows the
+  inputs, and its input screen isn't exported), so `content://android.media.tv/passthrough/…` doesn't resolve.
+  Fallback in `AdbRemote.WakeAndSwitchAsync`: the input's `hdmi_port` from `dumpsys tv_input`
+  (`AndroidTvInputs.HdmiPort`) → `input keyevent KEYCODE_TV_INPUT_HDMI_n` (HW15 = HDMI 1 on the owner's TV).
+  The wake also runs while TV mode is still on when the detection knows the TV is on another input
+  (`ActionContext.TvInputKnown`).
+- WPF ignores `Window.Opacity` unless the window was created with AllowsTransparency: the TV loading screen fades
+  with `SetLayeredWindowAttributes` (`WindowPlacement.SetAlpha`, fallback: content opacity). It waits 0.7 s after the
+  console home's window appears (WPF apps show a white frame first), then fades 0.45 s.

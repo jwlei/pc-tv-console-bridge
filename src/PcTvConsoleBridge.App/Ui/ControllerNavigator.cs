@@ -90,6 +90,18 @@ internal sealed class ControllerNavigator : IDisposable
                 button.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
             }
         }
+        else if (focused is ComboBoxItem item)
+        {
+            item.IsSelected = true;
+            if (ItemsControl.ItemsControlFromItemContainer(item) is ComboBox owner)
+            {
+                owner.IsDropDownOpen = false;
+            }
+        }
+        else if (focused is ComboBox dropdown)
+        {
+            dropdown.IsDropDownOpen = !dropdown.IsDropDownOpen;
+        }
         else if (focused is TextBox box)
         {
             box.SelectAll();

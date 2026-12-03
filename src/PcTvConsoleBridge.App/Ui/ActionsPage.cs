@@ -125,7 +125,8 @@ internal sealed class ActionsPage : UserControl
             Margin = new Thickness(0, 12, 0, 0),
             CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(1),
-            BorderBrush = Res<Brush>("TrackBrush"),
+            BorderBrush = Res<Brush>("CardBorderBrush"),
+            Background = Res<Brush>("CardFillBrush"),
         };
     }
 
@@ -151,7 +152,7 @@ internal sealed class ActionsPage : UserControl
                     Padding = new Thickness(12, 6, 12, 6),
                     CornerRadius = new CornerRadius(6),
                     BorderThickness = new Thickness(1),
-                    BorderBrush = on ? Res<Brush>("AccentBrush") : Res<Brush>("TrackBrush"),
+                    BorderBrush = on ? Res<Brush>("AccentBrush") : Res<Brush>("CardBorderBrush"),
                     Child = new TextBlock
                     {
                         Text = text(choice),
@@ -169,7 +170,7 @@ internal sealed class ActionsPage : UserControl
         return grid;
     }
 
-    /// <summary>An on/off line with the loading-screen style switch (a lit 3 px bar when on).</summary>
+    /// <summary>An on/off line with the same switch as the other pages.</summary>
     private Button SwitchRow(string label, string? hint, bool on, Action<bool> set)
     {
         var grid = new Grid();
@@ -182,14 +183,9 @@ internal sealed class ActionsPage : UserControl
             left.Children.Add(Muted(hint, 0, 2, 0));
         }
         grid.Children.Add(left);
-        var track = new Border { Style = Res<Style>("Switch"), Margin = new Thickness(16, 0, 0, 0) };
-        if (on)
-        {
-            track.Background = Res<Brush>("OnBrush");
-            track.Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 10, ShadowDepth = 0, Color = Res<Color>("OnColor"), Opacity = 0.55 };
-        }
-        Grid.SetColumn(track, 1);
-        grid.Children.Add(track);
+        UIElement toggle = new UiKit(this).SwitchGraphic(on);
+        Grid.SetColumn(toggle, 1);
+        grid.Children.Add(toggle);
         var b = new Button
         {
             Content = grid,

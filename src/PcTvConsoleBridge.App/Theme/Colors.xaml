@@ -7,7 +7,8 @@
 
     <Color x:Key="BackgroundColor">#0A0A0F</Color>
     <Color x:Key="TextColor">#F2F2F7</Color>
-    <Color x:Key="MutedTextColor">#9A9AAE</Color>
+    <!-- Hints and secondary text: #B4B4C6 (10:1 on the background; was #9A9AAE, 7.4:1). -->
+    <Color x:Key="MutedTextColor">#B4B4C6</Color>
     <Color x:Key="SweepBaseColor">#A3A3B8</Color>
     <Color x:Key="SweepMidColor">#D9D9E6</Color>
     <Color x:Key="SweepPeakColor">#FFFFFF</Color>
@@ -22,6 +23,9 @@
     <SolidColorBrush x:Key="SweepBaseBrush" Color="{StaticResource SweepBaseColor}" />
     <SolidColorBrush x:Key="TrackBrush" Color="{StaticResource TrackColor}" />
     <SolidColorBrush x:Key="GlowBrush" Color="{StaticResource GlowColor}" />
+    <!-- Card and field edges: #F2F2F7 at 14 %, cards with a faint 2.5 % fill, so groups stand apart. -->
+    <SolidColorBrush x:Key="CardBorderBrush" Color="#24F2F2F7" />
+    <SolidColorBrush x:Key="CardFillBrush" Color="#06F2F2F7" />
 
     <!-- Theme accent (replaced at start-up and live from Appearance; these are the "Silver" defaults). -->
     <Color x:Key="AccentColor">#C9C9D6</Color>

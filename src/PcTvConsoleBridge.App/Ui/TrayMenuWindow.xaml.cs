@@ -59,17 +59,9 @@ internal sealed partial class TrayMenuWindow : Window
         grid.Children.Add(left);
         if (e.IsOn is bool on)
         {
-            var track = new Border { Style = (Style)FindResource("Switch"), Margin = new Thickness(16, 0, 0, 0) };
-            if (on)
-            {
-                track.Background = (Brush)FindResource("OnBrush");
-                track.Effect = new System.Windows.Media.Effects.DropShadowEffect
-                {
-                    BlurRadius = 10, ShadowDepth = 0, Color = (Color)FindResource("OnColor"), Opacity = 0.55,
-                };
-            }
-            Grid.SetColumn(track, 1);
-            grid.Children.Add(track);
+            UIElement toggle = new UiKit(this).SwitchGraphic(on);
+            Grid.SetColumn(toggle, 1);
+            grid.Children.Add(toggle);
         }
         var button = new Button
         {

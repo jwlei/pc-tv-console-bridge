@@ -105,7 +105,6 @@ internal sealed partial class BridgeController : IDisposable
         _saveStateTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromSeconds(2) };
         _saveStateTimer.Tick += (_, _) => SaveState();
         _placements.ProgramPlacementsChanged += (_, _) => ScheduleStateSave();
-        SystemEvents.DisplaySettingsChanged += OnDisplayChanged;
         StartSessionWatch();
     }
 
@@ -452,7 +451,8 @@ internal sealed partial class BridgeController : IDisposable
             GameRunning: _rules.IsGameRunning(windows),
             GameOnTv: _rules.IsGameOnTv(windows, layout),
             HomeConfigured: _home is not null,
-            TvShowsPc: _last?.Input == PcInput.Shown && _lastAnswerAt is TimeSpan seen && Now - seen < TimeSpan.FromSeconds(10));
+            TvShowsPc: _last?.Input == PcInput.Shown && _lastAnswerAt is TimeSpan seen && Now - seen < TimeSpan.FromSeconds(10),
+            TvInputKnown: _last?.Input is PcInput.Shown or PcInput.NotShown && _lastAnswerAt is TimeSpan known && Now - known < TimeSpan.FromSeconds(10));
         ActionPlan plan = ActionPlanner.Plan(trigger, _settings.Actions.For(trigger), context);
         string what = TriggerInfo.Of(trigger).Title;
         _log.Write($"{what}: {plan.Reason}");
@@ -496,6 +496,11 @@ internal sealed partial class BridgeController : IDisposable
             {
                 try
                 {
+                    if (_splashUp && ReadNav().HasFlag(Core.Input.NavButtons.Back))
+                    {
+                        _splashUp = false;
+                        _ = _ui.BeginInvoke(CloseSplashByController);
+                    }
                     GuideEvent e = _guide.Update(IsGuideDown(), Now, detectHold: _settings.Actions.UsesHold);
                     if (e != GuideEvent.None && !Paused)
                     {
@@ -565,7 +570,7 @@ internal sealed partial class BridgeController : IDisposable
         }
     }
 
-    private void OnDisplayChanged(object? sender, EventArgs e) => _deskBounds = null;
+    private void OnDisplayChanged(object? sender, EventArgs e) => _ui.BeginInvoke(() => _deskBounds = null);   // system-events thread
 
     // ---------- first-run setup ----------
 
@@ -687,7 +692,6 @@ internal sealed partial class BridgeController : IDisposable
 
     public void Dispose()
     {
-        SystemEvents.DisplaySettingsChanged -= OnDisplayChanged;
         StopSessionWatch();
         if (!_preview)
         {
