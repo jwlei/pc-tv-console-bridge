@@ -134,6 +134,23 @@ public static class SafeProcess
 
     public static bool IsRunning(string exeName) => ProcessIdsOf(exeName).Count > 0;
 
+    /// <summary>The program file names ("game.exe") of every running process, in one pass (cheaper than asking per program).</summary>
+    public static IReadOnlySet<string> RunningExeNames()
+    {
+        Process[] all = Process.GetProcesses();
+        try
+        {
+            return all.Select(p => p.ProcessName + ".exe").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            foreach (Process p in all)
+            {
+                p.Dispose();
+            }
+        }
+    }
+
     private static ProcessStartInfo Info(string exePath, IEnumerable<string>? arguments)
     {
         var info = new ProcessStartInfo(exePath)

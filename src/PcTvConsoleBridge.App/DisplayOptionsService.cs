@@ -59,6 +59,48 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
         }
     }
 
+    /// <summary>The TV is the main display only because a game from <see cref="GameSettings.TvMainExes"/> runs.</summary>
+    public bool TvMainForGame { get; private set; }
+
+    /// <summary>A game that always opens on the main display started (TV mode on): the TV becomes the main display
+    /// until it ends. Nothing to do when TV mode already made the TV the main display (or turned the desk screens off).</summary>
+    public bool ApplyForGame(string exe)
+    {
+        TvSettings tv = Settings.Tv;
+        if (preview || TvMainForGame || WantsDisplayChange(tv) || tv.ScreenId.Length == 0)
+        {
+            return false;
+        }
+        DeskMainBeforeTvMain ??= ScreenReader.Read().Primary?.Screen.HardwareId;
+        MarkDisplaysChanged(true);
+        string? problem = DisplayTopology.Apply(tv.ScreenId, makeMain: true, othersOff: false);
+        if (problem is not null)
+        {
+            _log.Write($"couldn't make the TV the main display for {exe}: {problem}");
+            MarkDisplaysChanged(false);
+            return false;
+        }
+        TvMainForGame = true;
+        _log.Write($"{exe} started: the TV is the main display while it runs");
+        return true;
+    }
+
+    /// <summary>The last such game ended: the user's own layout back (HDR is left as TV mode set it). True when the
+    /// screens changed.</summary>
+    public bool RestoreAfterGame()
+    {
+        if (!TvMainForGame)
+        {
+            return false;
+        }
+        TvMainForGame = false;
+        bool restored = DisplayTopology.RestoreSaved();
+        _log.Write(restored ? "the game ended: your main display is back" : "the game ended, but your main display couldn't be put back");
+        MarkDisplaysChanged(false);
+        DeskMainBeforeTvMain = null;
+        return restored;
+    }
+
     /// <summary>TV mode off, exit, or a start after a crash: the user's own layout and HDR state back. True when the
     /// screens changed (windows should wait a moment before moving).</summary>
     public bool Restore(string why)
@@ -74,6 +116,7 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
         {
             return false;
         }
+        TvMainForGame = false;
         bool restored = DisplayTopology.RestoreSaved();
         _log.Write(restored ? $"your display layout is back ({why})" : $"couldn't put your display layout back ({why}): use Settings → Display");
         MarkDisplaysChanged(false);

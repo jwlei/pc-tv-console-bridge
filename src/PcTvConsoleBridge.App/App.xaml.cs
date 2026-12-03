@@ -347,7 +347,7 @@ public partial class App : Application
             MenuEntry.Divider,
             new("Exit", ExitApp),
         ];
-        _menu = new TrayMenuWindow(c.Paused ? c.Status : $"TV mode {(c.TvMode ? "on" : "off")} · {c.Status}", entries);
+        _menu = new TrayMenuWindow(c.Paused ? c.Status : $"TV mode {(c.TvMode ? "on" : "off")} · {c.StatusWithAge}", entries, c.LastDecision);
         _menu.Closed += (_, _) => _menu = null;
         _menu.Show();
     }

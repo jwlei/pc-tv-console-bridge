@@ -22,14 +22,14 @@ using PcTvConsoleBridge.Platform.Windows;
 namespace PcTvConsoleBridge.App;
 
 /// <summary>
-/// The app at run time. This file: TV checks (every 3 s) and the Xbox button (~10× a second), both off the UI thread,
-/// TV mode, and the toggles. Windows and the console home: BridgeController.Windows.cs; sound: BridgeController.Sound.cs.
+/// The app at run time. This file: TV checks (every 3 s, every second for a while when something is about to change)
+/// and the Xbox button (~10× a second), both off the UI thread, TV mode, and the toggles. Windows and the console home: BridgeController.Windows.cs; sound: BridgeController.Sound.cs.
 /// All decisions run on the UI thread. With <c>--preview</c> nothing is moved/started: actions are only logged.
 /// </summary>
 internal sealed partial class BridgeController : IDisposable
 {
-    private static readonly TimeSpan PresenceInterval = TimeSpan.FromSeconds(3);
     private static readonly TimeSpan GuideInterval = TimeSpan.FromMilliseconds(100);
+    private static readonly TimeSpan RumbleTime = TimeSpan.FromMilliseconds(140);
 
     private readonly RollingLog _log;
     private readonly Dispatcher _ui;
@@ -46,13 +46,13 @@ internal sealed partial class BridgeController : IDisposable
     /// <summary>For notifications: the desk screen to show them on.</summary>
     public string? DeskMainScreenId => DeskMainId;
     private readonly Controllers _pads = new();
-    private readonly PlayStationPads _psPads = new();
+    private readonly HidPads _hidPads = new();
 
-    private bool AnyControllerConnected() => _pads.AnyConnected() || (_settings.Controller.PlayStationButton && _psPads.AnyConnected(Now));
+    private bool AnyControllerConnected() => _pads.AnyConnected() || (_settings.Controller.PlayStationButton && _hidPads.AnyConnected(Now));
 
     /// <summary>D-pad / stick / A / B (✕ / ○) on any controller, for moving around the app's own windows.</summary>
     public Core.Input.NavButtons ReadNav() =>
-        _pads.ReadNav() | (_settings.Controller.PlayStationButton ? _psPads.ReadNav() : Core.Input.NavButtons.None);
+        _pads.ReadNav() | (_settings.Controller.PlayStationButton ? _hidPads.ReadNav() : Core.Input.NavButtons.None);
 
     /// <summary>"Ask again for games I said no to" (Settings → Games).</summary>
     public void ForgetFullResolutionAnswers() => _fullResolution.ForgetAnswers();
@@ -70,9 +70,15 @@ internal sealed partial class BridgeController : IDisposable
 
     public bool GameRunningNow() => _rules.IsGameRunning(Snap().Windows);
 
-    private bool IsGuideDown() => _pads.IsGuideDown(Now) || (_settings.Controller.PlayStationButton && _psPads.IsPsDown(Now));
+    /// <summary>The Xbox / PS / Home button that counts: player 1's, or any controller's (Settings → Controller).</summary>
+    private Core.Input.GuideReading ReadGuide() => Core.Input.GuideSources.Read(
+        _pads.ReadGuide(Now),
+        _settings.Controller.PlayStationButton ? _hidPads.ConsoleButtons(Now) : [],
+        _settings.Controller.AnyControllerButton);
     private readonly WindowReader _windows = new();
     private readonly GuideButtonTracker _guide = new();
+    private readonly CheckPace _pace = new();
+    private readonly SemaphoreSlim _checkNow = new(0);
     private readonly CancellationTokenSource _stop = new();
     private readonly DispatcherTimer _mouseTimer;
     private readonly DispatcherTimer _saveStateTimer;
@@ -85,6 +91,8 @@ internal sealed partial class BridgeController : IDisposable
     private ITvDetector _detector = new ManualDetector();
     private TvObservation? _last;
     private TimeSpan? _lastAnswerAt;
+    private TimeSpan? _lastCheckAt;
+    private (DateTime At, string What, string Summary)? _lastDecision;
     private string _status = "Checking the TV…";
     private ScreenRect? _deskBounds;
 
@@ -120,6 +128,20 @@ internal sealed partial class BridgeController : IDisposable
 
     /// <summary>One line for the tray: what the TV is doing.</summary>
     public string Status => _status;
+
+    /// <summary>For the tray menu: the TV's status and how fresh it is, e.g. "TV is showing the PC · checked 2 s ago".</summary>
+    public string StatusWithAge => _lastCheckAt is TimeSpan at && _settings.Tv.Detection != TvDetection.Manual
+        ? $"{_status} · {Core.Localization.Tr("checked {0} ago", Ago(Now - at))}"
+        : _status;
+
+    /// <summary>For the tray menu: the last thing that happened and what the app did about it (and why not), e.g.
+    /// "Xbox button, 2 min ago: nothing done: no controller connected, console home not opened". Null before the first.</summary>
+    public string? LastDecision => _lastDecision is { } d
+        ? $"{Core.Localization.Tr(d.What)}, {Core.Localization.Tr("{0} ago", Ago(DateTime.UtcNow - d.At))}: {d.Summary}"
+        : null;
+
+    private static string Ago(TimeSpan t) => t.TotalSeconds < 60 ? $"{Math.Max(0, (int)t.TotalSeconds)} s"
+        : t.TotalMinutes < 60 ? $"{(int)t.TotalMinutes} min" : $"{(int)t.TotalHours} h";
 
     private static TimeSpan Now => TimeSpan.FromMilliseconds(Environment.TickCount64);
 
@@ -183,6 +205,7 @@ internal sealed partial class BridgeController : IDisposable
         {
             ConfigureDetection(next);
             _deskBounds = null;
+            InvalidateSnap();
             _log.Write($"TV settings changed: detection {next.Tv.Detection}");
         }
         if (next.Sound != before.Sound)
@@ -279,6 +302,8 @@ internal sealed partial class BridgeController : IDisposable
         }
         TvMode = on;
         _log.Write($"TV mode {(on ? "ON" : "OFF")}: {reason}");
+        InvalidateSnap();
+        UpdateWatcherPace();
         if (on)
         {
             if (Layout().Tv is not null)
@@ -346,6 +371,7 @@ internal sealed partial class BridgeController : IDisposable
             _notify("Waking the TV", "Turning it on and switching it to the PC…", NotifyKind.Info);
             string done = await Task.Run(() => remote.WakeAndSwitchAsync(_stop.Token));
             _log.Write("wake the TV: " + done);
+            HurryChecks(checkNow: true);   // the TV should show the PC in a moment: notice it quickly
         }
         catch (OperationCanceledException)
         {
@@ -366,10 +392,9 @@ internal sealed partial class BridgeController : IDisposable
 
     private async Task PresenceLoop()
     {
-        using var timer = new PeriodicTimer(PresenceInterval);
         try
         {
-            do
+            while (!_stop.IsCancellationRequested)
             {
                 TvObservation obs;
                 try
@@ -388,11 +413,23 @@ internal sealed partial class BridgeController : IDisposable
                     obs = new TvObservation(true, PcInput.Unknown);   // couldn't ask: change nothing
                 }
                 await _ui.InvokeAsync(() => OnObservation(obs));
+                // Every 3 s, every second for a while after a change or an Xbox button press, or at once when asked.
+                await _checkNow.WaitAsync(_pace.Next(Now), _stop.Token).ConfigureAwait(false);
             }
-            while (await timer.WaitForNextTickAsync(_stop.Token).ConfigureAwait(false));
         }
         catch (OperationCanceledException)
         {
+        }
+    }
+
+    /// <summary>Something is about to change (Xbox button, the TV just changed, the app woke it): check the TV every
+    /// second for a while, and with <paramref name="checkNow"/> right away.</summary>
+    private void HurryChecks(bool checkNow)
+    {
+        _pace.Hurry(Now);
+        if (checkNow && _checkNow.CurrentCount == 0)
+        {
+            _checkNow.Release();
         }
     }
 
@@ -403,6 +440,7 @@ internal sealed partial class BridgeController : IDisposable
             return;
         }
         _last = obs;
+        _lastCheckAt = Now;
         if (obs.Answers)
         {
             _lastAnswerAt = Now;
@@ -419,16 +457,17 @@ internal sealed partial class BridgeController : IDisposable
         {
             _status = status;
             _log.Write(status);
+            HurryChecks(checkNow: false);   // confirm a lost answer or a new input quickly
         }
 
         TvPresenceDecision d = _machine.Evaluate(obs, TvMode, Now);
         if (d.SwitchedToPc)
         {
-            RunTrigger(ActionTrigger.TvSwitchedToPc);
+            _ = RunTrigger(ActionTrigger.TvSwitchedToPc);
         }
         if (d.TurnTvModeOff is TvModeOffReason off)
         {
-            RunTrigger(off == TvModeOffReason.TvTurnedOff ? ActionTrigger.TvTurnedOff : ActionTrigger.TvLeftPc);
+            _ = RunTrigger(off == TvModeOffReason.TvTurnedOff ? ActionTrigger.TvTurnedOff : ActionTrigger.TvLeftPc);
         }
         if (statusChanged && d.IsNothing)
         {
@@ -438,8 +477,9 @@ internal sealed partial class BridgeController : IDisposable
 
     // ---------- triggers → the user's actions ----------
 
-    /// <summary>Something happened: do what the user chose for it (Settings → Actions).</summary>
-    private void RunTrigger(ActionTrigger trigger)
+    /// <summary>Something happened: do what the user chose for it (Settings → Actions). Returns the plan, with the
+    /// reason, which the tray menu shows as the last decision.</summary>
+    private ActionPlan RunTrigger(ActionTrigger trigger)
     {
         IReadOnlyList<WindowInfo> windows = Snap().Windows;
         ScreenLayout layout = Layout();
@@ -455,7 +495,8 @@ internal sealed partial class BridgeController : IDisposable
             TvInputKnown: _last?.Input is PcInput.Shown or PcInput.NotShown && _lastAnswerAt is TimeSpan known && Now - known < TimeSpan.FromSeconds(10));
         ActionPlan plan = ActionPlanner.Plan(trigger, _settings.Actions.For(trigger), context);
         string what = TriggerInfo.Of(trigger).Title;
-        _log.Write($"{what}: {plan.Reason}");
+        _log.Write($"{what}: {plan.Summary}");
+        _lastDecision = (DateTime.UtcNow, what, plan.Summary);
 
         if (plan.WakeTv)
         {
@@ -483,6 +524,7 @@ internal sealed partial class BridgeController : IDisposable
         {
             _ = CloseHomeToBackgroundAsync();
         }
+        return plan;
     }
 
     // ---------- Xbox button ----------
@@ -492,6 +534,7 @@ internal sealed partial class BridgeController : IDisposable
         try
         {
             TimeSpan? lastError = null;
+            int? pressedOn = null;   // the Xbox-style slot the press came from (a hold fires after the button is up)
             while (!_stop.IsCancellationRequested)
             {
                 try
@@ -501,10 +544,20 @@ internal sealed partial class BridgeController : IDisposable
                         _splashUp = false;
                         _ = _ui.BeginInvoke(CloseSplashByController);
                     }
-                    GuideEvent e = _guide.Update(IsGuideDown(), Now, detectHold: _settings.Actions.UsesHold);
+                    Core.Input.GuideReading guide = ReadGuide();
+                    if (guide.Down)
+                    {
+                        pressedOn = guide.XInputSlot;
+                    }
+                    GuideEvent e = _guide.Update(guide.Down, Now, detectHold: _settings.Actions.UsesHold);
                     if (e != GuideEvent.None && !Paused)
                     {
-                        await _ui.InvokeAsync(() => RunTrigger(e == GuideEvent.Held ? ActionTrigger.XboxButtonHeld : ActionTrigger.XboxButton));
+                        HurryChecks(checkNow: true);   // the TV may be about to change (or be woken)
+                        ActionPlan plan = await _ui.InvokeAsync(() => RunTrigger(e == GuideEvent.Held ? ActionTrigger.XboxButtonHeld : ActionTrigger.XboxButton));
+                        if (plan.DoesSomething && _settings.Controller.RumbleOnButton && pressedOn is int slot && !_preview)
+                        {
+                            _pads.Rumble(slot, RumbleTime);   // "got it", felt without looking at a screen
+                        }
                     }
                 }
 #pragma warning disable CA1031 // the loop must survive anything; log at most once a minute
@@ -570,7 +623,11 @@ internal sealed partial class BridgeController : IDisposable
         }
     }
 
-    private void OnDisplayChanged(object? sender, EventArgs e) => _ui.BeginInvoke(() => _deskBounds = null);   // system-events thread
+    private void OnDisplayChanged(object? sender, EventArgs e) => _ui.BeginInvoke(() =>   // system-events thread
+    {
+        _deskBounds = null;
+        InvalidateSnap();
+    });
 
     // ---------- first-run setup ----------
 
@@ -663,15 +720,6 @@ internal sealed partial class BridgeController : IDisposable
 
     private ScreenLayout Layout() => ScreenReader.Read().ToLayout(_settings.Tv.ScreenId, DeskMainId);
 
-    /// <summary>Screens and every window except the app's own (its toasts and loading screen are never moved).</summary>
-    private (ScreenSnapshot Screens, ScreenLayout Layout, IReadOnlyList<WindowInfo> Windows) Snap()
-    {
-        ScreenSnapshot screens = ScreenReader.Read();
-        ScreenLayout layout = screens.ToLayout(_settings.Tv.ScreenId, DeskMainId);
-        int me = Environment.ProcessId;
-        return (screens, layout, [.. _windows.ReadAll(screens).Where(w => w.ProcessId != me)]);
-    }
-
     /// <summary>Runs an action, or in preview mode only logs it (the same message at most every 30 s).</summary>
     private bool Act(string description, Action action)
     {
@@ -709,9 +757,10 @@ internal sealed partial class BridgeController : IDisposable
             SaveState();
         }
         (_audio as IDisposable)?.Dispose();
-        _psPads.Dispose();
+        _hidPads.Dispose();
         _splash?.Close();
         _stop.Dispose();
+        _checkNow.Dispose();
         StopAdbIfAsked();
     }
 

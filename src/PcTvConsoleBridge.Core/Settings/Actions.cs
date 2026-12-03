@@ -143,6 +143,35 @@ public static class TriggerChoices
 public sealed record ActionPlan(bool? SetTvMode, bool OpenHome, bool CloseHome, bool? SetMouseLock, string Reason, bool WakeTv = false)
 {
     public static ActionPlan Nothing(string reason) => new(null, false, false, null, reason);
+
+    /// <summary>The plan changes something (for the controller's short rumble: "button recognised").</summary>
+    public bool DoesSomething => SetTvMode is not null || OpenHome || CloseHome || SetMouseLock is not null || WakeTv;
+
+    /// <summary>Everything decided, in one line for the log and the tray menu, e.g. "TV mode on · console home to the
+    /// front", or "no controller connected, console home not opened" (the reason says why nothing happened).</summary>
+    public string Summary
+    {
+        get
+        {
+            var parts = new List<string>();
+            if (SetTvMode is bool on)
+            {
+                parts.Add(on ? "TV mode on" : "TV mode off");
+            }
+            if (SetMouseLock is bool locked)
+            {
+                parts.Add(locked ? "mouse locked" : "mouse unlocked");
+            }
+            if (!(parts.Count > 0 && Reason == NoHomeAction))
+            {
+                parts.Add(!DoesSomething && Reason == NoHomeAction ? "nothing to do" : Reason);
+            }
+            return string.Join(" · ", parts);
+        }
+    }
+
+    /// <summary>The reason when the console home isn't part of the plan.</summary>
+    public const string NoHomeAction = "no console home action";
 }
 
 /// <summary>The situation when a trigger happens.</summary>
@@ -191,7 +220,7 @@ public static class ActionPlanner
         string reason;
         if (!c.HomeConfigured || a.Home == HomeAction.Nothing)
         {
-            reason = "no console home action";
+            reason = ActionPlan.NoHomeAction;
         }
         else if (a.Home == HomeAction.Open)
         {

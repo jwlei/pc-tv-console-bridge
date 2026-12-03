@@ -15,6 +15,7 @@ public sealed unsafe class Controllers
 
     private readonly delegate* unmanaged<uint, XINPUT_STATE*, uint> _getState;
     private readonly delegate* unmanaged<uint, XINPUT_STATE*, uint> _getStateEx;
+    private readonly delegate* unmanaged<uint, XINPUT_VIBRATION*, uint> _setState;
     private readonly bool[] _connected = [true, true, true, true];
     private TimeSpan? _lastScan;   // null = never (TimeSpan.MinValue would overflow in "now - last")
 
@@ -28,6 +29,7 @@ public sealed unsafe class Controllers
         }
         _getState = (delegate* unmanaged<uint, XINPUT_STATE*, uint>)Kernel32.GetProcAddress(module, "XInputGetState");
         _getStateEx = (delegate* unmanaged<uint, XINPUT_STATE*, uint>)Kernel32.GetProcAddressOrdinal(module, 100);
+        _setState = (delegate* unmanaged<uint, XINPUT_VIBRATION*, uint>)Kernel32.GetProcAddress(module, "XInputSetState");
     }
 
     /// <summary>XInput is available at all.</summary>
@@ -55,21 +57,21 @@ public sealed unsafe class Controllers
     }
 
     /// <summary>
-    /// Is the Guide button held on any controller? Poll ~10× a second. Empty slots are slow to ask, so they are only
-    /// checked every 3 s. Not thread-safe: call from one thread.
+    /// Each slot: is a controller there, is its Guide button held? Poll ~10× a second. Empty slots are slow to ask, so
+    /// they are only checked every 3 s (until then they count as empty). Not thread-safe: call from one thread.
     /// </summary>
-    public bool IsGuideDown(TimeSpan now)
+    public XInputSlot[] ReadGuide(TimeSpan now)
     {
+        var slots = new XInputSlot[4];
         if (_getStateEx == null)
         {
-            return false;
+            return slots;
         }
         bool rescan = _lastScan is null || now - _lastScan.Value > EmptySlotRescan;
         if (rescan)
         {
             _lastScan = now;
         }
-        bool down = false;
         XINPUT_STATE s;
         for (uint i = 0; i < 4; i++)
         {
@@ -79,9 +81,29 @@ public sealed unsafe class Controllers
             }
             bool ok = _getStateEx(i, &s) == ErrorSuccess;
             _connected[i] = ok;
-            down |= ok && (s.wButtons & GuideButton) != 0;
+            slots[i] = new XInputSlot(ok, ok && (s.wButtons & GuideButton) != 0);
         }
-        return down;
+        return slots;
+    }
+
+    /// <summary>A short rumble on one controller ("button recognised"). Runs in the background; harmless when the
+    /// controller has gone.</summary>
+    public void Rumble(int slot, TimeSpan duration)
+    {
+        if (_setState == null || slot is < 0 or > 3)
+        {
+            return;
+        }
+        var on = new XINPUT_VIBRATION { wLeftMotorSpeed = 0x6000, wRightMotorSpeed = 0x9000 };
+        _ = _setState((uint)slot, &on);
+        uint which = (uint)slot;
+        _ = Task.Delay(duration).ContinueWith(_ => Stop(which), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+    }
+
+    private void Stop(uint slot)
+    {
+        var off = new XINPUT_VIBRATION();
+        _ = _setState(slot, &off);
     }
 
     /// <summary>D-pad / left stick / A / B on any connected controller (for moving around the app's windows).</summary>

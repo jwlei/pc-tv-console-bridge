@@ -19,7 +19,7 @@ internal static class UiSnapshots
             Tv = new TvSettings { Detection = TvDetection.AndroidTvAdb, Host = "living-room-tv", AdbPath = @"C:\platform-tools\adb.exe",
                                   AdbInputSetting = "vendor_tv_input_current", PcInputId = "15" },
             Launcher = new LauncherSettings { Kind = LauncherKind.Playnite },
-            Games = new GameSettings { LauncherExes = ["kartlauncher.exe"], NoFullResolutionExes = ["strategy.exe"] },
+            Games = new GameSettings { LauncherExes = ["kartlauncher.exe"], NoFullResolutionExes = ["strategy.exe"], TvMainExes = ["racer.exe"] },
             Appearance = new AppearanceSettings { Mode = ColorMode.OneColor, Accent = "Magenta", TrayIcon = "Gamepad" },
         };
         Theme.Apply(resources, sample.Appearance);
@@ -87,7 +87,7 @@ internal static class UiSnapshots
         }
         setup.Close();
 
-        var menu = new TrayMenuWindow("TV mode on · TV is showing the PC",
+        var menu = new TrayMenuWindow("TV mode on · TV is showing the PC · checked 2 s ago",
         [
             new("TV mode", () => { }, true, Hint: "Ctrl+Alt+Shift+T"),
             new("Mouse lock", () => { }, false, Hint: "Alt+Shift+Z"),
@@ -100,14 +100,15 @@ internal static class UiSnapshots
             new("Report a bug…", () => { }),
             MenuEntry.Divider,
             new("Exit", () => { }),
-        ]);
+        ], "Xbox button, 3 min ago: a game is running, console home left alone");
         Render(Detach(menu), double.NaN, System.IO.Path.Combine(folder, "tray-menu.png"));
         menu.Close();
 
         var splash = new TvSplashWindow();
         splash.TitleText.Text = Text.Spaced("Let's play");
-        splash.SubText.Text = "Back to Playnite";
-        splash.Bar.Width = 240;
+        splash.StatusText.Text = string.Join(' ', "STARTING PLAYNITE".AsEnumerable());
+        splash.EtaText.Text = "About 4 s left";
+        splash.Bar.Width = 290;
         var splashContent = (UIElement)splash.Content;
         splash.Content = null;
         var frame = new System.Windows.Controls.Border { Width = 960, Height = 540, Background = (Brush)resources["BackgroundBrush"], Child = splashContent };

@@ -127,6 +127,15 @@ internal static class SelfTest
         Line();
         Line($"Controller: XInput {(pads.IsAvailable ? "available" : "NOT available")}, " +
              $"Xbox button readable: {(pads.CanReadGuide ? "yes" : "no")}, connected now: {(pads.AnyConnected() ? "yes" : "no")}");
+        using (var hidPads = new HidPads())
+        {
+            hidPads.AnyConnected(TimeSpan.FromMilliseconds(Environment.TickCount64));
+            IReadOnlyList<string> models = hidPads.ConnectedModels();
+            Line($"  PlayStation / Switch: {(models.Count == 0 ? "none connected" : string.Join(", ", models))}" +
+                 $"{(settings.Controller.PlayStationButton ? "" : " (their button is switched off)")}");
+        }
+        Line($"  Xbox button counts from: {(settings.Controller.AnyControllerButton ? "every controller" : "player 1 only")}, " +
+             $"rumble: {(settings.Controller.RumbleOnButton ? "on" : "off")}");
 
         // Sound
         Line();

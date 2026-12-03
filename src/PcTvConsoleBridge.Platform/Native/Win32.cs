@@ -58,6 +58,13 @@ internal struct XINPUT_STATE
     public short sThumbLX, sThumbLY, sThumbRX, sThumbRY;
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct XINPUT_VIBRATION
+{
+    public ushort wLeftMotorSpeed;
+    public ushort wRightMotorSpeed;
+}
+
 internal static unsafe partial class User32
 {
     public const int GWL_STYLE = -16, GWL_EXSTYLE = -20;

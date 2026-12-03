@@ -18,11 +18,17 @@ internal sealed partial class TrayMenuWindow : Window
 {
     private bool _closing;
 
-    public TrayMenuWindow(string status, IReadOnlyList<MenuEntry> entries)
+    /// <param name="lastDecision">The last trigger and what was done about it (and why), or null.</param>
+    public TrayMenuWindow(string status, IReadOnlyList<MenuEntry> entries, string? lastDecision = null)
     {
         InitializeComponent();
         Header.Text = Text.Spaced("PlayBridge");
         Status.Text = status;
+        if (lastDecision is not null)
+        {
+            LastDecision.Text = Tr("Last: {0}", lastDecision);
+            LastDecision.Visibility = Visibility.Visible;
+        }
         foreach (MenuEntry e in entries)
         {
             Items.Children.Add(ReferenceEquals(e, MenuEntry.Divider) ?new Border { Style = (Style)FindResource("Divider") } : Row(e));

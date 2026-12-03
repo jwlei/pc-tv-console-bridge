@@ -19,6 +19,9 @@
     <PublishSingleFile>true</PublishSingleFile>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <!-- Compiled ahead of time at publish: a tray app that starts with Windows starts noticeably faster (the exe grows a
+         little). Only affects publish, not build or tests. -->
+    <PublishReadyToRun>true</PublishReadyToRun>
   </PropertyGroup>
 
   <!-- Bundled fonts (SIL Open Font License 1.1, licences next to them): never downloaded at run time. -->

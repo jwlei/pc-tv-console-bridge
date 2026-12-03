@@ -72,6 +72,15 @@ internal sealed partial class SettingsWindow
             }
         };
         _highlightTimer.Tick += (_, _) => ClearHighlight();
+        // The index (every page built once, offscreen) is made when the search box gets the focus, once the window is
+        // idle: opening Settings stays fast, and the first letter typed doesn't wait for it.
+        SearchBox.GotKeyboardFocus += (_, _) =>
+        {
+            if (_searchIndex is null)
+            {
+                Dispatcher.BeginInvoke(() => _searchIndex ??= BuildIndex(), DispatcherPriority.ApplicationIdle);
+            }
+        };
     }
 
     private bool Searching => _query.Length > 0;

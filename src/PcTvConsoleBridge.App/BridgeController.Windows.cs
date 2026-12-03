@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Windows.Threading;
 using PcTvConsoleBridge.App.Ui;
 using PcTvConsoleBridge.Core.Games;
@@ -6,6 +7,7 @@ using PcTvConsoleBridge.Core.Launchers;
 using PcTvConsoleBridge.Core.Placement;
 using PcTvConsoleBridge.Core.Settings;
 using PcTvConsoleBridge.Core.Windows;
+using PcTvConsoleBridge.Platform.Processes;
 using PcTvConsoleBridge.Platform.Screens;
 using PcTvConsoleBridge.Platform.Windows;
 
@@ -18,29 +20,47 @@ internal sealed partial class BridgeController
     private static readonly TimeSpan SplashTimeout = TimeSpan.FromSeconds(30);
     private static readonly int[] NewWindowChecksMs = [300, 2000, 5000];   // programs reposition themselves while starting
 
+    private static readonly TimeSpan SlowTick = TimeSpan.FromMilliseconds(50);
+    private static readonly TimeSpan SlowRead = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan SnapshotFresh = TimeSpan.FromMilliseconds(200);
+
     private readonly HashSet<nint> _movedByHand = [];
     private readonly HashSet<nint> _reported = [];
     private readonly HashSet<nint> _focusedOnce = [];
     private readonly HashSet<nint> _pendingNew = [];
-    private readonly List<DispatcherTimer> _timers = [];
+    private readonly HashSet<nint> _cantMove = [];
+    private readonly HashSet<string> _adminReported = new(StringComparer.OrdinalIgnoreCase);
+    private readonly List<Watcher> _watchers = [];
     private WindowEvents? _events;
+
+    /// <summary>A regular check: how often in TV mode and outside it, and whether it is running right now.</summary>
+    private sealed class Watcher(DispatcherTimer timer, TimeSpan active, TimeSpan idle)
+    {
+        public DispatcherTimer Timer { get; } = timer;
+        public TimeSpan Active { get; } = active;
+        public TimeSpan Idle { get; } = idle;
+        public bool Busy { get; set; }
+    }
 
     private void StartWindowWatchers()
     {
-        // Window events do most of the work; these regular checks are the safety net.
-        Every(TimeSpan.FromSeconds(2), PullGamesToTv);
-        Every(TimeSpan.FromSeconds(1), WatchHomeWindows);
-        Every(TimeSpan.FromMilliseconds(250), () =>
+        // Window events do most of the work; these regular checks are the safety net. Each runs only while it has
+        // something to do, reads the windows off the UI thread first (one reading shared by the checks of the same
+        // moment), and runs less often while TV mode is off.
+        Every("games to the TV", TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), () => TvMode, () => true, PullGamesToTv);
+        Every("console home windows", TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(5), () => TvMode && _home is not null, () => true, WatchHomeWindows);
+        Every("loading screen", TimeSpan.FromMilliseconds(250), TimeSpan.FromSeconds(1), () => _splash is { IsVisible: true }, () => true, () =>
         {
-            if (_splash is { IsVisible: true })   // only while a loading screen is up: end it the moment the home appears
-            {
-                (_, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
-                CheckSplash(layout, windows);
-            }
+            (_, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
+            CheckSplash(layout, windows);   // ends it the moment the home appears
         });
-        Every(TimeSpan.FromSeconds(2), WatchHome);
-        Every(TimeSpan.FromSeconds(1), () => SyncSound(force: false));
-        Every(TimeSpan.FromSeconds(1), CheckSoundMoves);
+        Every("console home", TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), () => _home is not null, () => TvMode, WatchHome);
+        Every("sound follows windows", TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3),
+            () => _audio is not null && _settings.Sound.FollowWindows && (TvMode || _soundOnTv.Count > 0), () => true, () => SyncSound(force: false));
+        Every("sound check", TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2),
+            () => _audio is not null && (_soundChecks.Count > 0 || _soundOnTv.Count > 0), () => false, CheckSoundMoves);
+        EveryAsync("TV as main display for a game", TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2),
+            () => (TvMode && _settings.Games.TvMainExes.Count > 0) || _display.TvMainForGame, WatchTvMainGames);
         try
         {
             _events = new WindowEvents();
@@ -57,29 +77,80 @@ internal sealed partial class BridgeController
 
     private void StopWindowWatchers()
     {
-        foreach (DispatcherTimer t in _timers)
+        foreach (Watcher w in _watchers)
         {
-            t.Stop();
+            w.Timer.Stop();
         }
         _events?.Dispose();
     }
 
-    private void Every(TimeSpan interval, Action tick)
+    /// <summary>TV mode changed: the checks switch to their TV-mode or resting pace.</summary>
+    private void UpdateWatcherPace()
     {
-        var t = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = interval };
-        t.Tick += (_, _) =>
+        foreach (Watcher w in _watchers)
         {
-            if (!Paused)
+            TimeSpan interval = TvMode ? w.Active : w.Idle;
+            if (w.Timer.Interval != interval)
             {
-                Guarded(tick);
+                w.Timer.Interval = interval;
+            }
+        }
+    }
+
+    /// <param name="wanted">Asked first on each tick: the check only runs when there is something to do.</param>
+    /// <param name="needsWindows">The check reads the windows: they are read off the UI thread before it runs.</param>
+    private void Every(string name, TimeSpan active, TimeSpan idle, Func<bool> wanted, Func<bool> needsWindows, Action tick) =>
+        EveryAsync(name, active, idle, wanted, async () =>
+        {
+            if (needsWindows())
+            {
+                await RefreshSnapAsync();
+                if (Paused || !wanted())
+                {
+                    return;   // changed while the windows were read
+                }
+            }
+            long start = Stopwatch.GetTimestamp();
+            Guarded(tick, name);
+            TimeSpan took = Stopwatch.GetElapsedTime(start);
+            if (took > SlowTick)
+            {
+                LogThrottled("slow:" + name, $"slow check: {name} took {took.TotalMilliseconds:F0} ms on the UI thread");
+            }
+        });
+
+    private void EveryAsync(string name, TimeSpan active, TimeSpan idle, Func<bool> wanted, Func<Task> tick)
+    {
+        var t = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = TvMode ? active : idle };
+        var watcher = new Watcher(t, active, idle);
+        t.Tick += async (_, _) =>
+        {
+            if (Paused || watcher.Busy || !wanted())
+            {
+                return;
+            }
+            watcher.Busy = true;   // a slow tick is never overlapped by the next one
+            try
+            {
+                await tick();
+            }
+#pragma warning disable CA1031 // watchers must survive anything
+            catch (Exception e)
+#pragma warning restore CA1031
+            {
+                LogThrottled("error:" + name, $"ERROR in {name} (kept running): {e.Message}");
+            }
+            finally
+            {
+                watcher.Busy = false;
             }
         };
         t.Start();
-        _timers.Add(t);
+        _watchers.Add(watcher);
     }
 
     /// <summary>A failing check is logged (at most once a minute per kind) and the watchers keep running.</summary>
-    private void Guarded(Action action)
+    private void Guarded(Action action, string? name = null)
     {
         try
         {
@@ -89,13 +160,78 @@ internal sealed partial class BridgeController
         catch (Exception e)
 #pragma warning restore CA1031
         {
-            string key = "error:" + action.Method.Name;
-            if (!_wouldLogged.TryGetValue(key, out DateTime at) || DateTime.UtcNow - at > TimeSpan.FromMinutes(1))
-            {
-                _wouldLogged[key] = DateTime.UtcNow;
-                _log.Write($"ERROR in {action.Method.Name} (kept running): {e.Message}");
-            }
+            string what = name ?? action.Method.Name;
+            LogThrottled("error:" + what, $"ERROR in {what} (kept running): {e.Message}");
         }
+    }
+
+    private void LogThrottled(string key, string message)
+    {
+        if (!_wouldLogged.TryGetValue(key, out DateTime at) || DateTime.UtcNow - at > TimeSpan.FromMinutes(1))
+        {
+            _wouldLogged[key] = DateTime.UtcNow;
+            _log.Write(message);
+        }
+    }
+
+    // ---------- reading the windows ----------
+
+    private sealed record Snapshot(ScreenSnapshot Screens, ScreenLayout Layout, IReadOnlyList<WindowInfo> Windows);
+
+    private Snapshot? _snap;
+    private long _snapAt;
+    private int _snapVersion;
+
+    /// <summary>Screens and every window except the app's own (its toasts and loading screen are never moved). A reading
+    /// from the last 200 ms is reused (the checks of one moment share it); a move or a window event makes it stale.</summary>
+    private (ScreenSnapshot Screens, ScreenLayout Layout, IReadOnlyList<WindowInfo> Windows) Snap()
+    {
+        if (_snap is null || Stopwatch.GetElapsedTime(_snapAt) > SnapshotFresh)
+        {
+            _snap = ReadSnapshot(_settings.Tv.ScreenId, DeskMainId);
+            _snapAt = Stopwatch.GetTimestamp();
+        }
+        return (_snap.Screens, _snap.Layout, _snap.Windows);
+    }
+
+    /// <summary>Reads the windows on a worker thread, so the UI thread (Settings, notifications) never waits for it.
+    /// Safe: reading titles uses InternalGetWindowText, which never sends a message to another window.</summary>
+    private async Task RefreshSnapAsync()
+    {
+        if (_snap is not null && Stopwatch.GetElapsedTime(_snapAt) <= SnapshotFresh)
+        {
+            return;
+        }
+        int version = _snapVersion;
+        string tvId = _settings.Tv.ScreenId;
+        string? deskMain = DeskMainId;
+        long start = Stopwatch.GetTimestamp();
+        Snapshot fresh = await Task.Run(() => ReadSnapshot(tvId, deskMain));
+        TimeSpan took = Stopwatch.GetElapsedTime(start);
+        if (took > SlowRead)
+        {
+            LogThrottled("slow:read", $"slow check: reading the windows took {took.TotalMilliseconds:F0} ms");
+        }
+        if (version == _snapVersion)   // nothing moved meanwhile
+        {
+            _snap = fresh;
+            _snapAt = Stopwatch.GetTimestamp();
+        }
+    }
+
+    private Snapshot ReadSnapshot(string tvId, string? deskMain)
+    {
+        ScreenSnapshot screens = ScreenReader.Read();
+        ScreenLayout layout = screens.ToLayout(tvId, deskMain);
+        int me = Environment.ProcessId;
+        return new Snapshot(screens, layout, [.. _windows.ReadAll(screens).Where(w => w.ProcessId != me)]);
+    }
+
+    /// <summary>Windows changed (moved, opened, closed, TV mode, screens): the next check reads them again.</summary>
+    private void InvalidateSnap()
+    {
+        _snap = null;
+        _snapVersion++;
     }
 
     private bool IsHomeMain(WindowInfo w) => _home?.IsMainWindow(w) ?? false;
@@ -107,6 +243,10 @@ internal sealed partial class BridgeController
     /// <summary>To its remembered spot on that side, else centred/filled on the TV or main desk screen.</summary>
     private bool MoveWindow(WindowInfo w, Side side, ScreenSnapshot screens, ScreenLayout layout)
     {
+        if (_cantMove.Contains(w.Handle))
+        {
+            return false;   // runs as administrator: Windows won't let the app move it, so it isn't tried again
+        }
         MoveResult r = MovePlanner.Plan(w, side, layout, _placements);
         if (r.Plan is MovePlan.CannotMove)
         {
@@ -114,7 +254,33 @@ internal sealed partial class BridgeController
         }
         bool done = false;
         Act($"move {w.ExeName} to the {(side == Side.Tv ? "TV" : "desk")}", () => done = WindowMover.Apply(w, r.Plan, screens));
+        InvalidateSnap();
+        if (!done && !_preview && RunsAsAdmin(w))
+        {
+            _cantMove.Add(w.Handle);
+        }
         return done || _preview;
+    }
+
+    /// <summary>
+    /// The window's program runs as administrator and the app doesn't: Windows doesn't let a normal program move an
+    /// administrator's windows (UIPI). Logged and told once per program, with what to do about it.
+    /// </summary>
+    private bool RunsAsAdmin(WindowInfo w)
+    {
+        if (ProcessElevation.ThisIsElevated || ProcessElevation.IsElevated(w.ProcessId) != true)
+        {
+            return false;
+        }
+        string exe = w.ExeName.Length > 0 ? w.ExeName : "A program";
+        if (_adminReported.Add(exe))
+        {
+            _log.Write($"{exe} runs as administrator: Windows doesn't let the app move its windows");
+            _notify($"{exe} runs as administrator",
+                "Windows doesn't let PlayBridge move its windows, so it can't follow the TV. Start it without \u201cRun as " +
+                "administrator\u201d (check its shortcut and its Compatibility settings).", NotifyKind.Warning);
+        }
+        return true;
     }
 
     /// <summary>TV mode off: everything on the TV back to its desk spot (minimised ones too). The console home's main
@@ -202,6 +368,7 @@ internal sealed partial class BridgeController
         {
             return;
         }
+        InvalidateSnap();
         if (!_pendingNew.Add(hwnd))
         {
             return;
@@ -267,6 +434,7 @@ internal sealed partial class BridgeController
             return;
         }
         _movedAt[hwnd] = DateTime.UtcNow;
+        InvalidateSnap();
         if (_movedTimer is null)
         {
             _movedTimer = new DispatcherTimer(DispatcherPriority.Background, _ui) { Interval = TimeSpan.FromMilliseconds(150) };
@@ -309,6 +477,8 @@ internal sealed partial class BridgeController
 
     private void Forget(nint hwnd)
     {
+        InvalidateSnap();
+        _cantMove.Remove(hwnd);
         _movedAt.Remove(hwnd);
         if (_gameWindowsOnTv.Remove(hwnd, out int gamePid))
         {
@@ -352,6 +522,33 @@ internal sealed partial class BridgeController
         });
     }
 
+    // ---------- the TV as main display while some games run ----------
+
+    /// <summary>
+    /// Every 0.5 s in TV mode when games are listed under "TV as main display": when one starts, the TV becomes
+    /// Windows' main display (the game opens there), and when the last one ends, the user's layout comes back. Polled,
+    /// because a normal program can't be told when processes start; the process list is read off the UI thread.
+    /// </summary>
+    private async Task WatchTvMainGames()
+    {
+        IReadOnlyList<string> listed = _settings.Games.TvMainExes;
+        IReadOnlySet<string> running = listed.Count == 0 ? new HashSet<string>() : await Task.Run(SafeProcess.RunningExeNames);
+        string? game = TvMode ? listed.FirstOrDefault(running.Contains) : null;
+        if (game is not null && !_display.TvMainForGame && Layout().Tv is not null)
+        {
+            if (_display.ApplyForGame(game))
+            {
+                _deskBounds = null;
+                InvalidateSnap();
+            }
+        }
+        else if (game is null && _display.TvMainForGame && _display.RestoreAfterGame())
+        {
+            _deskBounds = null;
+            InvalidateSnap();
+        }
+    }
+
     // ---------- "move this window" hotkey ----------
 
     public void MoveActiveWindow()
@@ -370,6 +567,12 @@ internal sealed partial class BridgeController
         if (w.ExePath.Length == 0)
         {
             _notify("Can't move this window", "It probably runs as administrator.", NotifyKind.Warning);
+            return;
+        }
+        if (_cantMove.Contains(w.Handle) || (!ProcessElevation.ThisIsElevated && ProcessElevation.IsElevated(w.ProcessId) == true))
+        {
+            _adminReported.Remove(w.ExeName);   // asked by hand: always say why
+            RunsAsAdmin(w);
             return;
         }
         _movedByHand.Add(w.Handle);

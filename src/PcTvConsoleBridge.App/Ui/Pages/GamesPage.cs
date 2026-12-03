@@ -103,7 +103,7 @@ internal sealed class GamesPage(SettingsDraft draft, Action? forgetAnswers = nul
             _pendingProgram = null;   // it has an option now: it's in the lists
         }
         List<ProgramOption> rows = _pendingProgram is null ? [.. options]
-            : [.. options, new ProgramOption(_pendingProgram, StaysAtDesk: false, IsLauncher: false, SoundStays: false, NoFullResolution: false)];
+            : [.. options, new ProgramOption(_pendingProgram, StaysAtDesk: false, IsLauncher: false, SoundStays: false, NoFullResolution: false, TvMain: false)];
         if (rows.Count > 0)
         {
             panel.Children.Add(HeaderRow());
@@ -157,6 +157,9 @@ internal sealed class GamesPage(SettingsDraft draft, Action? forgetAnswers = nul
                                       "on the TV and is closed after the game, so the console home comes back.", 11, new Thickness(0, 2, 0, 0)));
         legend.Children.Add(Kit.Muted("Desk program: never moved to the TV and never counted as a game (tools, crash reporters, games " +
                                       "you play at the desk).", 11, new Thickness(0, 2, 0, 0)));
+        legend.Children.Add(Kit.Muted("TV main screen: for games that always open on Windows' main display. In TV mode, the TV becomes " +
+                                      "the main display as soon as the game starts, and your layout comes back when it ends. Not needed " +
+                                      "when the TV is the main display for all of TV mode (TV page).", 11, new Thickness(0, 2, 0, 0)));
         panel.Children.Add(legend);
         return panel;
     }
@@ -164,8 +167,8 @@ internal sealed class GamesPage(SettingsDraft draft, Action? forgetAnswers = nul
     private Grid HeaderRow()
     {
         Grid row = Columns();
-        string[] heads = ["Program", "Type", "Sound stays put", "Keep its resolution", ""];
-        for (int i = 0; i < 4; i++)
+        string[] heads = ["Program", "Type", "Sound stays put", "Keep its resolution", "TV main screen", ""];
+        for (int i = 0; i < 5; i++)
         {
             TextBlock t = Kit.Muted(heads[i], 11, new Thickness(0));
             Grid.SetColumn(t, i);
@@ -178,7 +181,11 @@ internal sealed class GamesPage(SettingsDraft draft, Action? forgetAnswers = nul
     private static Grid Columns()
     {
         var row = new Grid { Margin = new Thickness(0, 4, 0, 4) };
-        foreach (GridLength w in new[] { new GridLength(1, GridUnitType.Star), new GridLength(170), new GridLength(130), new GridLength(150), new GridLength(48) })
+        foreach (GridLength w in new[]
+                 {
+                     new GridLength(1, GridUnitType.Star), new GridLength(170), new GridLength(120), new GridLength(135),
+                     new GridLength(115), new GridLength(48),
+                 })
         {
             row.ColumnDefinitions.Add(new ColumnDefinition { Width = w });
         }
@@ -214,6 +221,11 @@ internal sealed class GamesPage(SettingsDraft draft, Action? forgetAnswers = nul
                 $"{o.Exe}: keep its resolution", "Never given the full-resolution fix (see above).");
             Grid.SetColumn(keep, 3);
             row.Children.Add(keep);
+
+            Button main = Kit.Check(o.TvMain, v => Set(x => ProgramOptions.With(x, o with { TvMain = v })),
+                $"{o.Exe}: TV main screen", "The TV is Windows' main display while it runs (in TV mode).");
+            Grid.SetColumn(main, 4);
+            row.Children.Add(main);
         }
 
         var remove = Kit.SmallButton("✕", () =>
@@ -226,7 +238,7 @@ internal sealed class GamesPage(SettingsDraft draft, Action? forgetAnswers = nul
         });
         remove.ToolTip = "Remove";
         System.Windows.Automation.AutomationProperties.SetName(remove, "Remove " + o.Exe);
-        Grid.SetColumn(remove, 4);
+        Grid.SetColumn(remove, 5);
         row.Children.Add(remove);
         return row;
     }

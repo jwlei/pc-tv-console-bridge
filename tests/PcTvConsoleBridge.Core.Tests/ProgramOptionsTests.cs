@@ -42,4 +42,29 @@ public class ProgramOptionsTests
         Assert.Empty(ProgramOptions.From(removed));
         Assert.Equal(new SoundSettings().IgnoredExes, removed.Sound.IgnoredExes);
     }
+
+    [Fact]
+    public void Tv_main_screen_is_a_per_program_option()
+    {
+        AppSettings s = ProgramOptions.With(Empty, new ProgramOption("racer.exe", false, false, false, false, TvMain: true));
+        Assert.Equal(["racer.exe"], s.Games.TvMainExes);
+        Assert.True(ProgramOptions.From(s).Single().TvMain);
+        Assert.Empty(SettingsValidator.Validate(s));
+        Assert.Empty(ProgramOptions.Remove(s, "racer.exe").Games.TvMainExes);
+    }
+
+    [Fact]
+    public void A_desk_program_never_makes_the_tv_the_main_display()
+    {
+        AppSettings s = ProgramOptions.With(Empty, new ProgramOption("tool.exe", StaysAtDesk: true, false, false, false, TvMain: true));
+        Assert.Empty(s.Games.TvMainExes);
+        Assert.Equal(["tool.exe"], s.Games.IgnoredExes);
+    }
+
+    [Fact]
+    public void Tv_main_screen_names_must_be_program_files()
+    {
+        AppSettings bad = Empty with { Games = Empty.Games with { TvMainExes = [@"C:\Games\racer.exe"] } };
+        Assert.NotEmpty(SettingsValidator.Validate(bad));
+    }
 }

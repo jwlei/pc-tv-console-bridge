@@ -53,7 +53,7 @@ console home.
   - any TV that answers on the network (**ping only**: on = showing the PC);
   - or **manual**: hotkey, tray menu and the Xbox / PS button.
 - A controller for the console features: **Xbox and compatible (XInput)** controllers, or **PlayStation**
-  (DualShock 4, DualSense) over USB or Bluetooth.
+  (DualShock 4, DualSense) over USB or Bluetooth, or (experimental) the **Switch Pro Controller** over Bluetooth.
 - Optional: [Playnite](https://playnite.link/), Steam, or another full-screen launcher as your console home.
 
 ## Install
@@ -150,7 +150,11 @@ What happens on each of those (and on the Xbox / PS button) is yours to choose i
 - **TV mode** is the "console" state: games and their sound go to the TV. It switches by itself, or by hand with the
   tray menu or the hotkey (**Ctrl+Alt+Shift+T** by default).
 - **Xbox / PS button**: by default turns TV mode on and opens the console home (never over a running game). With
-  **Wake the TV and switch it to the PC** on (Settings → Actions), it also turns the TV on and onto the PC.
+  **Wake the TV and switch it to the PC** on (Settings → Actions), it also turns the TV on and onto the PC. Only
+  player 1's button counts (the first controller connected), unless Settings → Controller → **Every controller can
+  use the Xbox button** is on. A short rumble tells you it worked.
+- **Why did (or didn't) it do that?** The tray menu shows the last thing that happened and what the app did about it,
+  e.g. "Xbox button, 1 min ago: a game is running, console home left alone".
 - **Move a window** between the desk and the TV: **Ctrl+Alt+Shift+M**.
 - **Mouse lock** (**Alt+Shift+Z**): the mouse can't wander onto the TV while you work.
 - **Keep the TV game active**: Windows gives keyboard and controller to one window at a time; the app tells the game
@@ -169,12 +173,12 @@ and points at it.
 | Page | What |
 |---|---|
 | **General** | Start with Windows, notifications, update check (off by default), language, hotkeys, the setup, undo all changes. |
-| **Games** | Game folders (Steam, Epic, GOG, Ubisoft, Xbox found automatically, plus your own), **full resolution on the TV** (ask for each game / always / never) and per-program options: type (game, game launcher, desk program), sound stays put, keep its resolution. |
+| **Games** | Game folders (Steam, Epic, GOG, Ubisoft, Xbox found automatically, plus your own), **full resolution on the TV** (ask for each game / always / never) and per-program options: type (game, game launcher, desk program), sound stays put, keep its resolution, TV main screen (the TV is the main display while that game runs). |
 | **TV** | Display options while TV mode is on (the TV as main display, desk screens off, HDR on), the TV screen, the desk screen, how the TV is detected, waking the TV with the controller. |
 | **Sound** | Sound follows the windows, per program; the TV and desk outputs; the method (Windows' own per-app setting or NirSoft svcl). |
 | **Console home** | Playnite, Steam Big Picture or another launcher. |
 | **Actions** | What the TV switching, the TV turning off and the Xbox / PS button do. |
-| **Controller** | Connected controllers, the PS button, keep the TV game active. |
+| **Controller** | Connected controllers, the PS / Home button, player 1 only or every controller, rumble, keep the TV game active. |
 | **Appearance** | 10 colors, one color or one per action, notification size (up to 2× for the couch), position (8 spots) and screen, 10 tray icons, and the loading screens on the TV (texts you can change). |
 | **Report a bug** | A bug-report file and a pre-filled GitHub form, the log, the self-test, export / import settings. |
 
@@ -227,6 +231,8 @@ launcher* (Settings → Games) and the app closes it after the game, so you land
 | A game opens on the desk screen | Turn on **Make the TV the main display** (Settings → TV), or use borderless/windowed mode in the game. |
 | A game can't select the TV's resolution | Settings → Games → **Full resolution on the TV**, then restart the game. |
 | The Xbox button doesn't wake the TV | The TV must stay reachable in standby: *network standby*, *Wake on LAN* or *Quick Start+*; then **Find** on Settings → TV. |
+| "… runs as administrator" notification | Windows doesn't let a normal program move an administrator's windows. Start that game or launcher without "Run as administrator" (its shortcut → Properties → Advanced, and Compatibility). |
+| A game always opens on the desk screen | Settings → Games → per-program options → **TV main screen** for that game, or TV page → the TV as main display for all of TV mode. |
 | The controller stops working in the TV game when you click at the desk | Settings → Controller → **Keep the TV game active** (most games accept it; a few don't). |
 
 Reporting a bug: Settings → **Report a bug** → **Save a bug report file…** and attach it to a

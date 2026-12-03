@@ -12,16 +12,21 @@ First public release: the personal AutoHotkey script rebuilt as a Windows tray a
 - While TV mode is on (optional): the TV as main display, desk screens off, HDR on — always put back afterwards,
   also after a crash.
 - Pauses during remote desktop sessions, reconnects after sleep, and can be paused from the tray menu.
+- Checks the TV every 3 s, and every second for a short while after the Xbox button, a change on the TV or waking
+  it, so TV mode follows the TV quickly.
 
 ### Games, sound and console home
 - Games and emulators from Steam, Epic, GOG, Ubisoft, Xbox and your own folders go to the TV, with their sound
   (per program; the desk keeps its own sound).
 - Console homes: Playnite, Steam Big Picture, or any other full-screen launcher.
-- "Let's play" loading screens while the console home starts and after a game, with your own texts; they wait
-  for the console home's first picture and fade out.
+- "LET'S PLAY" loading screens while the console home starts and after a game, with your own texts: a slow light
+  sweep, a bar that eases towards the time it usually takes (learned from the last starts) and the time left; they
+  wait for the console home's first picture and fade out.
 - Full resolution on the TV for games that would see a scaled-down TV (off / ask / automatic).
 - Per-program options: type (game, game launcher closed after its game, desk program), sound stays put, keep its
-  resolution.
+  resolution, TV main screen (the TV is Windows' main display while that game runs).
+- Programs running as administrator (whose windows Windows doesn't let a normal program move) are named once, with
+  what to do.
 - Keeps the TV game reading the controller while you click at the desk.
 
 ### App
@@ -30,7 +35,13 @@ First public release: the personal AutoHotkey script rebuilt as a Windows tray a
   (also on the taskbar button).
 - Report a bug page: bug-report file and a pre-filled GitHub form.
 - Search over every setting (Ctrl+F), forgiving typos; clicking a notification dismisses it.
-- Xbox and PlayStation controllers; the app's own windows can be used with the controller; screen-reader support.
+- Xbox and PlayStation controllers, and the Switch Pro Controller (experimental). Only player 1's Xbox / PS / Home
+  button counts unless every controller is allowed; a short rumble confirms it. The app's own windows can be used
+  with the controller; screen-reader support.
+- Tray menu shows how fresh the TV status is and the last decision with its reason ("Xbox button, 1 min ago: a game
+  is running, console home left alone").
+- Light on the PC: checks read the windows off the UI thread, run only when needed and slow down outside TV mode;
+  the exe is compiled ahead of time for a faster start.
 - Export / import settings, bug-report file with personal details removed, opt-in update check, translations.
 - Undo all changes / `--uninstall`; settings from older versions are upgraded automatically.
 - Releases for x64 and ARM64 with checksums and build attestation.

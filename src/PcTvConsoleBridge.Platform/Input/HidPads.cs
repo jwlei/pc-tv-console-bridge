@@ -5,11 +5,12 @@ using PcTvConsoleBridge.Core.Input;
 namespace PcTvConsoleBridge.Platform.Input;
 
 /// <summary>
-/// PlayStation controllers (DualShock 4, DualSense) read directly as HID devices, only for the PS button and "is one
-/// connected". Opened for reading, shared, so Steam, DS4Windows and games keep working with them (unless a tool hides
-/// the controller, e.g. HidHide). New controllers are found every few seconds; each is read on its own task.
+/// Controllers read directly as HID devices: PlayStation (DualShock 4, DualSense) and the Switch Pro Controller, only
+/// for their console button (PS / Home), the menu buttons and "is one connected". Opened for reading, shared, so Steam,
+/// DS4Windows and games keep working with them (unless a tool hides the controller, e.g. HidHide). Nothing is ever
+/// written to them. New controllers are found every few seconds; each is read on its own task.
 /// </summary>
-public sealed partial class PlayStationPads : IDisposable
+public sealed partial class HidPads : IDisposable
 {
     private static readonly TimeSpan Rescan = TimeSpan.FromSeconds(5);
     private readonly Dictionary<string, Pad> _pads = new(StringComparer.OrdinalIgnoreCase);
@@ -17,8 +18,9 @@ public sealed partial class PlayStationPads : IDisposable
     private readonly Lock _scanLock = new();
     private readonly HashSet<string> _otherDevices = new(StringComparer.OrdinalIgnoreCase);   // checked once: not Sony
     private TimeSpan? _lastScan;
+    private long _nextOrder;
 
-    /// <summary>A PlayStation controller is connected.</summary>
+    /// <summary>A controller is connected.</summary>
     public bool AnyConnected(TimeSpan now)
     {
         Scan(now);
@@ -28,13 +30,14 @@ public sealed partial class PlayStationPads : IDisposable
         }
     }
 
-    /// <summary>The PS button is held on any controller.</summary>
-    public bool IsPsDown(TimeSpan now)
+    /// <summary>The console button (PS / Home) of each controller, in the order they were connected (the first is
+    /// player 1 when no Xbox-style controller is connected).</summary>
+    public IReadOnlyList<bool> ConsoleButtons(TimeSpan now)
     {
         Scan(now);
         lock (_pads)
         {
-            return _pads.Values.Any(p => p.PsDown);
+            return [.. _pads.Values.OrderBy(p => p.Order).Select(p => p.ButtonDown)];
         }
     }
 
@@ -51,7 +54,7 @@ public sealed partial class PlayStationPads : IDisposable
     {
         lock (_pads)
         {
-            return [.. _pads.Values.Select(p => p.Model)];
+            return [.. _pads.Values.OrderBy(p => p.Order).Select(p => p.Model)];
         }
     }
 
@@ -70,7 +73,7 @@ public sealed partial class PlayStationPads : IDisposable
             return;
         }
         _lastScan = now;
-        foreach ((string path, ushort product) in FindDevices(_otherDevices))
+        foreach ((string path, ushort vendor, ushort product) in FindDevices(_otherDevices))
         {
             lock (_pads)
             {
@@ -85,7 +88,7 @@ public sealed partial class PlayStationPads : IDisposable
                 handle.Dispose();
                 continue;
             }
-            var pad = new Pad(path, product, handle);
+            var pad = new Pad(path, vendor, product, handle, _nextOrder++);
             lock (_pads)
             {
                 _pads[path] = pad;
@@ -107,10 +110,10 @@ public sealed partial class PlayStationPads : IDisposable
                 {
                     break;
                 }
-                if (PlayStationReports.IsPsButtonDown(pad.Product, buffer.AsSpan(0, n)) is bool down)
+                if (HidPadReports.IsConsoleButtonDown(pad.Vendor, pad.Product, buffer.AsSpan(0, n)) is bool down)
                 {
-                    pad.PsDown = down;
-                    pad.Nav = (int)PlayStationReports.Nav(pad.Product, buffer.AsSpan(0, n));
+                    pad.ButtonDown = down;
+                    pad.Nav = (int)HidPadReports.Nav(pad.Vendor, pad.Product, buffer.AsSpan(0, n));
                 }
             }
         }
@@ -128,10 +131,10 @@ public sealed partial class PlayStationPads : IDisposable
         }
     }
 
-    /// <summary>Sony controllers among the HID devices: (device path, product ID).</summary>
-    private static unsafe List<(string Path, ushort Product)> FindDevices(HashSet<string> otherDevices)
+    /// <summary>Supported controllers among the HID devices: (device path, vendor ID, product ID).</summary>
+    private static unsafe List<(string Path, ushort Vendor, ushort Product)> FindDevices(HashSet<string> otherDevices)
     {
-        var found = new List<(string, ushort)>();
+        var found = new List<(string, ushort, ushort)>();
         Guid hid;
         HidD_GetHidGuid(&hid);
         nint set = SetupDiGetClassDevsW(&hid, null, 0, DIGCF_PRESENT | DIGCF_DEVICEINTERFACE);
@@ -167,9 +170,9 @@ public sealed partial class PlayStationPads : IDisposable
                     continue;
                 }
                 var attributes = new HIDD_ATTRIBUTES { Size = (uint)sizeof(HIDD_ATTRIBUTES) };
-                if (HidD_GetAttributes(probe, &attributes) && PlayStationReports.IsSupported(attributes.VendorID, attributes.ProductID))
+                if (HidD_GetAttributes(probe, &attributes) && HidPadReports.IsSupported(attributes.VendorID, attributes.ProductID))
                 {
-                    found.Add((path, attributes.ProductID));
+                    found.Add((path, attributes.VendorID, attributes.ProductID));
                 }
                 else if (otherDevices.Count < 1000)
                 {
@@ -198,13 +201,15 @@ public sealed partial class PlayStationPads : IDisposable
         _stop.Dispose();
     }
 
-    private sealed class Pad(string path, ushort product, SafeFileHandle handle)
+    private sealed class Pad(string path, ushort vendor, ushort product, SafeFileHandle handle, long order)
     {
         public string Path { get; } = path;
+        public ushort Vendor { get; } = vendor;
         public ushort Product { get; } = product;
         public SafeFileHandle Handle { get; } = handle;
-        public string Model => PlayStationReports.Models.TryGetValue(Product, out string? m) ? m : "PlayStation controller";
-        public volatile bool PsDown;
+        public long Order { get; } = order;
+        public string Model => HidPadReports.Model(Vendor, Product);
+        public volatile bool ButtonDown;
         public volatile int Nav;
     }
 

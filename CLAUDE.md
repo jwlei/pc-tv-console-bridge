@@ -107,7 +107,7 @@ Phases, each ends with a test on the owner's TV:
    `state.json` `setupPostponed` (no auto-open; tray menu shows "Set up…" while it's a first run, toast says so);
    "Skip this step" restores that step's part (TV+Desk / Sound / Launcher) from the settings before the setup; Done
    lists skipped steps. Finish → `BridgeController.SetupFinished()`. `--render-ui` adds setup-step/setup-done.
-7. Loading screen ("LET'S PLAY", learned ETA) in WPF. **(not yet: the static splash with a timed bar exists)**
+7. Loading screen ("LET'S PLAY", learned ETA) in WPF. **(done 2026-12-03, see "Smoothness, loading screen…")**
 8. Detailed README, release workflow (checksums + build attestation), v1.0.0. **(built 2026-12-02, not tagged yet)**
    README (users), `docs/tv-setup.md` (per TV brand), `docs/RELEASING.md` (tag → `.github/workflows/release.yml`:
    x64 + ARM64 exe, SHA256SUMS.txt, build attestation; SignPath signing slot), CHANGELOG, CONTRIBUTING, issue forms
@@ -177,7 +177,7 @@ Platform/Tv/TvControl.cs): `TvDetection.Roku` (ECP http :8060, `PcInputId` = app
 experimental, untested), `Cec` (libCEC cec-client "pow 0" = on/standby; "on 0" + "as" to wake; experimental).
 Xbox button `TriggerActions.WakeTv` → `ITvRemote.WakeAndSwitchAsync` (Wake-on-LAN with `Tv.MacAddress` from ARP via
 "Find", ADB KEYCODE_WAKEUP, then `am start -d content://android.media.tv/passthrough/<AdbSwitchInputId>`; the
-owner's TV lists its PC input as ...TvPassThroughService/HW15 = their PcInputId 15). --selftest shows the wake setup. **PlayStation controllers** (`Controller.PlayStationButton`, default on): `Platform/Input/PlayStationPads`
+owner's TV lists its PC input as ...TvPassThroughService/HW15 = their PcInputId 15). --selftest shows the wake setup. **PlayStation controllers** (`Controller.PlayStationButton`, default on): `Platform/Input/HidPads`
 reads Sony HID devices (shared, read-only; rescan 5 s; non-Sony paths cached) and `Core/Input/PlayStationReports`
 finds the PS bit (DS4/DualSense, USB/BT report kinds, tested); PS button = Xbox button, counts as a connected controller. **Controller navigation** (`Ui/ControllerNavigator`): while one of
 the app's windows is active and no game runs, D-pad/left stick move focus (directional, falls back to next/previous),
@@ -197,6 +197,32 @@ Appearance pages, tray menu, page names, setup steps, notifications and the defa
 language). `--export-strings <file> [--language xx]` renders every window offscreen and writes all texts seen
 (check it for device names before sharing: the Sound page lists real outputs); `--render-ui … --language xx`.
 New UI text: pass it through the kit (or `Tr`), and use `Tr("… {0} …", value)` for texts with values. Skipped by the owner: status page, several TVs/rooms.
+
+## Smoothness, loading screen and controller work (2026-12-03, owner's picks)
+
+**Watchers** (`BridgeController.Windows.cs`): `Every(name, active, idle, wanted, needsWindows, tick)` — runs only when
+`wanted()`, reads the windows off the UI thread first (`RefreshSnapAsync` → `Snapshot`, reused for 200 ms by `Snap()`;
+`InvalidateSnap()` on moves, window events, TV mode, display/TV-setting changes; a reading started before an
+invalidation is thrown away), uses the `idle` interval while TV mode is off (`UpdateWatcherPace`), never overlaps
+itself, logs ticks >50 ms on the UI thread and window readings >250 ms (`slow check: …`, once a minute each).
+**TV check pace** (`Core/Tv/CheckPace`, tested): 3 s, 1 s for 15 s after the Xbox button, a status change or a wake;
+`HurryChecks(checkNow)` also releases `_checkNow` so the loop checks at once. **Admin programs**:
+`Platform/Processes/ProcessElevation` (token elevation; access denied = elevated); a failed move of an elevated
+program's window → `_cantMove` (not retried) + one toast per program. **TV main screen per game**:
+`Games.TvMainExes` (per-program option `TvMain`), `WatchTvMainGames` polls process names every 0.5 s in TV mode
+(`SafeProcess.RunningExeNames`, off the UI thread) → `DisplayOptionsService.ApplyForGame`/`RestoreAfterGame` (only
+when the TV isn't main for all of TV mode). **Decisions**: `ActionPlan.Summary`/`DoesSomething`; `RunTrigger` returns
+the plan, the tray menu shows `StatusWithAge` and `LastDecision`. **Loading screen (phase 7 done)**: `TvSplashWindow`
+= LightSweepEta design (sweep = RelativeTransform of the title's gradient, keyframes 5.5 s/3.6 s; bar + "About n s
+left" from `Core/Launchers/LoadingEta`, tested: median of the last 7 times in `state.json`
+`HomeStartSeconds`/`HomeReturnSeconds`, learned only when the home really appeared and the start didn't time out).
+**Controllers**: `GuideSources.Read` (Core, tested) — player 1 only by default (`Controller.AnyControllerButton`
+off): first connected XInput slot, else the first-connected HID pad; `Controllers.ReadGuide` gives per-slot states,
+`Rumble(slot)` (XInputSetState, `Controller.RumbleOnButton`, only when the plan `DoesSomething`).
+`Platform/Input/HidPads` (was PlayStationPads) also reads the Switch Pro Controller (`Core/Input/NintendoReports`:
+0x3F basic / 0x30 full report, Home = 0x10; experimental, untested on hardware; USB only after Steam's handshake —
+the app never writes to controllers). GameInput / Windows.Gaming.Input were not used: neither exposes the
+Guide/Home button. Publish uses ReadyToRun. The settings search index is built when the search box gets focus.
 
 ## Behaviour to port (from the AHK script)
 

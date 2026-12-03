@@ -196,4 +196,23 @@ public class GuideButtonTrackerTests
         Assert.Equal(GuideEvent.None, t.Update(true, Ms(1500), detectHold: true));
         Assert.Equal(GuideEvent.None, t.Update(false, Ms(1600), detectHold: true));
     }
+
+    [Fact]
+    public void Summary_says_what_was_done()
+    {
+        var plan = new ActionPlan(true, true, false, null, "console home to the front");
+        Assert.True(plan.DoesSomething);
+        Assert.Equal("TV mode on · console home to the front", plan.Summary);
+        Assert.Equal("TV mode off · mouse unlocked", new ActionPlan(false, false, false, false, ActionPlan.NoHomeAction).Summary);
+    }
+
+    [Fact]
+    public void Summary_says_why_nothing_was_done()
+    {
+        ActionPlan noPad = ActionPlan.Nothing("no controller connected, console home not opened");
+        Assert.False(noPad.DoesSomething);
+        Assert.Equal("no controller connected, console home not opened", noPad.Summary);
+        Assert.Equal("nothing to do", ActionPlan.Nothing(ActionPlan.NoHomeAction).Summary);
+        Assert.True(new ActionPlan(null, false, false, null, "waking the TV", WakeTv: true).DoesSomething);
+    }
 }

@@ -7,7 +7,10 @@
     <Border Style="{StaticResource Panel}" Margin="16" MinWidth="300">
         <StackPanel Margin="6,14,6,8">
             <TextBlock x:Name="Header" Style="{StaticResource Heading}" Margin="12,0,12,0" />
-            <TextBlock x:Name="Status" Style="{StaticResource Muted}" Margin="12,6,12,8" />
+            <TextBlock x:Name="Status" Style="{StaticResource Muted}" Margin="12,6,12,8" TextWrapping="Wrap" MaxWidth="320" HorizontalAlignment="Left" />
+            <!-- The last thing that happened and what the app did (or why it didn't). -->
+            <TextBlock x:Name="LastDecision" Style="{StaticResource Muted}" FontSize="11" Margin="12,-4,12,8" TextWrapping="Wrap"
+                       MaxWidth="320" HorizontalAlignment="Left" Visibility="Collapsed" />
             <Border Style="{StaticResource Divider}" />
             <StackPanel x:Name="Items" />
         </StackPanel>

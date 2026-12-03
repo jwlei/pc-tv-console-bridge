@@ -155,6 +155,10 @@ public sealed record GameSettings
     /// <summary>Programs never given the full-resolution setting (file names).</summary>
     public IReadOnlyList<string> NoFullResolutionExes { get; init; } = [];
 
+    /// <summary>Games for which the TV becomes Windows' main display while they run (file names), for games that always
+    /// open on the main display. Only in TV mode, and only when the TV isn't the main display for all of TV mode anyway.</summary>
+    public IReadOnlyList<string> TvMainExes { get; init; } = [];
+
     /// <summary>Games that would see a scaled-down TV (e.g. 1280×720 on a 4K TV at 300 %) can get Windows' "high DPI
     /// scaling: Application" setting, so they use the TV's full resolution (from their next start). It also applies
     /// at the desk, where their text may get smaller.</summary>
@@ -233,8 +237,16 @@ public sealed record ControllerSettings
     /// <summary>Tell the game on the TV it is still active when you click at the desk.</summary>
     public bool KeepTvGameActive { get; init; } = true;
 
-    /// <summary>The PS button of PlayStation controllers (DualShock 4, DualSense) works like the Xbox button.</summary>
+    /// <summary>The PS button of PlayStation controllers (DualShock 4, DualSense) and the Home button of the Switch Pro
+    /// Controller work like the Xbox button. (The name is from before Switch controllers were read.)</summary>
     public bool PlayStationButton { get; init; } = true;
+
+    /// <summary>Every controller's Xbox / PS / Home button counts. Off = only player 1's
+    /// (<see cref="Input.GuideSources"/>), so a second player can't switch the TV by accident.</summary>
+    public bool AnyControllerButton { get; init; }
+
+    /// <summary>A short rumble when the Xbox button press did something (Xbox-style controllers only).</summary>
+    public bool RumbleOnButton { get; init; } = true;
 }
 
 public sealed record GeneralSettings
@@ -404,7 +416,7 @@ public static partial class SettingsValidator
                 errors.Add($"Hotkeys: \"{text}\" ({name}) isn't a valid hotkey, e.g. Alt+Shift+T.");
             }
         }
-        foreach (string exe in s.Games.IgnoredExes.Concat(s.Games.LauncherExes).Concat(s.Games.NoFullResolutionExes))
+        foreach (string exe in s.Games.IgnoredExes.Concat(s.Games.LauncherExes).Concat(s.Games.NoFullResolutionExes).Concat(s.Games.TvMainExes))
         {
             if (!IsExeFileName(exe))
             {

@@ -223,11 +223,12 @@ internal sealed partial class BridgeController
         _splashFailed = false;
         _splashMode = mode;
         (string title, string sub) = LoadingScreenText.For(_settings.Launcher, mode == SplashMode.Start, _home.Name);
-        TimeSpan expected = TimeSpan.FromSeconds(mode == SplashMode.Start ? 10 : 4);
+        AppState state = _stateStore.Load().Value;
+        TimeSpan expected = LoadingEta.Expected(mode == SplashMode.Start ? state.HomeStartSeconds : state.HomeReturnSeconds, mode == SplashMode.Start);
         bool shown = _splash.ShowOn(tv.Bounds, title, sub, progress: true, expected);
         _splashUp = shown;
         _log.Write(shown
-            ? $"loading screen ({(mode == SplashMode.Start ? "start" : "back from a game")}) on the TV ({tv.Bounds.Width}x{tv.Bounds.Height} at {tv.Bounds.Left},{tv.Bounds.Top})"
+            ? $"loading screen ({(mode == SplashMode.Start ? "start" : "back from a game")}, expected {expected.TotalSeconds:F1} s) on the TV ({tv.Bounds.Width}x{tv.Bounds.Height} at {tv.Bounds.Left},{tv.Bounds.Top})"
             : "loading screen: Windows wouldn't place it exactly on the TV, so it isn't shown");
     }
 
@@ -243,12 +244,33 @@ internal sealed partial class BridgeController
 
     /// <summary>The console home is there: the loading screen fills its bar, waits for the home's first picture and
     /// fades out (no white frame, no hard cut).</summary>
-    private void FadeOutSplash()
+    /// <param name="learn">The console home really appeared (not a timeout or another game): its time teaches the
+    /// estimate for next time.</param>
+    private void FadeOutSplash(bool learn = false)
     {
         if (_splash is { IsVisible: true, IsFinishing: false } splash)
         {
-            double seconds = (DateTime.UtcNow - splash.ShownAt).TotalSeconds;
-            splash.FinishAndFadeOut(() => _log.Write($"loading screen faded out after {seconds:F1} s"));
+            TimeSpan took = DateTime.UtcNow - splash.ShownAt;
+            if (learn && !_splashFailed)
+            {
+                LearnLoadTime(_splashMode, took);
+            }
+            splash.FinishAndFadeOut(() => _log.Write($"loading screen faded out after {took.TotalSeconds:F1} s"));
+        }
+    }
+
+    private void LearnLoadTime(SplashMode mode, TimeSpan took)
+    {
+        try
+        {
+            AppState s = _stateStore.Load().Value;
+            _stateStore.Save(mode == SplashMode.Start
+                ? s with { HomeStartSeconds = LoadingEta.Add(s.HomeStartSeconds, took) }
+                : s with { HomeReturnSeconds = LoadingEta.Add(s.HomeReturnSeconds, took) });
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+        {
+            _log.Write("couldn't save state: " + e.Message);
         }
     }
 
@@ -265,13 +287,13 @@ internal sealed partial class BridgeController
             bool gameOnTv = _rules.IsGameOnTv(windows, layout);
             if (homeInFront || gameOnTv || DateTime.UtcNow - _splash.ShownAt > ReturnSplashTimeout)
             {
-                FadeOutSplash();
+                FadeOutSplash(learn: homeInFront);
             }
             return;
         }
         if (windows.Any(w => _home.IsMainWindow(w) && w.IsVisible && !w.IsMinimized && layout.IsTv(w.ScreenId)))
         {
-            FadeOutSplash();
+            FadeOutSplash(learn: true);
             return;
         }
         if (!_splashFailed && DateTime.UtcNow - _splash.ShownAt > SplashTimeout && layout.Tv is DisplayScreen tv)
