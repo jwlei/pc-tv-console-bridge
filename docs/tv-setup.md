@@ -80,9 +80,9 @@ Needs a [Pulse-Eight USB-CEC adapter](https://www.pulse-eight.com/) between the 
 
 ## Waking the TV with the controller
 
-Settings → Actions → Xbox button → **Wake the TV and switch it to the PC**. With the TV off or on another input, the
+Settings → Behaviour → Xbox button → **Wake the TV and switch it to the PC**. With the TV off or on another input, the
 button then turns it on and onto the PC, and "TV switches to the PC" does the rest (TV mode, console home).
 
-In Settings → TV → **Waking the TV**, with the TV on, press **Find**: it reads the TV's network address (for
+In Settings → Behaviour → **Wake the TV with the controller**, with the TV on, press **Find**: it reads the TV's network address (for
 Wake-on-LAN) and, on Android TVs, its HDMI inputs (the PC's is picked when the app knows it). The TV must stay
 reachable in standby — look for *network standby*, *Wake on LAN*, *Quick Start+* or *Fast TV start* in its settings.

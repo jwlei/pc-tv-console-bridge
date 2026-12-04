@@ -29,7 +29,7 @@ internal sealed class ConsoleHomePage(SettingsDraft draft) : SettingsPageBase(dr
             l.Kind, k => Set(x => x with { Launcher = x.Launcher with { Kind = k } }), "Console home"));
         kind.Children.Add(Kit.Muted(l.Kind == LauncherKind.None
             ? "Without one, TV mode only moves games and their sound."
-            : "Opened on the TV (when: Settings → Actions), kept there, and sent to the background when the TV leaves the PC."));
+            : "Opened on the TV (when: Settings → Behaviour), kept there, and sent to the background when the TV leaves the PC."));
         Root.Children.Add(Kit.Card("Console home", "The full-screen launcher PlayBridge opens on the TV, like a console's home screen.", kind));
 
         switch (l.Kind)

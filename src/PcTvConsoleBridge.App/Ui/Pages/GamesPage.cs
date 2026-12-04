@@ -6,9 +6,8 @@ using PcTvConsoleBridge.Platform.Games;
 
 namespace PcTvConsoleBridge.App.Ui.Pages;
 
-/// <summary>Settings → Games: which programs count as games (folders), full resolution on the TV, and exceptions for
-/// single programs.</summary>
-internal sealed class GamesPage(SettingsDraft draft, Action? forgetAnswers = null) : SettingsPageBase(draft)
+/// <summary>Settings → Games: which programs count as games (folders) and exceptions for single programs.</summary>
+internal sealed class GamesPage(SettingsDraft draft) : SettingsPageBase(draft)
 {
     private IReadOnlyList<string>? _found;
     private string? _pendingProgram;
@@ -53,45 +52,7 @@ internal sealed class GamesPage(SettingsDraft draft, Action? forgetAnswers = nul
         Root.Children.Add(Kit.Card("Game folders",
             "Every program inside these folders is a game, emulators too. In TV mode, games and their sound go to the TV.", folders));
 
-        Root.Children.Add(FullResolutionCard(g));
-
         Root.Children.Add(Kit.Card("Per-program options", "Exceptions for single programs.", ProgramOptionsEditor()));
-    }
-
-    private Border FullResolutionCard(GameSettings g)
-    {
-        var full = new StackPanel();
-        full.Children.Add(Kit.Choices(
-            [
-                (FullResolutionMode.Ask, "Ask for each game", true),
-                (FullResolutionMode.Automatic, "Always", true),
-                (FullResolutionMode.Off, "Never", true),
-            ],
-            g.FullResolution, m => Set(x => x with { Games = x.Games with { FullResolution = m } }), "Full resolution on the TV"));
-        full.Children.Add(Kit.Muted(g.FullResolution switch
-        {
-            FullResolutionMode.Ask => "When a game sees a scaled-down TV, PlayBridge asks whether to fix it.",
-            FullResolutionMode.Automatic => "Games that see a scaled-down TV are fixed without asking.",
-            _ => "Nothing is changed, and the setting is removed again from games PlayBridge changed.",
-        }, 11, new Thickness(0, 4, 0, 0)));
-        if (g.FullResolution == FullResolutionMode.Ask && forgetAnswers is not null)
-        {
-            Button? forget = null;
-            forget = Kit.SmallButton("Ask again for games I said no to", () =>
-            {
-                forgetAnswers();
-                int at = full.Children.IndexOf(forget);
-                full.Children.RemoveAt(at);
-                full.Children.Insert(at, Kit.Muted("Done: those games will be asked about again.", 11, new Thickness(0, 8, 0, 0)));
-            });
-            forget.Margin = new Thickness(0, 8, 0, 0);
-            forget.HorizontalAlignment = HorizontalAlignment.Left;
-            full.Children.Add(forget);
-        }
-        return Kit.Card("Full resolution on the TV",
-            "When the TV uses more scaling than your desk screen (e.g. 300 % vs 100 %), many older games see only part of the TV's " +
-            "resolution (1280×720 instead of 4K) and look blurry. The fix is Windows' \u201cOverride high DPI scaling\u201d for that " +
-            "game, from its next start. At the desk, its text may then look smaller.", full);
     }
 
     private StackPanel ProgramOptionsEditor()
@@ -159,7 +120,7 @@ internal sealed class GamesPage(SettingsDraft draft, Action? forgetAnswers = nul
                                       "you play at the desk).", 11, new Thickness(0, 2, 0, 0)));
         legend.Children.Add(Kit.Muted("TV main screen: for games that always open on Windows' main display. In TV mode, the TV becomes " +
                                       "the main display as soon as the game starts, and your layout comes back when it ends. Not needed " +
-                                      "when the TV is the main display for all of TV mode (TV page).", 11, new Thickness(0, 2, 0, 0)));
+                                      "when the TV is the main display for all of TV mode (Settings → Behaviour).", 11, new Thickness(0, 2, 0, 0)));
         panel.Children.Add(legend);
         return panel;
     }
@@ -218,7 +179,7 @@ internal sealed class GamesPage(SettingsDraft draft, Action? forgetAnswers = nul
         if (type != ProgramType.Desk)
         {
             Button keep = Kit.Check(o.NoFullResolution, v => Set(x => ProgramOptions.With(x, o with { NoFullResolution = v })),
-                $"{o.Exe}: keep its resolution", "Never given the full-resolution fix (see above).");
+                $"{o.Exe}: keep its resolution", "Never given the full-resolution fix (Settings → Behaviour).");
             Grid.SetColumn(keep, 3);
             row.Children.Add(keep);
 

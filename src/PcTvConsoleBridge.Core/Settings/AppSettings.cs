@@ -88,7 +88,7 @@ public sealed record TvSettings
     public int OffDelaySeconds { get; init; } = 10;
 
     /// <summary>Android TV: the TV's own ID of the PC's HDMI input (e.g. "com.vendor.tvinput/.PassThroughService/HW15"),
-    /// used to switch the TV to the PC. Found by "Find" on the TV page.</summary>
+    /// used to switch the TV to the PC. Found by "Find" on the Behaviour page.</summary>
     public string AdbSwitchInputId { get; init; } = "";
 
     /// <summary>The TV's network (MAC) address for Wake-on-LAN, e.g. "AA:BB:CC:DD:EE:FF". Empty = no Wake-on-LAN.</summary>
@@ -375,11 +375,11 @@ public static partial class SettingsValidator
         }
         if (s.Tv.MacAddress.Length > 0 && Tv.MacAddress.Parse(s.Tv.MacAddress) is null)
         {
-            errors.Add("TV: the network (MAC) address must look like AA:BB:CC:DD:EE:FF.");
+            errors.Add("Behaviour: the network (MAC) address must look like AA:BB:CC:DD:EE:FF.");
         }
         if (s.Tv.AdbSwitchInputId.Length > 0 && !Tv.AndroidTvInputs.IsSafeInputId(s.Tv.AdbSwitchInputId))
         {
-            errors.Add("TV: the PC input to switch to isn't a TV input ID.");
+            errors.Add("Behaviour: the PC input to switch to isn't a TV input ID.");
         }
         if (s.Tv.Detection is TvDetection.Roku or TvDetection.LgWebOs && s.Tv.PcInputId.Length > 0 && !Tv.RokuEcp.IsSafeAppId(s.Tv.PcInputId))
         {
@@ -387,11 +387,11 @@ public static partial class SettingsValidator
         }
         if (s.Tv.DeskScreensOff && s.Tv.Detection == TvDetection.Manual)
         {
-            errors.Add("TV: turning the desk screens off needs automatic detection, so they come back when the TV leaves the PC.");
+            errors.Add("Behaviour: turning the desk screens off needs automatic detection, so they come back when the TV leaves the PC.");
         }
         if (!Enum.IsDefined(s.Games.FullResolution))
         {
-            errors.Add("Games: unknown full-resolution choice.");
+            errors.Add("Behaviour: unknown full-resolution choice.");
         }
         if (!Enum.IsDefined(s.Appearance.NotificationSize))
         {

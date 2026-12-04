@@ -141,16 +141,16 @@ every 3 s: is the TV on? (ping)
      something else→ "TV switches to another input" (after 10 s: TV mode off, everything back to the desk)
 ```
 
-What happens on each of those (and on the Xbox / PS button) is yours to choose in **Settings → Actions**.
+What happens on each of those (and on the Xbox / PS button) is yours to choose in **Settings → Behaviour**.
 
-<img src="docs/images/settings-actions.png" width="560" alt="Settings, Actions page: per trigger the TV mode, console home and mouse lock choices">
+<img src="docs/images/settings-behaviour.png" width="560" alt="Settings, Behaviour page: per trigger the TV mode, console home and mouse lock choices">
 
 ## Using it
 
 - **TV mode** is the "console" state: games and their sound go to the TV. It switches by itself, or by hand with the
   tray menu or the hotkey (**Ctrl+Alt+Shift+T** by default).
 - **Xbox / PS button**: by default turns TV mode on and opens the console home (never over a running game). With
-  **Wake the TV and switch it to the PC** on (Settings → Actions), it also turns the TV on and onto the PC. Only
+  **Wake the TV and switch it to the PC** on (Settings → Behaviour), it also turns the TV on and onto the PC. Only
   player 1's button counts (the first controller connected), unless Settings → Controller → **Every controller can
   use the Xbox button** is on. A short rumble tells you it worked.
 - **Why did (or didn't) it do that?** The tray menu shows the last thing that happened and what the app did about it,
@@ -228,11 +228,11 @@ launcher* (Settings → Games) and the app closes it after the game, so you land
 |---|---|
 | The TV is never noticed as "showing the PC" | Android TV: network debugging on, the PC allowed on the TV (a question appears the first time), then **Learn PC input**. Roku: *Control by mobile apps* → *Network access* not *Disabled*. |
 | A game's sound stays at the desk | Some programs only move their sound when they start a new stream: restart the game (the app tells you when this happens). |
-| A game opens on the desk screen | Turn on **Make the TV the main display** (Settings → TV), or use borderless/windowed mode in the game. |
-| A game can't select the TV's resolution | Settings → Games → **Full resolution on the TV**, then restart the game. |
-| The Xbox button doesn't wake the TV | The TV must stay reachable in standby: *network standby*, *Wake on LAN* or *Quick Start+*; then **Find** on Settings → TV. |
+| A game opens on the desk screen | Turn on **Make the TV the main display** (Settings → Behaviour), or use borderless/windowed mode in the game. |
+| A game can't select the TV's resolution | Settings → Behaviour → **Full resolution on the TV**, then restart the game. |
+| The Xbox button doesn't wake the TV | The TV must stay reachable in standby: *network standby*, *Wake on LAN* or *Quick Start+*; then **Find** on Settings → Behaviour. |
 | "… runs as administrator" notification | Windows doesn't let a normal program move an administrator's windows. Start that game or launcher without "Run as administrator" (its shortcut → Properties → Advanced, and Compatibility). |
-| A game always opens on the desk screen | Settings → Games → per-program options → **TV main screen** for that game, or TV page → the TV as main display for all of TV mode. |
+| A game always opens on the desk screen | Settings → Games → per-program options → **TV main screen** for that game, or Settings → Behaviour → the TV as main display for all of TV mode. |
 | The controller stops working in the TV game when you click at the desk | Settings → Controller → **Keep the TV game active** (most games accept it; a few don't). |
 
 Reporting a bug: Settings → **Report a bug** → **Save a bug report file…** and attach it to a

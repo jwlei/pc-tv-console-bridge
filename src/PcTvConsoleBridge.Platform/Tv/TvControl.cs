@@ -105,7 +105,7 @@ public sealed class AdbRemote(TvSettings tv, TvAddress address) : ITvRemote
         done.Add(wake.ExitCode == 0 ? "woken over ADB" : "ADB wake failed");
         if (tv.AdbSwitchInputId.Length == 0 || !AndroidTvInputs.IsSafeInputId(tv.AdbSwitchInputId))
         {
-            done.Add("no PC input set to switch to (Settings → TV → Find)");
+            done.Add("no PC input set to switch to (Settings → Behaviour → Find)");
             return string.Join("; ", done);
         }
         string uri = AndroidTvInputs.PassthroughUri(tv.AdbSwitchInputId);
@@ -146,7 +146,7 @@ public sealed class AdbRemote(TvSettings tv, TvAddress address) : ITvRemote
         return null;
     }
 
-    /// <summary>The TV's inputs and its network address, for the TV page's "Find" button (TV on).</summary>
+    /// <summary>The TV's inputs and its network address, for the Behaviour page's "Find" button (TV on).</summary>
     public static async Task<(IReadOnlyList<string> Inputs, string? Mac, string? Problem)> FindAsync(TvSettings tv, CancellationToken cancel)
     {
         ArgumentNullException.ThrowIfNull(tv);
@@ -402,7 +402,7 @@ public sealed class LgRemote(TvSettings tv, TvAddress address) : ITvRemote
     public async Task<string> WakeAndSwitchAsync(CancellationToken cancel)
     {
         var done = new List<string>();
-        done.Add(WakeOnLan.Send(tv.MacAddress) ? "Wake-on-LAN sent" : "no network address for Wake-on-LAN (Settings → TV → Find)");
+        done.Add(WakeOnLan.Send(tv.MacAddress) ? "Wake-on-LAN sent" : "no network address for Wake-on-LAN (Settings → Behaviour → Find)");
         IPAddress? ip = await AdbRemote.WaitForAnswerAsync(address, TimeSpan.FromSeconds(25), cancel).ConfigureAwait(false);
         if (ip is null || tv.LgClientKey.Length == 0 || !RokuEcp.IsSafeAppId(tv.PcInputId))
         {

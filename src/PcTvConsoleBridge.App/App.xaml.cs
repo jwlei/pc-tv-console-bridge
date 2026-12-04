@@ -392,13 +392,12 @@ public partial class App : Application
     private SettingsPage[] SettingsPages(SettingsDraft d, Action<string> go) =>
     [
         new("General", ["Hotkeys:"], () => new Ui.Pages.GeneralPage(d, RunSetup, UndoAllAndExit)),
-        new("Games", ["Games:"], () => new Ui.Pages.GamesPage(d, () => _controller?.ForgetFullResolutionAnswers())),
+        new("Behaviour", ["Actions:", "Behaviour:"], () => new Ui.Pages.BehaviourPage(d, () => _controller?.ForgetFullResolutionAnswers())),
+        new("Games", ["Games:"], () => new Ui.Pages.GamesPage(d)),
         new("TV", ["TV:"], () => new Ui.Pages.TvPage(d)),
         new("Sound", ["Sound:"], () => new Ui.Pages.SoundPage(d)),
         new("Console home", ["Launcher:"], () => new Ui.Pages.ConsoleHomePage(d)),
-        new("Actions", ["Actions:"], () => new ActionsPage(d.Current.Actions, d.Current.Tv.Detection, HomeName(d.Current),
-            a => d.Update(s => s with { Actions = a }))),
-        new("Controller", [], () => new Ui.Pages.ControllerPage(d, () => go("Actions"))),
+        new("Controller", [], () => new Ui.Pages.ControllerPage(d, () => go("Behaviour"))),
         new("Appearance", ["Appearance:"], () => Ui.Pages.LoadingScreensPage.WithAppearance(
             new AppearancePage(d.Current.Appearance, a => d.Update(s => s with { Appearance = a }),
                 a => Notify("Test notification", "This is how notifications look with your theme.", NotifyKind.Info, a, force: true)),
@@ -418,7 +417,6 @@ public partial class App : Application
             path => Task.Run(() => SupportTools.SaveBugReport(_paths!, d.Current, path)))), AtBottom: true),
     ];
 
-    private static string? HomeName(AppSettings s) => Core.Launchers.ConsoleHomeNames.Of(s.Launcher);
 
     /// <summary>New settings were applied: theme, tray icon and hotkeys follow at once.</summary>
     private void OnSettingsApplied(AppSettings s)

@@ -45,7 +45,7 @@ internal sealed class SetupWindow : Window
         _steps =
         [
             ("Welcome", [], Welcome, null),
-            ("TV", ["TV:"], () => new TvPage(draft), s => s with { Tv = original.Tv, Desk = original.Desk }),
+            ("TV", ["TV:", "Behaviour:"], () => new TvPage(draft), s => s with { Tv = original.Tv, Desk = original.Desk }),
             ("Sound", ["Sound:"], () => new SoundPage(draft), s => s with { Sound = original.Sound }),
             ("Console home", ["Launcher:"], () => new ConsoleHomePage(draft), s => s with { Launcher = original.Launcher }),
             ("Done", [], Done, null),
@@ -243,7 +243,7 @@ internal sealed class SetupWindow : Window
                     _draft.Update(s => s with { General = s.General with { StartWithWindows = v } });
                     Show(_index);
                 }),
-            _kit.Muted("What the Xbox button and TV switches do is set in Settings → Actions; the defaults suit most people.", 11, new Thickness(0, 10, 0, 0))));
+            _kit.Muted("What the Xbox button and TV switches do is set in Settings → Behaviour; the defaults suit most people.", 11, new Thickness(0, 10, 0, 0))));
         if (_skipped.Count > 0)
         {
             string names = string.Join(", ", _skipped.Order().Select(i => _steps[i].Title));

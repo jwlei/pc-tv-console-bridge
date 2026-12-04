@@ -93,7 +93,7 @@ public sealed record TriggerInfo(ActionTrigger Trigger, string Title, string Des
     /// <summary>Can this trigger happen with the user's detection method?</summary>
     public bool AvailableWith(TvDetection d) => Detections.Contains(d);
 
-    /// <summary>All triggers, in the order the Actions page shows them. Adding one here adds it to the page.</summary>
+    /// <summary>All triggers, in the order the Behaviour page shows them. Adding one here adds it to the page.</summary>
     public static readonly IReadOnlyList<TriggerInfo> All =
     [
         new(ActionTrigger.TvSwitchedToPc, "TV switches to the PC",
@@ -116,7 +116,7 @@ public sealed record TriggerInfo(ActionTrigger Trigger, string Title, string Des
     public static TriggerInfo Of(ActionTrigger t) => All.First(i => i.Trigger == t);
 }
 
-/// <summary>Which choices make sense for each trigger (the Actions page only offers these).</summary>
+/// <summary>Which choices make sense for each trigger (the Behaviour page only offers these).</summary>
 public static class TriggerChoices
 {
     public static IReadOnlyList<TvModeAction> TvMode(ActionTrigger t) => t switch

@@ -38,7 +38,7 @@ internal sealed class ControllerPage(SettingsDraft draft, Action openActions) : 
                 "The controller buzzes briefly when the Xbox button did something, so you know without looking. Xbox-style " +
                 "controllers only.",
                 S.Controller.RumbleOnButton, v => Set(x => x with { Controller = x.Controller with { RumbleOnButton = v } })),
-            Kit.Muted("What the button does: Settings → Actions. In PlayBridge's windows, the D-pad or left stick moves, " +
+            Kit.Muted("What the button does: Settings → Behaviour. In PlayBridge's windows, the D-pad or left stick moves, " +
                       "A / ✕ selects and B / ○ closes."), actions));
 
         Root.Children.Add(Kit.Card("While you work at the desk", null,

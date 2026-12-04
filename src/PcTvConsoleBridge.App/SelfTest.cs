@@ -109,7 +109,7 @@ internal static class SelfTest
                          ? $", {inputs.Count} input(s), PC input {(AndroidTvInputs.PickForPc(inputs, settings.Tv.PcInputId) is string pc ? "found (" + pc.Split('/')[^1] + ")" : "not matched")}"
                          : "") + (problem is null ? "" : $" ({problem})"));
             }
-            Line($"  wake the TV: {(settings.Actions.XboxButton.WakeTv || settings.Actions.XboxButtonHeld.WakeTv ? "on" : "off")} (Settings → Actions → Xbox button)");
+            Line($"  wake the TV: {(settings.Actions.XboxButton.WakeTv || settings.Actions.XboxButtonHeld.WakeTv ? "on" : "off")} (Settings → Behaviour → Xbox button)");
         }
 
         // Games

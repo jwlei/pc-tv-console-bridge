@@ -28,11 +28,11 @@ internal static class UiSnapshots
         SettingsPage[] pages =
         [
             new("General", ["Hotkeys:"], () => new GeneralPage(draft, () => { }, (_, _) => { })),
+            new("Behaviour", ["Actions:", "Behaviour:"], () => new BehaviourPage(draft)),
             new("Games", ["Games:"], () => new GamesPage(draft)),
             new("TV", ["TV:"], () => new TvPage(draft)),
             new("Sound", ["Sound:"], () => new SoundPage(draft)),
             new("Console home", ["Launcher:"], () => new ConsoleHomePage(draft)),
-            new("Actions", ["Actions:"], () => new ActionsPage(sample.Actions, sample.Tv.Detection, "Playnite", _ => { })),
             new("Controller", [], () => new ControllerPage(draft, () => { })),
             new("Appearance", ["Appearance:"], () => LoadingScreensPage.WithAppearance(
                 new AppearancePage(sample.Appearance, _ => { }, _ => { }), new LoadingScreensPage(draft))),

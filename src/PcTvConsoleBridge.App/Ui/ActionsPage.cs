@@ -7,7 +7,7 @@ using static PcTvConsoleBridge.Core.Localization;
 namespace PcTvConsoleBridge.App.Ui;
 
 /// <summary>
-/// Settings → Actions: for every trigger (TV switches to the PC, Xbox button…), what happens. Built from
+/// Settings → Behaviour (top part): for every trigger (TV switches to the PC, Xbox button…), what happens. Built from
 /// <see cref="TriggerInfo.All"/> and <see cref="TriggerChoices"/>, so new triggers and choices appear by themselves.
 /// Only triggers the user's TV detection can notice are editable; the console-home row uses the user's own console
 /// home (Playnite, Steam Big Picture…) and is hidden when none is set up. Every click is saved at once.
@@ -105,7 +105,7 @@ internal sealed class ActionsPage : UserControl
             {
                 body.Children.Add(SwitchRow("Wake the TV and switch it to the PC",
                     "When the TV is off or on another input: like a console, the button turns it on and onto the PC, and " +
-                    "“TV switches to the PC” does the rest. Set up under Settings → TV → Waking the TV.",
+                    "“TV switches to the PC” does the rest. Set up below, under “Wake the TV with the controller”.",
                     a.WakeTv, v => Change(t, a with { WakeTv = v })));
                 if (!a.WakeTv)
                 {

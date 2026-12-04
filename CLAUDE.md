@@ -129,16 +129,18 @@ Appearance page, saved immediately, live preview.
 per `ActionTrigger` (TV switches to the PC, TV switches to another input, TV turns off, Xbox button, Xbox button held
 1 s) the user picks TV mode / console home / mouse lock actions + conditions. `TriggerInfo.All` describes triggers
 and which `TvDetection` can notice them; `TriggerChoices` lists valid choices per trigger; `ActionPlanner.Plan` (pure,
-tested) decides; `BridgeController.RunTrigger` executes. Defaults = the original script. The Actions page is built
-from those lists (new triggers/choices appear by themselves), uses the console home's own name, hides home rows when
+tested) decides; `BridgeController.RunTrigger` executes. Defaults = the original script. The trigger cards (`Ui/ActionsPage`, top of
+Settings → Behaviour) are built from those lists (new triggers/choices appear by themselves), uses the console home's own name, hides home rows when
 none is set up and greys out triggers the detection method can't notice. Replaced `Launcher.OpenOnSwitchToPc`,
 `Launcher.RequireController`, `Controller.GuideButtonOpensHome`.
 **Settings window** (`Ui/SettingsWindow`, reworked 2026-12-02 on the owner's request): resizable (WindowChrome,
 min/max/close, `MaximizedWindow` keeps a maximised borderless window off the taskbar), fixed 1100×800 on every page,
 taskbar icon = the chosen tray design (`TrayIcon.WindowIcon`). Tray: click = menu, double-click = Settings. Page order:
-General (default: start with Windows, notifications, updates, language, hotkeys, setup, undo), Games (folders, full
-resolution, per-program options with one Type dropdown: Game / Game launcher / Desk program + check boxes), TV (While
-TV mode is on first), Sound, Console home, Actions, Controller, Appearance (theme, notification size / position grid /
+General (default: start with Windows, notifications, updates, language, hotkeys, setup, undo), **Behaviour**
+(renamed from Actions 2026-12-04, `Ui/Pages/BehaviourPage` over the draft: trigger cards, then While TV mode is on,
+Wake the TV with the controller, Full resolution on the TV; validator prefix `Behaviour:` for those settings), Games
+(folders, per-program options with one Type dropdown: Game / Game launcher / Desk program + check boxes), TV (screens,
+detection), Sound, Console home, Controller, Appearance (theme, notification size / position grid /
 screen, tray icon, then `LoadingScreensPage`), and **Report a bug** at the bottom (`AtBottom`): bug-report file, GitHub
 form pre-filled with the version (`ReportBugPage.IssueFormUrl`), log, self-test, export/import. UiKit: `Switch` (pill
 with knob + On/Off word), `Dropdown` (styled ComboBox, `Dropdown`/`DropdownItem` styles) for screens, outputs, inputs,
