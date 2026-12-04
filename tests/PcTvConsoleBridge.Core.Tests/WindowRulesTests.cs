@@ -121,6 +121,24 @@ public class WindowRulesTests
     }
 
     [Fact]
+    public void Game_sent_to_the_desk_by_tv_mode_off_still_counts_as_on_the_tv()
+    {
+        // TV mode off remembers the games on the TV (not minimised ones, nothing without a TV).
+        Assert.Equal([(nint)2], _rules.GameWindowsOnTv([GameOnTv(), GameOnDesk(), AppOnTv(handle: 4)], _layout));
+        Assert.Empty(_rules.GameWindowsOnTv([GameOnTv() with { IsMinimized = true }], _layout));
+        Assert.Empty(_rules.GameWindowsOnTv([GameOnTv()], Layout(tvConnected: false)));
+
+        // The TV comes back: that game is at the desk now, but the player is still in it.
+        IReadOnlySet<nint> sent = new HashSet<nint> { 2 };
+        Assert.True(_rules.IsGameOnTv([GameOnDesk(handle: 2)], _layout, sent));
+        Assert.True(_rules.IsGameOnTv([GameOnDesk(handle: 2) with { IsMinimized = true }], _layout, sent));
+        // A game that was already at the desk, or a closed one, doesn't block.
+        Assert.False(_rules.IsGameOnTv([GameOnDesk(handle: 1)], _layout, sent));
+        Assert.False(_rules.IsGameOnTv([AppOnDesk(handle: 2)], _layout, sent));
+        Assert.False(_rules.IsGameOnTv([GameOnDesk(handle: 1)], _layout, new HashSet<nint>()));
+    }
+
+    [Fact]
     public void Keep_active_targets_are_games_and_home_on_the_tv_from_other_processes()
     {
         WindowInfo home = AppOnTv(@"C:\Playnite\Playnite.FullscreenApp.exe", handle: 10, pid: 900);

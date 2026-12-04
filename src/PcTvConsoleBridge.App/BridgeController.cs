@@ -54,7 +54,7 @@ internal sealed partial class BridgeController : IDisposable
     public Core.Input.NavButtons ReadNav() =>
         _pads.ReadNav() | (_settings.Controller.PlayStationButton ? _hidPads.ReadNav() : Core.Input.NavButtons.None);
 
-    /// <summary>"Ask again for games I said no to" (Settings → Games).</summary>
+    /// <summary>"Ask again for games I said no to" (Settings → Behaviour).</summary>
     public void ForgetFullResolutionAnswers() => _fullResolution.ForgetAnswers();
 
     /// <summary>Puts the user's own display layout and HDR back. True when the screens changed.</summary>
@@ -294,12 +294,20 @@ internal sealed partial class BridgeController : IDisposable
 
     public void ToggleTvModeByHand() => SetTvMode(!TvMode, "switched by hand");
 
+    private static readonly IReadOnlySet<nint> EmptyHandles = new HashSet<nint>();
+
+    /// <summary>The game windows that were on the TV when TV mode last turned off (the app sent them to the desk). When
+    /// the TV comes back they still count as "a game on the TV", so the console home doesn't open over the game.</summary>
+    private IReadOnlySet<nint> _gamesSentToDesk = EmptyHandles;
+
     private void SetTvMode(bool on, string reason)
     {
         if (TvMode == on)
         {
             return;
         }
+        // Taken before TV mode off moves the games to the desk; RunTrigger reads it before TV mode turns on again.
+        _gamesSentToDesk = on ? EmptyHandles : _rules.GameWindowsOnTv(Snap().Windows, Layout());
         TvMode = on;
         _log.Write($"TV mode {(on ? "ON" : "OFF")}: {reason}");
         InvalidateSnap();
@@ -348,7 +356,10 @@ internal sealed partial class BridgeController : IDisposable
         {
             return;
         }
-        Guarded(() => FinishTvModeOff(reason));
+        if (!TvMode)   // the TV may have come back to the PC within those 2 s
+        {
+            Guarded(() => FinishTvModeOff(reason));
+        }
     }
 
     private bool _waking;
@@ -477,7 +488,7 @@ internal sealed partial class BridgeController : IDisposable
 
     // ---------- triggers → the user's actions ----------
 
-    /// <summary>Something happened: do what the user chose for it (Settings → Actions). Returns the plan, with the
+    /// <summary>Something happened: do what the user chose for it (Settings → Behaviour). Returns the plan, with the
     /// reason, which the tray menu shows as the last decision.</summary>
     private ActionPlan RunTrigger(ActionTrigger trigger)
     {
@@ -489,7 +500,7 @@ internal sealed partial class BridgeController : IDisposable
             TvAnswers: manual || (_last?.Answers == true && _lastAnswerAt is TimeSpan at && Now - at < TimeSpan.FromSeconds(10)),
             ControllerConnected: AnyControllerConnected(),
             GameRunning: _rules.IsGameRunning(windows),
-            GameOnTv: _rules.IsGameOnTv(windows, layout),
+            GameOnTv: _rules.IsGameOnTv(windows, layout, _gamesSentToDesk),
             HomeConfigured: _home is not null,
             TvShowsPc: _last?.Input == PcInput.Shown && _lastAnswerAt is TimeSpan seen && Now - seen < TimeSpan.FromSeconds(10),
             TvInputKnown: _last?.Input is PcInput.Shown or PcInput.NotShown && _lastAnswerAt is TimeSpan known && Now - known < TimeSpan.FromSeconds(10));

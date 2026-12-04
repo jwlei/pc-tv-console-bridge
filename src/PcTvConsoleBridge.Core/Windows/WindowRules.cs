@@ -119,6 +119,28 @@ public sealed class WindowRules
                windows.Any(w => w.IsMainWindow && !w.IsMinimized && layout.IsTv(w.ScreenId) && _games.IsGame(w.ExePath));
     }
 
+    /// <summary>The game windows on the TV right now (not minimised): remembered when TV mode turns off, because the
+    /// app then sends them to the desk.</summary>
+    public IReadOnlySet<nint> GameWindowsOnTv(IEnumerable<WindowInfo> windows, ScreenLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(windows);
+        ArgumentNullException.ThrowIfNull(layout);
+        return layout.Tv is null
+            ? new HashSet<nint>()
+            : windows.Where(w => w.IsMainWindow && !w.IsMinimized && layout.IsTv(w.ScreenId) && _games.IsGame(w.ExePath))
+                     .Select(w => w.Handle).ToHashSet();
+    }
+
+    /// <summary>A game is on the TV, or was on the TV when TV mode turned off and is still open: the app moved it to
+    /// the desk, but the player is still in it (the TV only left the PC for a moment).</summary>
+    public bool IsGameOnTv(IEnumerable<WindowInfo> windows, ScreenLayout layout, IReadOnlySet<nint> sentToDesk)
+    {
+        ArgumentNullException.ThrowIfNull(sentToDesk);
+        IReadOnlyCollection<WindowInfo> all = windows as IReadOnlyCollection<WindowInfo> ?? [.. windows];
+        return IsGameOnTv(all, layout) ||
+               all.Any(w => sentToDesk.Contains(w.Handle) && w.IsMainWindow && _games.IsGame(w.ExePath));
+    }
+
     /// <summary>
     /// Someone activated a window (usually at the desk): the games and the console home on the TV that should be
     /// told they are still active, so they keep reading the controller. Not while the overlay has the controller.
