@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.3 — 2026-12-05
+
+### Fixed
+- Programs closed while they were on the TV no longer reopen far too big at the desk, spread over several screens.
+  They remember their size in pixels, and the TV is scaled much higher (this happened most with "the TV is the main
+  display" on). A new program window bigger than its screen is now fitted into it.
+
 ## 1.0.2 — 2026-12-04
 
 ### Changed
