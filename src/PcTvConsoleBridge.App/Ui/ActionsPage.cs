@@ -45,21 +45,22 @@ internal sealed class ActionsPage : UserControl
         {
             _root.Children.Add(TriggerCard(info));
         }
-        var reset = new Button
+    }
+
+    /// <summary>"Reset all actions to the defaults": the host page puts it at its very bottom, after its own cards.</summary>
+    public static Button ResetButton(FrameworkElement styles, Action reset)
+    {
+        ArgumentNullException.ThrowIfNull(styles);
+        var button = new Button
         {
-            Content = new TextBlock { Text = "Reset all actions to the defaults", Style = Res<Style>("Body") },
-            Style = Res<Style>("MenuRow"),
+            Content = new TextBlock { Text = Tr("Reset all actions to the defaults"), Style = (Style)styles.FindResource("Body") },
+            Style = (Style)styles.FindResource("MenuRow"),
             HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 10, 0, 0),
+            Margin = new Thickness(0, 16, 0, 0),
         };
-        System.Windows.Automation.AutomationProperties.SetName(reset, "Reset all actions to the defaults");
-        reset.Click += (_, _) =>
-        {
-            _actions = new ActionSettings();
-            _save(_actions);
-            Build();
-        };
-        _root.Children.Add(reset);
+        System.Windows.Automation.AutomationProperties.SetName(button, Tr("Reset all actions to the defaults"));
+        button.Click += (_, _) => reset();
+        return button;
     }
 
     private Border TriggerCard(TriggerInfo info)

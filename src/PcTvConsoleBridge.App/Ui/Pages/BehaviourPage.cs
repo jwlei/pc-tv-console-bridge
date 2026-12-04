@@ -26,6 +26,7 @@ internal sealed class BehaviourPage(SettingsDraft draft, Action? forgetAnswers =
             Root.Children.Add(WakeCard(S.Tv));
         }
         Root.Children.Add(FullResolutionCard(S.Games));
+        Root.Children.Add(ActionsPage.ResetButton(this, () => Set(x => x with { Actions = new ActionSettings() })));
     }
 
     private Border WhileTvModeCard(TvSettings tv)
