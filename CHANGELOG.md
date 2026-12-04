@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2 — 2026-12-04
+
+### Changed
+- Settings → Behaviour: "Reset all actions to the defaults" is now at the bottom of the page, after all the cards.
+
 ## 1.0.1 — 2026-12-04
 
 ### Fixed
