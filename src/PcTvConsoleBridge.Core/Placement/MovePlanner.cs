@@ -98,4 +98,15 @@ public static class MovePlanner
 
         return new MoveResult(from, leaving, new MovePlan.Center(dest.WorkArea.CenterSized(w.Bounds.Width, w.Bounds.Height)));
     }
+
+    /// <summary>A window too big for its screen (<see cref="WindowRules.IsTooBigForItsScreen"/>): shrunk into that
+    /// screen's work area, centred. Null when Windows doesn't know its screen.</summary>
+    public static MovePlan.Center? FitToScreen(WindowInfo w, ScreenLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(w);
+        ArgumentNullException.ThrowIfNull(layout);
+        return layout.ById(w.ScreenId) is DisplayScreen screen
+            ? new MovePlan.Center(screen.WorkArea.CenterSized(w.Bounds.Width, w.Bounds.Height))
+            : null;
+    }
 }

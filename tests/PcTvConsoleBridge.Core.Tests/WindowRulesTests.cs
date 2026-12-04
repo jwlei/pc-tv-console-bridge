@@ -1,5 +1,6 @@
 ﻿using PcTvConsoleBridge.Core.Games;
 using PcTvConsoleBridge.Core.Geometry;
+using PcTvConsoleBridge.Core.Placement;
 using PcTvConsoleBridge.Core.Windows;
 using static PcTvConsoleBridge.Core.Tests.TestScreens;
 
@@ -61,6 +62,34 @@ public class WindowRulesTests
         Assert.Equal(NewWindowAction.MoveToDesk, _rules.DecideNewWindow(AppOnTv(), _layout, tvModeOn: false, false, false));
         Assert.Equal(NewWindowAction.MoveToDesk, _rules.DecideNewWindow(GameOnTv(), _layout, tvModeOn: false, false, false));
         Assert.Equal(NewWindowAction.None, _rules.DecideNewWindow(GameOnDesk(), _layout, tvModeOn: false, false, false));
+    }
+
+    [Fact]
+    public void Program_saved_at_tv_size_is_fitted_into_its_desk_screen()
+    {
+        // Closed while it was on the 300 % TV: reopens three times too big, over the desk and the side screen.
+        WindowInfo tooBig = AppOnDesk() with { Bounds = ScreenRect.FromSize(-600, 0, 3000, 1300) };
+        Assert.Equal(NewWindowAction.FitToScreen, _rules.DecideNewWindow(tooBig, _layout, tvModeOn: false, false, false));
+        Assert.Equal(NewWindowAction.FitToScreen, _rules.DecideNewWindow(tooBig, _layout, tvModeOn: true, false, false));
+
+        MovePlan.Center? fit = MovePlanner.FitToScreen(tooBig, _layout);
+        // Only the width is too big: it becomes the desk screen's width; the height that fits is kept, centred.
+        Assert.Equal(new ScreenRect(0, 46, 2560, 1346), fit?.Rect);
+    }
+
+    [Fact]
+    public void Windows_that_fit_their_screen_or_are_maximised_or_games_are_not_resized()
+    {
+        // Snapped to fill the screen: the invisible borders make it a little bigger than the work area.
+        WindowInfo filling = AppOnDesk() with { Bounds = ScreenRect.FromSize(-8, 0, 2576, 1400) };
+        Assert.Equal(NewWindowAction.None, _rules.DecideNewWindow(filling, _layout, false, false, false));
+
+        WindowInfo maximised = AppOnDesk() with { Bounds = ScreenRect.FromSize(-600, 0, 3000, 1300), IsMaximized = true };
+        Assert.Equal(NewWindowAction.None, _rules.DecideNewWindow(maximised, _layout, false, false, false));
+
+        WindowInfo bigGame = GameOnDesk() with { Bounds = ScreenRect.FromSize(-600, 0, 3000, 1300) };
+        Assert.Equal(NewWindowAction.None, _rules.DecideNewWindow(bigGame, _layout, false, false, false));
+        Assert.Equal(NewWindowAction.None, _rules.DecideNewWindow(bigGame, _layout, true, overlayOpen: true, movedByHand: false));
     }
 
     [Fact]

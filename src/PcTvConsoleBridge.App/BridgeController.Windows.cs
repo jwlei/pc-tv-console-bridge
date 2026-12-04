@@ -414,6 +414,11 @@ internal sealed partial class BridgeController
                 MoveWindow(w, Side.Tv, screens, layout);
                 SyncSound(force: false);
                 break;
+            case NewWindowAction.FitToScreen when !_cantMove.Contains(hwnd) && MovePlanner.FitToScreen(w, layout) is MovePlan.Center fit:
+                _log.Write($"a window of {w.ExeName} opened bigger than its screen ({w.Bounds.Width}x{w.Bounds.Height}): fitted into it");
+                Act($"fit {w.ExeName} into its screen", () => WindowMover.Apply(w, fit, screens));
+                InvalidateSnap();
+                break;
         }
         CloseFinishedLaunchers(Snap().Windows);   // a launcher shown again after its game closed
     }

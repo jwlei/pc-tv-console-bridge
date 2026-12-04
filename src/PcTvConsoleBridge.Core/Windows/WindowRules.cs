@@ -8,6 +8,9 @@ public enum NewWindowAction
     None,
     MoveToTv,
     MoveToDesk,
+
+    /// <summary>Bigger than the desk screen it opened on: shrink it into that screen (see <see cref="WindowRules.IsTooBigForItsScreen"/>).</summary>
+    FitToScreen,
 }
 
 /// <summary>
@@ -57,6 +60,7 @@ public sealed class WindowRules
     /// <summary>
     /// A new window appeared (checked a few times while it settles).
     /// TV mode on: games go to the TV. TV mode off: anything opening on the TV goes to the desk (the TV may be off).
+    /// Either way, a program (not a game) that opens bigger than its desk screen is fitted into it.
     /// </summary>
     public NewWindowAction DecideNewWindow(WindowInfo w, ScreenLayout layout, bool tvModeOn, bool overlayOpen, bool movedByHand)
     {
@@ -66,15 +70,36 @@ public sealed class WindowRules
             return NewWindowAction.None;
         }
         Side side = SideOf(w, layout);
-        if (!tvModeOn)
+        bool game = _games.IsGame(w.ExePath);
+        if (side == Side.Tv)
         {
-            return side == Side.Tv ? NewWindowAction.MoveToDesk : NewWindowAction.None;
+            return tvModeOn ? NewWindowAction.None : NewWindowAction.MoveToDesk;
         }
-        if (overlayOpen || !_games.IsGame(w.ExePath) || side == Side.Tv)
+        if (tvModeOn && game && !overlayOpen)
         {
-            return NewWindowAction.None;
+            return NewWindowAction.MoveToTv;
         }
-        return NewWindowAction.MoveToTv;
+        return !game && IsTooBigForItsScreen(w, layout) ? NewWindowAction.FitToScreen : NewWindowAction.None;
+    }
+
+    /// <summary>Room for invisible window borders: a window snapped to fill a screen is ~16 px bigger than it.</summary>
+    public const int BorderSlack = 32;
+
+    /// <summary>
+    /// A normal (not maximised or minimised) window wider or taller than the work area of the screen it is on.
+    /// Programs remember their size in pixels: one closed while it was on the TV at 300 % comes back three times too
+    /// big on a 100 % desk screen and spreads over several screens. That happens most when the TV was the main
+    /// display, because then every program opens on the TV.
+    /// </summary>
+    public static bool IsTooBigForItsScreen(WindowInfo w, ScreenLayout layout)
+    {
+        ArgumentNullException.ThrowIfNull(w);
+        ArgumentNullException.ThrowIfNull(layout);
+        if (w.IsMinimized || w.IsMaximized || layout.ById(w.ScreenId) is not DisplayScreen screen)
+        {
+            return false;
+        }
+        return w.Bounds.Width > screen.WorkArea.Width + BorderSlack || w.Bounds.Height > screen.WorkArea.Height + BorderSlack;
     }
 
     /// <summary>
