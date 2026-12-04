@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.1 — 2026-12-04
+
+### Fixed
+- Switching the TV to another input during a game and back again no longer opens the console home over the game.
+  The game was moved to the desk while the TV was away, so it no longer counted as "on the TV".
+- Switching the TV back within 2 s no longer sends the TV's windows to the desk after TV mode is already on again.
+- The v1.0.0 downloads were built just before the last 1.0.0 changes (loading screen ETA, player-1 controller,
+  smoother checks); this release includes them.
+
+### Changed
+- Settings → Actions is now **Behaviour**, right below General. It also holds "While TV mode is on" (from the TV
+  page), "Wake the TV with the controller" (from the TV page) and "Full resolution on the TV" (from the Games page).
+
 ## 1.0.0 — 2026-12-03
 
 First public release: the personal AutoHotkey script rebuilt as a Windows tray app.
