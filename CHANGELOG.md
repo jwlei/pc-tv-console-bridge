@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.6 — 2026-12-05
 
 ### Fixed
 - Saving a setting, waking the PC from sleep or ending a remote desktop session no longer forgets that TV mode is on:
