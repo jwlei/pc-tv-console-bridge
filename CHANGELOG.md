@@ -6,6 +6,9 @@
 - "Disconnect the TV from Windows" did nothing while the Settings window was open, so it looked broken right after
   switching it on. Now only Settings' TV and Sound pages (which list the TV's screen and sound output) and the setup
   keep the TV connected.
+- With the TV disconnected (or any screen turned off by the app), a desk screen could be taken for the TV: Windows
+  still lists the old monitor under the output that now drives the desk screen. Screens are now named after the
+  monitor each output actually drives.
 
 ## 1.0.6 — 2026-12-05
 
