@@ -353,6 +353,10 @@ menus follow the configured monitor; close to tray = close FS + `Playnite.Deskto
   there; one closed on the TV reopens 3× too big on a 100 % desk screen, spread over several screens. New non-game
   windows bigger than their desk screen's work area (+32 px border slack, not maximised) are fitted into it
   (`WindowRules.IsTooBigForItsScreen`, `NewWindowAction.FitToScreen`, `MovePlanner.FitToScreen`, tested).
+- **A screen output's device list remembers old monitors** (2026-12-05, 1.0.7): `EnumDisplayDevices(@"\\.\DISPLAYn")`
+  also lists monitors it drove before; after the TV was disconnected the TV came first under the output now driving
+  a desk screen, so that desk screen was "the TV". `ScreenReader` names screens from `DisplayTopology.MonitorBySource`
+  (QueryDisplayConfig source GDI name → target), falling back to the *active* monitor only.
 - WPF ignores `Window.Opacity` unless the window was created with AllowsTransparency: the TV loading screen fades
   with `SetLayeredWindowAttributes` (`WindowPlacement.SetAlpha`, fallback: content opacity). It waits 0.7 s after the
   console home's window appears (WPF apps show a white frame first), then fades 0.45 s.

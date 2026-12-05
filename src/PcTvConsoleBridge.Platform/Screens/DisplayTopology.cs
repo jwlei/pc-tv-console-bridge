@@ -14,7 +14,7 @@ public static unsafe partial class DisplayTopology
     private const uint SDC_USE_SUPPLIED_DISPLAY_CONFIG = 0x20, SDC_APPLY = 0x80, SDC_ALLOW_CHANGES = 0x400;
     private const uint SDC_USE_DATABASE_CURRENT = 0xF;
     private const uint ModeSource = 1, ModeTarget = 2;
-    private const int GetTargetName = 2, GetAdvancedColorInfo = 9, SetAdvancedColorState = 10;
+    private const int GetSourceName = 1, GetTargetName = 2, GetAdvancedColorInfo = 9, SetAdvancedColorState = 10;
 
     /// <summary>The hardware IDs of the screens that are on now.</summary>
     public static IReadOnlyList<string> ActiveScreens()
@@ -85,6 +85,36 @@ public static unsafe partial class DisplayTopology
             return Set(paths, modes);
         }
         return null;
+    }
+
+    /// <summary>
+    /// Each active screen output ("\\.\DISPLAY1") → the hardware ID of the monitor it drives right now. Authoritative:
+    /// the older device list also names monitors an output drove before (a disconnected TV stays listed, first, under
+    /// the output that now drives a desk screen).
+    /// </summary>
+    public static IReadOnlyDictionary<string, string> MonitorBySource()
+    {
+        var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (!Query(out PathInfo[] paths, out _))
+        {
+            return result;
+        }
+        foreach (PathInfo path in paths)
+        {
+            var name = new SourceDeviceName
+            {
+                Header = new DeviceInfoHeader
+                {
+                    Type = GetSourceName, Size = (uint)sizeof(SourceDeviceName),
+                    AdapterLow = path.SourceAdapterLow, AdapterHigh = path.SourceAdapterHigh, Id = path.SourceId,
+                },
+            };
+            if (DisplayConfigGetDeviceInfo(&name.Header) == 0 && IdOf(path) is string id)
+            {
+                result.TryAdd(new string(name.ViewGdiDeviceName), id);   // a cloned output: its first monitor
+            }
+        }
+        return result;
     }
 
     /// <summary>
@@ -244,6 +274,13 @@ public static unsafe partial class DisplayTopology
         new() { Type = type, Size = (uint)size, AdapterLow = path.TargetAdapterLow, AdapterHigh = path.TargetAdapterHigh, Id = path.TargetId };
 
     // ----- native layouts (wingdi.h) -----
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct SourceDeviceName
+    {
+        public DeviceInfoHeader Header;
+        public fixed char ViewGdiDeviceName[32];
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct PathInfo
