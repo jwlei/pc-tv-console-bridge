@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.4 — 2026-12-05
+
+### Fixed
+- Waking the TV with the controller showed a black screen instead of the loading screen, and the console home opened
+  on a desk screen first. With "the TV is the main display" on, the app now waits until Windows has finished moving
+  the screens before it starts the console home and shows the loading screen.
+- A game with its own launcher (set as "Game launcher") no longer shows "Back to …" when the launcher closes to
+  start the game.
+
 ## 1.0.3 — 2026-12-05
 
 ### Fixed
