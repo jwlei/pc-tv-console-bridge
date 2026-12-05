@@ -12,8 +12,28 @@ namespace PcTvConsoleBridge.App.Ui;
 /// desktop): "LET'S PLAY" with a slow light sweep, a bar that eases towards the time it usually takes (learned,
 /// <see cref="LoadingEta"/>), what is happening on the left and the time left on the right.
 /// </summary>
-internal sealed partial class TvSplashWindow : Window
+internal sealed partial class TvSplashWindow : Window, IDisplayOnlyWindow
 {
+    private bool _closeForGood;
+
+    public void CloseForGood()
+    {
+        _closeForGood = true;
+        Close();
+    }
+
+    /// <summary>Reused for every loading screen: a close request from anyone else only hides it.</summary>
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        if (!_closeForGood)
+        {
+            e.Cancel = true;
+            Dispatcher.BeginInvoke(HideNow);   // after the close request is over (WPF limits a closing window)
+            return;
+        }
+        base.OnClosing(e);
+    }
+
     /// <summary>After the console home's window appears: time for it to draw its first real picture (WPF apps such as
     /// Playnite show a blank white frame first), then the fade.</summary>
     private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(700), FadeTime = TimeSpan.FromMilliseconds(450);

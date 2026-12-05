@@ -589,7 +589,7 @@ public partial class App : Application
         _hotkeys?.Dispose();
         _controller?.Dispose();
         _tray?.Dispose();
-        _toast?.Close();
+        _toast?.CloseForGood();
         if (_singleInstance is not null)
         {
             _singleInstance.ReleaseMutex();

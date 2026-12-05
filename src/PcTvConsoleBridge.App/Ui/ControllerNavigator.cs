@@ -34,7 +34,8 @@ internal sealed class ControllerNavigator : IDisposable
 
     private void Tick()
     {
-        Window? active = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive);
+        // Windows can hand focus to a notification or the loading screen; B / ○ there must not close them.
+        Window? active = Application.Current?.Windows.OfType<Window>().FirstOrDefault(w => w.IsActive && w is not IDisplayOnlyWindow);
         TimeSpan now = TimeSpan.FromMilliseconds(Environment.TickCount64);
         if (active is null)
         {

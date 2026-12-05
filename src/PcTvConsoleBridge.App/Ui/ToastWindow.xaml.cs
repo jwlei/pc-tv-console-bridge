@@ -9,8 +9,29 @@ namespace PcTvConsoleBridge.App.Ui;
 /// A notification in the loading-screen style, at one of 8 spots of a chosen screen, framed in its theme color. Never
 /// takes focus, a click dismisses it, one at a time (a new one replaces the old, like the old tray tips).
 /// </summary>
-internal sealed partial class ToastWindow : Window
+internal sealed partial class ToastWindow : Window, IDisplayOnlyWindow
 {
+    private bool _closeForGood;
+
+    public void CloseForGood()
+    {
+        _closeForGood = true;
+        Close();
+    }
+
+    /// <summary>Reused for every notification: a close request from anyone else only hides it.</summary>
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        if (!_closeForGood)
+        {
+            e.Cancel = true;
+            _timer.Stop();
+            Dispatcher.BeginInvoke(Hide);   // after the close request is over (WPF limits a closing window)
+            return;
+        }
+        base.OnClosing(e);
+    }
+
     private static readonly TimeSpan Visible = TimeSpan.FromSeconds(4.5);
     private static readonly Duration Fade = new(TimeSpan.FromMilliseconds(220));
     private readonly System.Windows.Threading.DispatcherTimer _timer = new();

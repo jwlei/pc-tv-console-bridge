@@ -113,7 +113,7 @@ internal static class UiSnapshots
         splash.Content = null;
         var frame = new System.Windows.Controls.Border { Width = 960, Height = 540, Background = (Brush)resources["BackgroundBrush"], Child = splashContent };
         Render(frame, 960, System.IO.Path.Combine(folder, "tv-splash.png"));
-        splash.Close();
+        splash.CloseForGood();
 
         var card = new ToastCard { Width = 344, Margin = new Thickness(18) };
         card.Set("TV mode on", "Games from your libraries go to the TV.", Theme.ToMedia(ThemePalette.Find("Magenta")!.Hex));

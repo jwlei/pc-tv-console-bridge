@@ -770,7 +770,7 @@ internal sealed partial class BridgeController : IDisposable
         }
         (_audio as IDisposable)?.Dispose();
         _hidPads.Dispose();
-        _splash?.Close();
+        _splash?.CloseForGood();
         _stop.Dispose();
         _checkNow.Dispose();
         StopAdbIfAsked();
