@@ -316,7 +316,8 @@ internal sealed partial class BridgeController : IDisposable
         {
             if (Layout().Tv is not null)
             {
-                _display.Apply();
+                DisplayChange change = _display.Apply();
+                _screensReady = change == DisplayChange.None ? Task.CompletedTask : WaitForScreensAsync(tvMustBeMain: change == DisplayChange.TvIsMain);
             }
             _ = Task.Run(LoadGameFolders);   // pick up games installed since the last time
             _notify("TV mode on", Layout().Tv is null

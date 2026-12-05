@@ -487,8 +487,15 @@ internal sealed partial class BridgeController
         _movedAt.Remove(hwnd);
         if (_gameWindowsOnTv.Remove(hwnd, out int gamePid))
         {
-            _launchers.GameWindowClosed(hwnd, Now);
-            OnGameWindowClosed(gamePid);
+            if (_launchers.GameWindowClosed(hwnd, Now))
+            {
+                OnGameWindowClosed(gamePid);
+            }
+            else
+            {
+                // A game's own launcher closed: that is usually its game starting, not the way back to the home.
+                _log.Write("a game's launcher closed: its game is starting, no \"back to\" loading screen");
+            }
         }
         _movedByHand.Remove(hwnd);
         _reported.Remove(hwnd);

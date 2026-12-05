@@ -4,6 +4,14 @@ using PcTvConsoleBridge.Platform.Screens;
 
 namespace PcTvConsoleBridge.App;
 
+/// <summary>What <see cref="DisplayOptionsService.Apply"/> changed.</summary>
+internal enum DisplayChange
+{
+    None,
+    HdrOnly,
+    TvIsMain,
+}
+
 /// <summary>
 /// Display options while TV mode is on: the TV as Windows' main display (games that always open on the main display
 /// start on the TV), the desk screens off, and HDR on the TV. All are temporary: Windows' saved display layout is never
@@ -21,14 +29,17 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
 
     private static bool WantsDisplayChange(TvSettings tv) => tv.TvMainDisplay || tv.DeskScreensOff;
 
-    /// <summary>TV mode just turned on (and Windows sees the TV).</summary>
-    public void Apply()
+    /// <summary>TV mode just turned on (and Windows sees the TV). Returns what changed, so the caller can wait for
+    /// Windows to finish rearranging the screens (<see cref="Core.Geometry.ScreenSettle"/>) before placing anything on
+    /// the TV.</summary>
+    public DisplayChange Apply()
     {
         TvSettings tv = Settings.Tv;
         if (preview || (!WantsDisplayChange(tv) && !tv.HdrInTvMode))
         {
-            return;
+            return DisplayChange.None;
         }
+        DisplayChange changed = DisplayChange.None;
         if (WantsDisplayChange(tv))
         {
             DeskMainBeforeTvMain ??= ScreenReader.Read().Primary?.Screen.HardwareId;
@@ -36,6 +47,7 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
             string? problem = DisplayTopology.Apply(tv.ScreenId, makeMain: tv.TvMainDisplay, othersOff: tv.DeskScreensOff);
             if (problem is null)
             {
+                changed = DisplayChange.TvIsMain;
                 _log.Write(tv.DeskScreensOff ? "TV mode: desk screens turned off, the TV is the main display" : "TV mode: the TV is the main display");
             }
             else
@@ -49,6 +61,7 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
             MarkHdrTurnedOn(true);
             if (DisplayTopology.SetHdr(tv.ScreenId, true))
             {
+                changed = changed == DisplayChange.None ? DisplayChange.HdrOnly : changed;
                 _log.Write("TV mode: HDR turned on on the TV");
             }
             else
@@ -57,6 +70,7 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
                 MarkHdrTurnedOn(false);
             }
         }
+        return changed;
     }
 
     /// <summary>The TV is the main display only because a game from <see cref="GameSettings.TvMainExes"/> runs.</summary>

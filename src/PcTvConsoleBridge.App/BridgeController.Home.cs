@@ -26,6 +26,40 @@ internal sealed partial class BridgeController
 
     private int TvScreenIndex() => ScreenReader.Read().IndexOf(_settings.Tv.ScreenId);
 
+    private static readonly TimeSpan ScreensSettleTimeout = TimeSpan.FromSeconds(8);
+
+    /// <summary>Completes when the screens are ready after TV mode changed the displays (never faults).</summary>
+    private Task _screensReady = Task.CompletedTask;
+
+    /// <summary>TV mode just changed the displays: Windows keeps rearranging the screens for a moment after that.
+    /// Waits until the TV is in its new place and the screen list has stopped changing, so the console home and
+    /// the loading screen land on the TV (not on the screen that held the TV's place a moment ago).</summary>
+    private async Task WaitForScreensAsync(bool tvMustBeMain)
+    {
+        var settle = new ScreenSettle(_settings.Tv.ScreenId, tvMustBeMain);
+        TimeSpan started = Now;
+        try
+        {
+            while (!settle.Update([.. ScreenReader.Read().Screens.Select(s => s.Screen)], Now))
+            {
+                if (Now - started > ScreensSettleTimeout)
+                {
+                    _log.Write($"the screens were still changing after {ScreensSettleTimeout.TotalSeconds:F0} s: going ahead");
+                    return;
+                }
+                await Task.Delay(150, _stop.Token);
+            }
+            _log.Write($"screens ready after {(Now - started).TotalSeconds:F1} s");
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        finally
+        {
+            InvalidateSnap();
+        }
+    }
+
     /// <summary>Start / switch / bring to the front. A real start shows the loading screen on the TV.</summary>
     private async Task OpenHomeAsync()
     {
@@ -37,6 +71,14 @@ internal sealed partial class BridgeController
         {
             Act($"open {_home.Name} on the TV", () => { });
             return;
+        }
+        if (!_screensReady.IsCompleted)
+        {
+            await _screensReady;   // TV mode just made the TV the main display: start on the TV, not where it was
+            if (!TvMode)
+            {
+                return;   // the TV left meanwhile
+            }
         }
         bool starting = await _home.OpenAsync(TvScreenIndex(), _stop.Token);
         if (starting && TvMode)
@@ -205,8 +247,13 @@ internal sealed partial class BridgeController
     /// <summary>"Starting Playnite" (a real start) or "Back to Playnite" (a game on the TV just closed).</summary>
     private void ShowSplash(SplashMode mode)
     {
-        if (_home is null || Layout().Tv is not DisplayScreen tv)
+        if (_home is null)
         {
+            return;
+        }
+        if (Layout().Tv is not DisplayScreen tv)
+        {
+            _log.Write("loading screen: Windows doesn't list the TV right now, so it isn't shown");
             return;
         }
         bool wanted = mode == SplashMode.Start ? _settings.Launcher.LoadingScreenOnStart : _settings.Launcher.LoadingScreenOnReturn;
