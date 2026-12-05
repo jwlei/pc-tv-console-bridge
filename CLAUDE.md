@@ -249,7 +249,7 @@ the owner's request: windows dragged near the dark TV jumped to its 300 % scalin
 `BridgeController.Disconnect.cs` (every 2 s, rule `Core/Tv/TvDisconnect.WhyNot`, tested: only when the last check says
 off/other input, 5 s after TV mode off, no console home/game on the TV; at most every 30 s, 5 min after a failure;
 also takes it out again when Windows re-adds it). Back on TV mode on (`Apply` → `DisplayChange.TvBack` → screens
-settle wait), Settings/Setup open (`KeepTvConnected`), pause, setting off, exit.
+settle wait), the setup and Settings' TV/Sound pages (`KeepTvConnected(who, keep)`, via `SettingsWindow`'s `pageShowing`, called before a page is built), pause, setting off, exit.
 
 ## Behaviour to port (from the AHK script)
 

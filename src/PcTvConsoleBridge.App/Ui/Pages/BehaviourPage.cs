@@ -56,7 +56,7 @@ internal sealed class BehaviourPage(SettingsDraft draft, Action? forgetAnswers =
                 tv.Detection == TvDetection.Manual
                     ? "Needs automatic TV detection (Settings → TV), so the TV comes back when it shows the PC."
                     : "Then nothing can be dragged onto it (no more windows jumping to its scaling) and the mouse can't get lost " +
-                      "there. It comes back when the TV shows the PC and while Settings is open. Screens blink briefly when " +
+                      "there. It comes back when the TV shows the PC, and on Settings' TV and Sound pages. Screens blink briefly when " +
                       "TV mode switches; switched to the PC by hand, the TV shows \"no signal\" for a few seconds.",
                 tv.DisconnectOutsideTvMode, v => Set(x => x with { Tv = x.Tv with { DisconnectOutsideTvMode = v } })));
 

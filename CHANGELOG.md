@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.7 — 2026-12-05
+
+### Fixed
+- "Disconnect the TV from Windows" did nothing while the Settings window was open, so it looked broken right after
+  switching it on. Now only Settings' TV and Sound pages (which list the TV's screen and sound output) and the setup
+  keep the TV connected.
+
 ## 1.0.6 — 2026-12-05
 
 ### Fixed

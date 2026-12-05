@@ -379,15 +379,16 @@ public partial class App : Application
             return;
         }
         BridgeController c = _controller!;
-        c.KeepTvConnected(true);   // the TV and its sound output are listed, identified and learned there
         _settingsDraft = new SettingsDraft(c.Settings);
-        _settingsWindow = new SettingsWindow(SettingsPages(_settingsDraft, page => _settingsWindow?.ShowPage(page)), page, _settingsDraft, c.ApplySettings);
+        _settingsWindow = new SettingsWindow(SettingsPages(_settingsDraft, page => _settingsWindow?.ShowPage(page)), page, _settingsDraft, c.ApplySettings,
+            // The TV and Sound pages list, identify and learn the TV's screen and sound output: it stays connected there.
+            pageShowing: name => c.KeepTvConnected("settings", name is "TV" or "Sound"));
         _settingsWindow.Icon = TrayIcon.WindowIcon(c.Settings.Appearance);
         _settingsWindow.Closed += (_, _) =>
         {
             _settingsWindow = null;
             _settingsDraft = null;
-            c.KeepTvConnected(false);
+            c.KeepTvConnected("settings", false);
         };
         _settingsWindow.Show();
         _settingsWindow.Activate();
@@ -454,7 +455,7 @@ public partial class App : Application
         }
         _settingsWindow?.Close();
         BridgeController c = _controller!;
-        c.KeepTvConnected(true);
+        c.KeepTvConnected("setup", true);
         var draft = new SettingsDraft(SetupWindow.WithGuesses(c.Settings));
         _setup = new SetupWindow(draft, c.Settings, _paths!,
             save: s =>
@@ -478,7 +479,7 @@ public partial class App : Application
         _setup.Closed += (_, _) =>
         {
             _setup = null;
-            c.KeepTvConnected(false);
+            c.KeepTvConnected("setup", false);
         };
         _setup.Show();
         _setup.Activate();

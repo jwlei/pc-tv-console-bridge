@@ -23,10 +23,15 @@ internal sealed partial class SettingsWindow : Window
     private readonly Func<Core.Settings.AppSettings, bool> _save;
     private readonly DispatcherTimer _saveTimer;
     private string _current = "";
+    private readonly Action<string>? _pageShowing;
 
-    public SettingsWindow(IReadOnlyList<SettingsPage> pages, string startPage, SettingsDraft draft, Func<Core.Settings.AppSettings, bool> save)
+    /// <param name="pageShowing">Told the page's name just before a page is built (the TV page needs the TV connected
+    /// to list it).</param>
+    public SettingsWindow(IReadOnlyList<SettingsPage> pages, string startPage, SettingsDraft draft, Func<Core.Settings.AppSettings, bool> save,
+        Action<string>? pageShowing = null)
     {
         InitializeComponent();
+        _pageShowing = pageShowing;
         _pages = pages;
         _draft = draft;
         _save = save;
@@ -96,6 +101,7 @@ internal sealed partial class SettingsWindow : Window
         }
         SettingsPage p = _pages.FirstOrDefault(x => x.Name == page) ?? _pages[0];
         _current = p.Name;
+        _pageShowing?.Invoke(p.Name);
         UIElement content = p.Create();
         (content as Pages.SettingsPageBase)?.EnsureBuilt();
         PageHost.Content = content;

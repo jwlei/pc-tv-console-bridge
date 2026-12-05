@@ -118,7 +118,7 @@ public sealed record TvSettings
 
     /// <summary>While TV mode is off, the TV is taken out of Windows' screen layout (not saved in Windows), so windows
     /// can't be dragged onto it (they would jump to its scaling) and the mouse can't get lost on it. It comes back when
-    /// TV mode turns on, while Settings is open, and when the app pauses or exits.</summary>
+    /// TV mode turns on, on Settings' TV and Sound pages and in the setup, and when the app pauses or exits.</summary>
     public bool DisconnectOutsideTvMode { get; init; }
 }
 

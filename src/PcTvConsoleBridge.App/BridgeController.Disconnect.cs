@@ -8,7 +8,7 @@ namespace PcTvConsoleBridge.App;
 /// "Disconnect the TV while TV mode is off" (Settings → Behaviour): the TV leaves Windows' screen layout once it is off
 /// or on another input and everything has come back to the desk, so windows can't be dragged onto it (they would jump
 /// to its scaling) and the mouse can't get lost on it. It comes back when TV mode turns on (<see cref="DisplayOptionsService.Apply"/>),
-/// while Settings or the setup is open, when the app pauses, and on exit. When Windows brings it back by itself (the
+/// while the setup or Settings' TV or Sound page is open, when the app pauses, and on exit. When Windows brings it back by itself (the
 /// TV turning on) the same check takes it out again, at most every <see cref="DisconnectGap"/>.
 /// </summary>
 internal sealed partial class BridgeController
@@ -19,7 +19,7 @@ internal sealed partial class BridgeController
     private TimeSpan? _tvModeOffAt;
     private TimeSpan? _lastDisconnectAt;
     private TimeSpan? _disconnectFailedAt;
-    private int _keepTvConnected;
+    private readonly HashSet<string> _keepTvConnected = [];
     private string? _disconnectWait;
 
     private void StartDisconnectWatch() =>
@@ -27,7 +27,7 @@ internal sealed partial class BridgeController
             () => Layout().Tv is not null, DisconnectTvIfIdle);
 
     private bool WantsDisconnect() =>
-        !TvMode && _settings.Tv.DisconnectOutsideTvMode && !_preview && _keepTvConnected == 0
+        !TvMode && _settings.Tv.DisconnectOutsideTvMode && !_preview && _keepTvConnected.Count == 0
         && (_lastDisconnectAt is null || Now - _lastDisconnectAt.Value > DisconnectGap)
         && (_disconnectFailedAt is null || Now - _disconnectFailedAt.Value > DisconnectRetry);
 
@@ -71,14 +71,17 @@ internal sealed partial class BridgeController
         }
     }
 
-    /// <summary>Settings or the setup is open (they list the TV's screen and sound output, identify the screen, learn
-    /// the PC input): the TV stays connected until the last of them closes.</summary>
-    public void KeepTvConnected(bool keep)
+    /// <summary>The setup or Settings' TV/Sound page is open (they list the TV's screen and sound output, identify
+    /// the screen, learn the PC input): the TV stays connected until none of them needs it.</summary>
+    public void KeepTvConnected(string who, bool keep)
     {
-        _keepTvConnected = Math.Max(0, _keepTvConnected + (keep ? 1 : -1));
-        if (keep)
+        if (keep && _keepTvConnected.Add(who))
         {
-            ReconnectTv("Settings is open");
+            ReconnectTv($"{who} needs it");
+        }
+        else if (!keep)
+        {
+            _keepTvConnected.Remove(who);
         }
     }
 
