@@ -122,33 +122,50 @@ public class PlayniteConfigTests
         }
         """;
 
+    private static TvScreenSpot At(int index, bool main = false) => new(index, main);
+
     [Fact]
     public void Sets_the_tv_screen_and_keeps_unknown_fields()
     {
-        JsonObject o = JsonNode.Parse(PlayniteConfig.Prepare(Original, 2, null, false)!)!.AsObject();
+        JsonObject o = JsonNode.Parse(PlayniteConfig.Prepare(Original, At(2), null, false)!)!.AsObject();
         Assert.Equal(2, o["Monitor"]!.GetValue<int>());
+        Assert.Null(o["UsePrimaryDisplay"]);   // not added when it isn't needed (older Playnite versions)
         Assert.Equal("99999999-0000-0000-0000-000000000000", o["SelectedFilterPreset"]!.GetValue<string>());
         Assert.Equal(3, o["SomethingElse"]!["Keep"]!.AsArray().Count);
     }
 
     [Fact]
+    public void Tv_as_main_display_uses_playnites_primary_display_setting_whatever_the_screen_order()
+    {
+        JsonObject main = JsonNode.Parse(PlayniteConfig.Prepare(Original, At(1, main: true), null, false)!)!.AsObject();
+        Assert.True(main["UsePrimaryDisplay"]!.GetValue<bool>());
+
+        // Back to the desk layout: the TV is a position in the list again.
+        JsonObject desk = JsonNode.Parse(PlayniteConfig.Prepare(main.ToJsonString(), At(2), null, false)!)!.AsObject();
+        Assert.False(desk["UsePrimaryDisplay"]!.GetValue<bool>());
+        Assert.Equal(2, desk["Monitor"]!.GetValue<int>());
+    }
+
+    [Fact]
     public void Sets_the_start_preset_and_optionally_the_installed_filter()
     {
-        JsonObject o = JsonNode.Parse(PlayniteConfig.Prepare(Original, 0, Preset, true)!)!.AsObject();
+        JsonObject o = JsonNode.Parse(PlayniteConfig.Prepare(Original, At(0), Preset, true)!)!.AsObject();
         Assert.Equal(Preset, o["SelectedFilterPreset"]!.GetValue<string>());
         Assert.True(o["FilterSettings"]!["IsInstalled"]!.GetValue<bool>());
         Assert.Equal(0, o["ViewSettings"]!["SortingOrder"]!.GetValue<int>());
 
-        JsonObject keep = JsonNode.Parse(PlayniteConfig.Prepare(Original, 0, Preset, false)!)!.AsObject();
+        JsonObject keep = JsonNode.Parse(PlayniteConfig.Prepare(Original, At(0), Preset, false)!)!.AsObject();
         Assert.True(keep["FilterSettings"]!["Favorite"]!.GetValue<bool>());
     }
 
     [Fact]
     public void Nothing_to_change_returns_null()
     {
-        string once = PlayniteConfig.Prepare(Original, 1, Preset, true)!;
-        Assert.Null(PlayniteConfig.Prepare(once, 1, Preset, true));
-        Assert.Null(PlayniteConfig.Prepare(Original, -1, null, false));   // TV not connected, no preset
+        string once = PlayniteConfig.Prepare(Original, At(1), Preset, true)!;
+        Assert.Null(PlayniteConfig.Prepare(once, At(1), Preset, true));
+        string onceMain = PlayniteConfig.Prepare(Original, At(1, main: true), Preset, true)!;
+        Assert.Null(PlayniteConfig.Prepare(onceMain, At(1, main: true), Preset, true));
+        Assert.Null(PlayniteConfig.Prepare(Original, At(-1, main: true), null, false));   // TV not connected, no preset
     }
 
     [Theory]
@@ -157,6 +174,6 @@ public class PlayniteConfigTests
     [InlineData("")]
     public void Broken_files_are_left_alone(string text)
     {
-        Assert.Null(PlayniteConfig.Prepare(text, 1, Preset, true));
+        Assert.Null(PlayniteConfig.Prepare(text, At(1), Preset, true));
     }
 }

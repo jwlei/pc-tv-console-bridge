@@ -33,7 +33,8 @@ internal sealed class BehaviourPage(SettingsDraft draft, Action? forgetAnswers =
     {
         var display = new StackPanel();
         display.Children.Add(Kit.Switch("Make the TV the main display",
-            "For games that always open on the main display (many older and Unity games). The taskbar moves to the TV meanwhile.",
+            "For games that always open on the main display (many older and Unity games). Meanwhile the taskbar and new " +
+            "windows go to the TV, and Windows may rearrange your desktop icons.",
             tv.TvMainDisplay, v => Set(x => x with { Tv = x.Tv with { TvMainDisplay = v } })));
         display.Children.Add(Kit.Switch("Turn off the desk screens",
             tv.Detection == TvDetection.Manual

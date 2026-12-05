@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Saving a setting, waking the PC from sleep or ending a remote desktop session no longer forgets that TV mode is on:
+  TV mode now still turns off when the TV leaves the PC, and the console home doesn't open again by itself.
+- The console home is no longer restarted or moved while a game runs (that could stop the game's playtime count or
+  cover the game). It happens once the game ends.
+- When the TV leaves the PC during a game, the console home stays open for the game, then goes to the tray when the
+  game ends. Before, it came to the front at the desk and took the focus.
+- Display options (TV as main display, desk screens off, HDR) changed while TV mode is on now apply at once, not at
+  the next TV mode.
+- On exit, adb's background service keeps running while another program (scrcpy, Android Studio) has a device
+  connected. Only PlayBridge's own TV connection is ended.
+- Sound: the app's own program has its new name in "Sound never moves for".
+
+### Changed
+- Browsers: the tab is reloaded (F5) only when its sound really stayed on the old output, and only when the browser
+  is in front. This now covers every common browser (Chrome, Edge, Brave, Opera, Vivaldi, Firefox and others). It can
+  be switched off in Settings → Sound; you then get a notification instead.
+- Questions (full resolution for a game, a game's launcher) wait until the game has ended. In TV mode they show on
+  the TV, to answer with the controller (B = ask again later).
+- Playnite restarting to move onto the TV now happens behind the loading screen.
+- With "the TV is the main display", Playnite is told to use the main display, so Windows reordering the screens no
+  longer puts it on the wrong one.
+- New: when a game window opens right after another program of the same game, PlayBridge asks whether that program
+  is the game's launcher.
+- Settings → Behaviour explains what "the TV is the main display" also does (taskbar, new windows, desktop icons).
+- The tray icon's tooltip is translated.
+
 ## 1.0.5 — 2026-12-05
 
 ### Fixed

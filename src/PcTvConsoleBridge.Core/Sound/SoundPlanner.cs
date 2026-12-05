@@ -21,7 +21,7 @@ public static class SoundPlanner
     public static readonly IReadOnlyList<string> DefaultIgnoredExes =
     [
         "explorer.exe", "applicationframehost.exe", "textinputhost.exe", "shellexperiencehost.exe",
-        "startmenuexperiencehost.exe", "searchhost.exe", "pctvconsolebridge.exe",
+        "startmenuexperiencehost.exe", "searchhost.exe", "playbridge.exe",
     ];
 
     /// <param name="routedToTv">Programs whose sound is on the TV now (lower-case exe names).</param>

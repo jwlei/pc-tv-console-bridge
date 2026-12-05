@@ -28,7 +28,9 @@ public static class SoundCheck
     /// <param name="target">The output it was sent to.</param>
     /// <param name="outputsInUse">The outputs its processes currently have sound sessions on.</param>
     /// <param name="elapsed">Time since it was sent.</param>
-    public static (SoundCheckResult Result, string? Elsewhere) Evaluate(string target, IReadOnlyCollection<string> outputsInUse, TimeSpan elapsed)
+    /// <param name="grace">How long it gets (default <see cref="Grace"/>; browsers: <see cref="Browsers.CheckAfter"/>).</param>
+    public static (SoundCheckResult Result, string? Elsewhere) Evaluate(string target, IReadOnlyCollection<string> outputsInUse, TimeSpan elapsed,
+        TimeSpan? grace = null)
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(outputsInUse);
@@ -36,7 +38,7 @@ public static class SoundCheck
         {
             return (SoundCheckResult.Moved, null);
         }
-        if (elapsed < Grace)
+        if (elapsed < (grace ?? Grace))
         {
             return (SoundCheckResult.Waiting, null);
         }

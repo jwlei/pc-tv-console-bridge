@@ -88,12 +88,12 @@ public sealed class PlayniteHome(PlayniteSettings settings, Action<string> log) 
         }
     }
 
-    public Task<bool> OpenAsync(int tvScreenIndex, CancellationToken cancel)
+    public Task<bool> OpenAsync(TvScreenSpot tv, CancellationToken cancel)
     {
         bool starting = !IsRunning();
         if (starting)
         {
-            PrepareConfig(tvScreenIndex);   // right screen + start preset, only while Fullscreen is closed
+            PrepareConfig(tv);   // right screen + start preset, only while Fullscreen is closed
         }
         if (!SafeProcess.Start(FullscreenExePath))
         {
@@ -125,7 +125,7 @@ public sealed class PlayniteHome(PlayniteSettings settings, Action<string> log) 
     }
 
     /// <summary>Closes Fullscreen and starts it again (on the TV: the screen is fixed in its settings first).</summary>
-    public async Task<bool> RestartAsync(int tvScreenIndex, CancellationToken cancel)
+    public async Task<bool> RestartAsync(TvScreenSpot tv, CancellationToken cancel)
     {
         foreach (WindowInfo w in new WindowReader().ReadAll(ScreenReader.Read()).Where(w => w.ExeName == PlayniteRules.FullscreenExe && w.IsMainWindow))
         {
@@ -135,13 +135,13 @@ public sealed class PlayniteHome(PlayniteSettings settings, Action<string> log) 
         {
             return false;
         }
-        await OpenAsync(tvScreenIndex, cancel).ConfigureAwait(false);
+        await OpenAsync(tv, cancel).ConfigureAwait(false);
         return true;
     }
 
-    public void AfterStopped(int tvScreenIndex) => PrepareConfig(tvScreenIndex);
+    public void AfterStopped(TvScreenSpot tv) => PrepareConfig(tv);
 
-    private void PrepareConfig(int tvScreenIndex)
+    private void PrepareConfig(TvScreenSpot tv)
     {
         if (IsRunning())
         {
@@ -155,7 +155,7 @@ public sealed class PlayniteHome(PlayniteSettings settings, Action<string> log) 
                 return;
             }
             string text = File.ReadAllText(path);
-            string? updated = PlayniteConfig.Prepare(text, tvScreenIndex, settings.StartFilterPresetId, settings.StartFilterInstalledOnly);
+            string? updated = PlayniteConfig.Prepare(text, tv, settings.StartFilterPresetId, settings.StartFilterInstalledOnly);
             if (updated is null)
             {
                 return;
@@ -163,7 +163,8 @@ public sealed class PlayniteHome(PlayniteSettings settings, Action<string> log) 
             string temp = path + ".pctv.tmp";
             File.WriteAllText(temp, updated);
             File.Move(temp, path, overwrite: true);
-            log($"Playnite: next start on screen {tvScreenIndex}" + (settings.StartFilterPresetId.Length > 0 ? ", with the start preset" : ""));
+            log((tv.IsMain ? "Playnite: next start on the main display (the TV)" : $"Playnite: next start on screen {tv.Index}") +
+                (settings.StartFilterPresetId.Length > 0 ? ", with the start preset" : ""));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {

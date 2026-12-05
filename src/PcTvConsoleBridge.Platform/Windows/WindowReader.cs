@@ -45,6 +45,33 @@ public sealed unsafe class WindowReader
         return result;
     }
 
+    /// <summary>The top-level windows of one window class, front to back. Cheap enough for frequent checks: other
+    /// windows are skipped by their class name before anything else about them is read.</summary>
+    public IReadOnlyList<WindowInfo> ReadClass(ScreenSnapshot screens, string className)
+    {
+        ArgumentNullException.ThrowIfNull(screens);
+        ArgumentException.ThrowIfNullOrEmpty(className);
+        var handles = new List<nint>();
+        GCHandle box = GCHandle.Alloc(handles);
+        try
+        {
+            User32.EnumWindows(&OnWindow, GCHandle.ToIntPtr(box));
+        }
+        finally
+        {
+            box.Free();
+        }
+        var result = new List<WindowInfo>();
+        foreach (nint h in handles)
+        {
+            if (string.Equals(Text(h, title: false), className, StringComparison.Ordinal) && Read(h, screens) is WindowInfo w)
+            {
+                result.Add(w);
+            }
+        }
+        return result;
+    }
+
     /// <summary>One window, or null when it is gone.</summary>
     public WindowInfo? Read(nint hwnd, ScreenSnapshot screens)
     {

@@ -154,5 +154,27 @@ public class TvPresenceMachineTests
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new TvPresenceMachine(new TvPresenceOptions { OffDelay = TimeSpan.FromSeconds(-1) }));
         Assert.Throws<ArgumentOutOfRangeException>(() => new TvPresenceMachine(new TvPresenceOptions { MissesBeforeOff = 0 }));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _m.UseOptions(new TvPresenceOptions { OffDelay = TimeSpan.FromSeconds(-1) }));
+    }
+
+    // A settings change (or waking from sleep) gives the machine new options mid-visit. It must still know that TV
+    // mode is on because the TV showed the PC: once it was rebuilt instead, and TV mode stayed on after the TV left.
+
+    [Fact]
+    public void New_options_keep_tv_mode_turning_off_when_the_tv_leaves()
+    {
+        Check(OnPc);
+        _m.UseOptions(new TvPresenceOptions { OffDelay = TimeSpan.FromSeconds(5) });
+        Assert.True(Check(Elsewhere).IsNothing);   // starts waiting
+        Assert.True(Check(Elsewhere).IsNothing);   // 3 s
+        Assert.Equal(TvModeOffReason.TvLeftPcInput, Check(Elsewhere).TurnTvModeOff);   // 6 s ≥ 5 s: the new delay
+    }
+
+    [Fact]
+    public void New_options_dont_report_a_new_switch_to_the_pc()
+    {
+        Check(OnPc);
+        _m.UseOptions(new TvPresenceOptions());
+        Assert.True(Check(OnPc).IsNothing);   // still the same visit: the console home isn't opened again
     }
 }

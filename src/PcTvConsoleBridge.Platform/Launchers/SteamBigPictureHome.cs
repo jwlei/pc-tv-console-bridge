@@ -43,20 +43,22 @@ public sealed class SteamBigPictureHome(SteamSettings settings, Action<string> l
     public WindowInfo? MainWindowOffTv(IReadOnlyList<WindowInfo> all, ScreenLayout layout) =>
         HomeWindowRules.MainWindowOffTv(all, layout, SteamBigPictureRules.IsMain);
 
-    /// <summary>Big Picture is open (Steam itself running in the tray doesn't count).</summary>
+    /// <summary>Big Picture is open (Steam itself running in the tray doesn't count). Asked every few seconds on the UI
+    /// thread, so only Steam's own window class is read, not every window.</summary>
     public bool IsRunning() =>
-        SafeProcess.IsRunning(SteamBigPictureRules.WebHelperExe) && _reader.ReadAll(ScreenReader.Read()).Any(SteamBigPictureRules.IsMain);
+        SafeProcess.IsRunning(SteamBigPictureRules.WebHelperExe)
+        && _reader.ReadClass(ScreenReader.Read(), SteamBigPictureRules.WindowClass).Any(SteamBigPictureRules.IsMain);
 
-    public Task<bool> OpenAsync(int tvScreenIndex, CancellationToken cancel)
+    public Task<bool> OpenAsync(TvScreenSpot tv, CancellationToken cancel)
     {
         bool starting = !IsRunning();
         return Task.FromResult(Send(SteamBigPictureRules.OpenLink) && starting);
     }
 
-    public async Task<bool> RestartAsync(int tvScreenIndex, CancellationToken cancel)
+    public async Task<bool> RestartAsync(TvScreenSpot tv, CancellationToken cancel)
     {
         await CloseToBackgroundAsync(cancel).ConfigureAwait(false);
-        return await OpenAsync(tvScreenIndex, cancel).ConfigureAwait(false) || IsRunning();
+        return await OpenAsync(tv, cancel).ConfigureAwait(false) || IsRunning();
     }
 
     public async Task CloseToBackgroundAsync(CancellationToken cancel)
@@ -78,7 +80,7 @@ public sealed class SteamBigPictureHome(SteamSettings settings, Action<string> l
         log("Steam Big Picture didn't close within 15 s");
     }
 
-    public void AfterStopped(int tvScreenIndex)
+    public void AfterStopped(TvScreenSpot tv)
     {
         // Nothing to prepare: Big Picture is moved to the TV when it opens.
     }

@@ -54,13 +54,14 @@ internal sealed partial class BridgeController
             (_, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
             CheckSplash(layout, windows);   // ends it the moment the home appears
         });
-        Every("console home", TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), () => _home is not null, () => TvMode, WatchHome);
+        Every("console home", TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), () => _home is not null, () => TvMode || _closeHomeAfterGame, WatchHome);
         Every("sound follows windows", TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3),
             () => _audio is not null && _settings.Sound.FollowWindows && (TvMode || _soundOnTv.Count > 0), () => true, () => SyncSound(force: false));
         Every("sound check", TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2),
             () => _audio is not null && (_soundChecks.Count > 0 || _soundOnTv.Count > 0), () => false, CheckSoundMoves);
         EveryAsync("TV as main display for a game", TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2),
             () => (TvMode && _settings.Games.TvMainExes.Count > 0) || _display.TvMainForGame, WatchTvMainGames);
+        StartQuestions();
         try
         {
             _events = new WindowEvents();
@@ -334,7 +335,10 @@ internal sealed partial class BridgeController
             if (onTv && w.IsMainWindow && !w.IsMinimized && _rules.Games.IsGame(w.ExePath))
             {
                 _fullResolution.Check(w, screens);
-                _gameWindowsOnTv[w.Handle] = w.ProcessId;
+                if (_gameWindowsOnTv.TryAdd(w.Handle, w.ProcessId))
+                {
+                    SuggestLauncher(w);
+                }
                 _launchers.Seen(w);
             }
         }
@@ -511,7 +515,7 @@ internal sealed partial class BridgeController
         {
             return;
         }
-        if (!TvMode || !_settings.Controller.KeepTvGameActive || _preview)
+        if (!TvMode || !_settings.Controller.KeepTvGameActive || _preview || QuestionOnTv)
         {
             return;
         }
@@ -525,6 +529,10 @@ internal sealed partial class BridgeController
         }
         Guarded(() =>
         {
+            if (QuestionOnTv)
+            {
+                return;   // answered with the controller: the console home must not read it too
+            }
             (ScreenSnapshot screens, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
             int activePid = _windows.Read(hwnd, screens)?.ProcessId ?? 0;
             foreach (WindowInfo w in _rules.KeepActiveTargets(windows, layout, activePid, OverlayOpen(windows), IsHomeMain))

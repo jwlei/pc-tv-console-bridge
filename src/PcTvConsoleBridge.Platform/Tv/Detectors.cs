@@ -60,6 +60,9 @@ public sealed class AndroidTvAdbDetector(TvSettings tv, TvAddress address) : ITv
     /// <summary>Last raw answer from the TV (for the Diagnostics screen and the "Learn PC input" wizard).</summary>
     public string LastOutput { get; private set; } = "";
 
+    /// <summary>The TV's adb address ("ip:port") from the last check that reached it; null before.</summary>
+    public string? Target { get; private set; }
+
     public async Task<TvObservation> CheckAsync(CancellationToken cancel)
     {
         IPAddress? ip = await address.GetAsync(cancel).ConfigureAwait(false);
@@ -73,6 +76,7 @@ public sealed class AndroidTvAdbDetector(TvSettings tv, TvAddress address) : ITv
         }
 
         string target = $"{ip}:{tv.AdbPort}";
+        Target = target;
         string command = AdbTvOutput.ShellCommand(tv.AdbInputSetting);
         ProcessResult r = await Task.Run(() => SafeProcess.Run(tv.AdbPath, ["-s", target, "shell", command], AdbTimeout, cancel), cancel)
             .ConfigureAwait(false);

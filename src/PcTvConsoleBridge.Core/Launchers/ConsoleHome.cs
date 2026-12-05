@@ -34,18 +34,23 @@ public interface IConsoleHome
 
     /// <summary>Starts it, switches it to its TV mode, or brings it to the front. Returns true when it was a real
     /// start (the loading screen is shown until <see cref="IsMainWindow"/> appears on the TV).</summary>
-    Task<bool> OpenAsync(int tvScreenIndex, CancellationToken cancel);
+    Task<bool> OpenAsync(TvScreenSpot tv, CancellationToken cancel);
 
     /// <summary>Closes and starts it again on the TV (for homes with <see cref="MovesByRestart"/>). False when it
     /// didn't close in time.</summary>
-    Task<bool> RestartAsync(int tvScreenIndex, CancellationToken cancel);
+    Task<bool> RestartAsync(TvScreenSpot tv, CancellationToken cancel);
 
     /// <summary>Closes the TV mode, back to the tray/background. Never called while a game runs.</summary>
     Task CloseToBackgroundAsync(CancellationToken cancel);
 
     /// <summary>Called a few seconds after it stopped: prepare the next start (screen, start filter…).</summary>
-    void AfterStopped(int tvScreenIndex);
+    void AfterStopped(TvScreenSpot tv);
 }
+
+/// <summary>Where the TV is right now: its position in Windows' screen list (-1 = not connected) and whether it is
+/// Windows' main display. Windows reorders the list when the main display changes, so a home that stores a position
+/// (Playnite) is better told "the main display" whenever the TV is it.</summary>
+public readonly record struct TvScreenSpot(int Index, bool IsMain);
 
 /// <summary>Playnite's window rules (pure; the profile's process and file handling is in the platform layer).</summary>
 public static class PlayniteRules

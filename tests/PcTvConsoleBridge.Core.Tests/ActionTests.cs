@@ -46,7 +46,10 @@ public class ActionPlannerTests
         ActionPlan p = Plan(t, Ctx(tvMode: true));
         Assert.False(p.SetTvMode);
         Assert.True(p.CloseHome);
-        Assert.False(Plan(t, Ctx(tvMode: true, gameRunning: true)).CloseHome);
+        Assert.False(p.CloseHomeAfterGame);
+        ActionPlan withGame = Plan(t, Ctx(tvMode: true, gameRunning: true));
+        Assert.False(withGame.CloseHome);          // closing it now would stop the game's playtime count…
+        Assert.True(withGame.CloseHomeAfterGame);  // …so it goes when the game ends (else it pops up at the desk)
     }
 
     [Fact]

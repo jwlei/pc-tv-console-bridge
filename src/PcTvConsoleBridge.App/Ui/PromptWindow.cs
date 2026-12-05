@@ -5,12 +5,15 @@ using PcTvConsoleBridge.Core.Geometry;
 namespace PcTvConsoleBridge.App.Ui;
 
 /// <summary>
-/// A question with a few answers, in the notification style, bottom-right of the desk screen. Doesn't take focus when
-/// it appears (the game on the TV keeps it) and stays until answered or closed. Closing it = no answer (ask again later).
+/// A question with a few answers, in the notification style: bottom-right of the desk screen without taking focus
+/// (<see cref="ShowAt"/>), or in the middle of the TV, focused, to answer with the controller (<see cref="ShowOnTv"/>).
+/// Stays until answered or closed. Closing it (B / ○ on the TV) = no answer (ask again later).
 /// </summary>
 internal sealed class PromptWindow : Window
 {
+    private const double BaseWidth = 440;
     private bool _answered;
+    private Button? _firstButton;
 
     public PromptWindow(string title, string body, IReadOnlyList<(string Text, Action Pick)> answers, Action? noAnswer = null)
     {
@@ -25,7 +28,7 @@ internal sealed class PromptWindow : Window
         ShowActivated = false;
         Topmost = true;
         SizeToContent = SizeToContent.Height;
-        Width = 440;
+        Width = BaseWidth;
 
         var stack = new StackPanel { Margin = new Thickness(20, 16, 20, 16) };
         stack.Children.Add(new TextBlock { Text = Text.Spaced(title), Style = (Style)FindResource("Heading"), TextWrapping = TextWrapping.Wrap });
@@ -41,6 +44,7 @@ internal sealed class PromptWindow : Window
             });
             b.Margin = new Thickness(8, 0, 0, 0);
             buttons.Children.Add(b);
+            _firstButton ??= b;
         }
         stack.Children.Add(buttons);
         Content = new Border { Style = (Style)FindResource("Panel"), Margin = new Thickness(16), Child = stack };
@@ -60,5 +64,36 @@ internal sealed class PromptWindow : Window
         UpdateLayout();
         (int w, int h) = WindowPlacement.PixelSize(this);
         WindowPlacement.MoveTo(this, workArea.Right - w - 8, workArea.Bottom - h - 8);
+    }
+
+    /// <summary>
+    /// Shows it in the middle of the TV, in front and focused on the first answer, so the player answers with the
+    /// controller (D-pad, A; B = later). <paramref name="scale"/> enlarges it for reading from the couch.
+    /// </summary>
+    public void ShowOnTv(ScreenRect tv, double scale)
+    {
+        if (scale > 1 && Content is FrameworkElement content)
+        {
+            content.LayoutTransform = new System.Windows.Media.ScaleTransform(scale, scale);
+            Width = BaseWidth * scale;
+        }
+        ShowActivated = true;
+        // Onto the TV while still hidden: the TV's scaling differs from the desk's, and WPF resizes a window when it
+        // changes screens. Then centred once it has its TV size (measured again until it stays put).
+        WindowPlacement.MoveTo(this, tv.Left + tv.Width / 3, tv.Top + tv.Height / 3);
+        Show();
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            UpdateLayout();
+            (int w, int h) = WindowPlacement.PixelSize(this);
+            WindowPlacement.MoveTo(this, tv.Left + (tv.Width - w) / 2, tv.Top + (tv.Height - h) / 2);
+            UpdateLayout();
+            if (WindowPlacement.PixelSize(this) == (w, h))
+            {
+                break;
+            }
+        }
+        Platform.Windows.WindowCommands.Activate(new System.Windows.Interop.WindowInteropHelper(this).Handle);
+        _firstButton?.Focus();
     }
 }

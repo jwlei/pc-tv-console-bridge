@@ -226,6 +226,23 @@ off): first connected XInput slot, else the first-connected HID pad; `Controller
 the app never writes to controllers). GameInput / Windows.Gaming.Input were not used: neither exposes the
 Guide/Home button. Publish uses ReadyToRun. The settings search index is built when the search box gets focus.
 
+## Robustness pass (2026-12-05, owner's picks)
+
+`TvPresenceMachine` is created once; `ConfigureDetection` only calls `UseOptions` (a new machine forgot the visit:
+TV mode stuck on, console home re-opened). The console home is never moved/restarted while a game runs; when the TV
+leaves during a game, `_closeHomeAfterGame` (`ActionPlan.CloseHomeAfterGame`) sends it to the tray when the game ends.
+Playnite: `IConsoleHome` takes a `TvScreenSpot(Index, IsMain)`; when the TV is the main display `fullscreenConfig.json`
+gets `UsePrimaryDisplay = true` (index-proof), else `Monitor` = index. Restarts run behind the loading screen
+(`ShowSplash(restart: true)`, not learned from). Browsers (`Sound/Browsers.Known`, settings v3): F5 only after
+`SoundCheck` finds the sound stayed behind (2 s), switch `Sound.ReloadBrowserTabs` (default on). **Questions**
+(`BridgeController.Questions.cs`, `UserQuestion`): a queue shown one at a time when no game runs and no loading screen
+shows; in TV mode centred on the TV and focused (`PromptWindow.ShowOnTv`, controller answers; keep-active messages
+paused meanwhile, focus back to the console home after); else bottom-right at the desk. Used by full resolution and
+the **launcher suggestion** (`Core/Games/LauncherGuess`: another exe of the same game (`GameCatalog.SameGame`) opens
+a TV window 1–60 s after the first → "Is X a game launcher?"; "No" kept in `state.json` `launcherSuggestionsDeclined`;
+"Yes" goes through `BridgeController.ChangeSettingsVia` = `App.ChangeSettings`). Exit: `adb kill-server` only when
+`adb devices` lists no other device than ours (`AdbTvOutput.DeviceSerials`).
+
 ## Behaviour to port (from the AHK script)
 
 Watchers: TV presence 3 s (always); Guide button 100 ms (always); sound follows windows 1 s; console home on the right

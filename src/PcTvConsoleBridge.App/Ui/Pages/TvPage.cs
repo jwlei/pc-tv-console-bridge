@@ -132,7 +132,7 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
             learnRow.Children.Add(learn);
             detection.Children.Add(Kit.Row("PC input", learnRow, "Teaches PlayBridge which input is the PC, so other inputs don't count."));
             detection.Children.Add(Kit.Switch("Stop ADB when PlayBridge exits",
-                "ADB leaves a small helper running on this PC. Turn this off if you use other Android tools.",
+                "ADB leaves a small helper running on this PC. It is left running while another program (scrcpy, Android Studio) has a device connected through it.",
                 tv.StopAdbOnExit, v => Set(x => x with { Tv = x.Tv with { StopAdbOnExit = v } })));
         }
         if (tv.Detection is TvDetection.Roku or TvDetection.LgWebOs)

@@ -58,23 +58,36 @@ public sealed record TvPresenceOptions
 /// </summary>
 public sealed class TvPresenceMachine
 {
-    private readonly TvPresenceOptions _options;
+    private TvPresenceOptions _options;
     private bool _wasShown;          // the PC was on screen during this visit (TV mode was or is on because of it)
     private bool _prevShown;         // the PC was on screen at the previous check
     private TimeSpan? _goneSince;    // when the PC left the screen
     private int _misses;
 
-    public TvPresenceMachine(TvPresenceOptions? options = null)
+    public TvPresenceMachine(TvPresenceOptions? options = null) => _options = Checked(options ?? new TvPresenceOptions());
+
+    /// <summary>
+    /// New options (the user changed a setting). What the machine knows about this visit is kept: a fresh machine
+    /// wouldn't know that TV mode is on because the TV showed the PC, would take it for "switched on by hand" and keep
+    /// it on while the TV answers, and would report "switched to the PC" again at its first check.
+    /// </summary>
+    public void UseOptions(TvPresenceOptions options)
     {
-        _options = options ?? new TvPresenceOptions();
-        if (_options.OffDelay < TimeSpan.Zero)
+        ArgumentNullException.ThrowIfNull(options);
+        _options = Checked(options);
+    }
+
+    private static TvPresenceOptions Checked(TvPresenceOptions options)
+    {
+        if (options.OffDelay < TimeSpan.Zero)
         {
             throw new ArgumentOutOfRangeException(nameof(options), "OffDelay can't be negative.");
         }
-        if (_options.MissesBeforeOff < 1)
+        if (options.MissesBeforeOff < 1)
         {
             throw new ArgumentOutOfRangeException(nameof(options), "MissesBeforeOff must be at least 1.");
         }
+        return options;
     }
 
     /// <param name="observation">Result of this check.</param>

@@ -17,20 +17,23 @@ internal sealed partial class BridgeController
     private readonly Dictionary<string, HashSet<int>> _knownPids = new(StringComparer.OrdinalIgnoreCase);
     private IAppAudioRouter? _audio;
 
-    /// <summary>A sound move being checked: where it should play, since when, and whether the process started after
-    /// the setting was made (then it should have opened its sound there by itself).</summary>
-    private sealed record SoundMove(string Target, bool ToTv, TimeSpan Since, bool FreshProcess);
+    /// <summary>A sound move being checked: where it should play, since when, whether the process started after
+    /// the setting was made (then it should have opened its sound there by itself), and whether it is a browser whose
+    /// tab may be reloaded when its sound stayed behind (<see cref="Browsers"/>).</summary>
+    private sealed record SoundMove(string Target, bool ToTv, TimeSpan Since, bool FreshProcess, bool Browser = false, bool MayReload = false);
 
     private static readonly TimeSpan FreshStartPatience = TimeSpan.FromSeconds(60);   // games load before playing sound
 
-    private void StartSoundCheck(string exe, bool toTv, bool fresh)
+    /// <param name="mayReload">The user's own move or TV mode (not "sound follows windows" being switched off).</param>
+    private void StartSoundCheck(string exe, bool toTv, bool fresh, bool mayReload = true)
     {
         string? target = toTv ? _settings.Sound.TvDeviceId : DeskOutputId();
-        if (target is null || _preview || _settings.Sound.ReloadOnSwitchExes.Contains(exe, StringComparer.OrdinalIgnoreCase))
+        if (target is null || _preview)
         {
-            return;   // tab reloads handle those programs
+            return;
         }
-        _soundChecks[exe] = new SoundMove(target, toTv, Now, fresh);
+        bool browser = _settings.Sound.ReloadOnSwitchExes.Contains(exe, StringComparer.OrdinalIgnoreCase);
+        _soundChecks[exe] = new SoundMove(target, toTv, Now, fresh, browser, browser && mayReload);
     }
 
     private string? DeskOutputId()
@@ -92,7 +95,7 @@ internal sealed partial class BridgeController
                 .SelectMany(pid => sessions.TryGetValue(pid, out IReadOnlyList<string>? d) ? d : [])
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             TimeSpan elapsed = Now - move.Since;
-            (SoundCheckResult result, string? elsewhere) = SoundCheck.Evaluate(move.Target, inUse, elapsed);
+            (SoundCheckResult result, string? elsewhere) = SoundCheck.Evaluate(move.Target, inUse, elapsed, move.Browser ? Browsers.CheckAfter : null);
             if (result == SoundCheckResult.NoSound && move.FreshProcess && elapsed < FreshStartPatience)
             {
                 continue;   // still loading
@@ -106,6 +109,10 @@ internal sealed partial class BridgeController
                     break;
                 case SoundCheckResult.NoSound:
                     _log.Write($"sound of {exe}: no sound playing, nothing to check");
+                    break;
+                case SoundCheckResult.StayedElsewhere when move.Browser:
+                    _log.Write($"sound of {exe} stayed on {Name(elsewhere!)}: it moves with new sound");
+                    ReloadTab(exe, move.ToTv ? "TV" : "desk", move.MayReload);
                     break;
                 case SoundCheckResult.StayedElsewhere when move.FreshProcess:
                     _log.Write($"sound of {exe} opened on {Name(elsewhere!)} although it was started after being set to {Name(move.Target)}: it ignores Windows' per-app sound setting");
@@ -169,7 +176,6 @@ internal sealed partial class BridgeController
                 _knownPids[exe] = [.. Platform.Processes.SafeProcess.ProcessIdsOf(exe)];
                 _log.Write($"sound of {exe} → TV");
                 StartSoundCheck(exe, toTv: true, fresh: false);
-                ReloadIfNeeded(exe, "TV");
                 ScheduleStateSave();
             }
         }
@@ -181,7 +187,6 @@ internal sealed partial class BridgeController
                 _knownPids.Remove(exe);
                 _log.Write($"sound of {exe} → desk");
                 StartSoundCheck(exe, toTv: false, fresh: false);
-                ReloadIfNeeded(exe, "desk");
                 ScheduleStateSave();
             }
         }
@@ -204,11 +209,7 @@ internal sealed partial class BridgeController
             }
             _soundOnTv.Remove(exe);
             _knownPids.Remove(exe);
-            StartSoundCheck(exe, toTv: false, fresh: false);
-            if (reload)
-            {
-                ReloadIfNeeded(exe, "desk");
-            }
+            StartSoundCheck(exe, toTv: false, fresh: false, mayReload: reload);
         }
         ScheduleStateSave();
     }
@@ -223,35 +224,39 @@ internal sealed partial class BridgeController
         return changed > 0;
     }
 
-    /// <summary>Some programs (Firefox) only move their sound on a new stream: reload the active tab (F5) when it is
-    /// in front, else ask the user to.</summary>
-    private async void ReloadIfNeeded(string exe, string where)
+    /// <summary>
+    /// A browser's sound stayed on the old output (it only moves with new sound). Reloads the tab in front (F5) when
+    /// the browser is in front and the user allows it (Settings → Sound), else asks the user to. Only reached when
+    /// sound really plays on the wrong output, so a page with nothing playing (a half-written form) is never reloaded.
+    /// </summary>
+    private async void ReloadTab(string exe, string where, bool mayReload)
     {
-        if (_preview || !_settings.Sound.ReloadOnSwitchExes.Contains(exe, StringComparer.OrdinalIgnoreCase))
-        {
-            return;
-        }
         try
         {
-            await Task.Delay(300, _stop.Token);
-            for (int i = 0; i < 30 && WindowCommands.IsModifierDown(); i++)   // don't turn F5 into Alt+F5 after a hotkey
+            if (mayReload && _settings.Sound.ReloadBrowserTabs)
             {
-                await Task.Delay(100, _stop.Token);
+                for (int i = 0; i < 30 && WindowCommands.IsModifierDown(); i++)   // don't turn F5 into Alt+F5 after a hotkey
+                {
+                    await Task.Delay(100, _stop.Token);
+                }
+                if (_windows.Read(Foreground.Window, ScreenReader.Read()) is WindowInfo front && string.Equals(front.ExeName, exe, StringComparison.OrdinalIgnoreCase))
+                {
+                    WindowCommands.SendF5();
+                    _log.Write($"{exe}: reloaded the tab in front so its sound moves");
+                    _notify("Reloaded the tab", $"{exe} now plays on the {where}.", NotifyKind.Info);
+                    return;
+                }
             }
+            _notify($"Reload {exe} to move its sound", $"It keeps playing on the old output until the tab reloads (F5): then it plays on the {where}.", NotifyKind.Warning);
         }
         catch (OperationCanceledException)
         {
-            return;
         }
-        WindowInfo? front = _windows.Read(Foreground.Window, ScreenReader.Read());
-        if (front is not null && front.ExeName == exe)
+#pragma warning disable CA1031 // async void: never let a failure escape to the app
+        catch (Exception e)
+#pragma warning restore CA1031
         {
-            WindowCommands.SendF5();
-            _notify("Reloaded the tab", $"{exe} now plays on the {where}.", NotifyKind.Info);
-        }
-        else
-        {
-            _notify($"Reload {exe} to move its sound", "It keeps playing on the old output until the tab reloads.", NotifyKind.Warning);
+            _log.Write($"reloading the tab of {exe} failed: {e.Message}");
         }
     }
 }

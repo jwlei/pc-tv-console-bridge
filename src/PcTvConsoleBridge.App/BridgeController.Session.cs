@@ -114,6 +114,7 @@ internal sealed partial class BridgeController
     {
         if (Paused)
         {
+            TakeQuestionOffTv();
             SetStatus(_pausedRemote ? "Paused: remote desktop session" : "Paused (tray menu → Pause to resume)");
         }
         else

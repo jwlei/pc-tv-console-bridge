@@ -140,12 +140,15 @@ public static class TriggerChoices
 }
 
 /// <summary>What the app should do now.</summary>
-public sealed record ActionPlan(bool? SetTvMode, bool OpenHome, bool CloseHome, bool? SetMouseLock, string Reason, bool WakeTv = false)
+/// <param name="CloseHomeAfterGame">The console home should go to the tray, but a game runs (closing it would stop its
+/// playtime count): it goes when the game has ended.</param>
+public sealed record ActionPlan(bool? SetTvMode, bool OpenHome, bool CloseHome, bool? SetMouseLock, string Reason, bool WakeTv = false,
+    bool CloseHomeAfterGame = false)
 {
     public static ActionPlan Nothing(string reason) => new(null, false, false, null, reason);
 
     /// <summary>The plan changes something (for the controller's short rumble: "button recognised").</summary>
-    public bool DoesSomething => SetTvMode is not null || OpenHome || CloseHome || SetMouseLock is not null || WakeTv;
+    public bool DoesSomething => SetTvMode is not null || OpenHome || CloseHome || CloseHomeAfterGame || SetMouseLock is not null || WakeTv;
 
     /// <summary>Everything decided, in one line for the log and the tray menu, e.g. "TV mode on · console home to the
     /// front", or "no controller connected, console home not opened" (the reason says why nothing happened).</summary>
@@ -216,7 +219,7 @@ public static class ActionPlanner
             _ => null,
         };
 
-        bool open = false, close = false;
+        bool open = false, close = false, closeAfterGame = false;
         string reason;
         if (!c.HomeConfigured || a.Home == HomeAction.Nothing)
         {
@@ -240,13 +243,14 @@ public static class ActionPlanner
         }
         else if (c.GameRunning)
         {
-            reason = "console home left open because a game is running";
+            closeAfterGame = true;
+            reason = "console home left open while a game runs, to the tray when it ends";
         }
         else
         {
             close = true;
             reason = "console home to the tray";
         }
-        return new ActionPlan(tvMode, open, close, mouse, reason);
+        return new ActionPlan(tvMode, open, close, mouse, reason, CloseHomeAfterGame: closeAfterGame);
     }
 }

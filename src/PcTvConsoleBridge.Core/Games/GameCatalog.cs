@@ -58,6 +58,40 @@ public sealed class GameCatalog
         return false;
     }
 
+    /// <summary>
+    /// Both programs belong to the same game: the same folder right below a game folder ("…\common\Kart\launcher.exe"
+    /// and "…\common\Kart\bin\game.exe"), or one sits directly in a game folder that is itself one game's folder and
+    /// the other below it (Epic: "Game\Launcher.exe" and "Game\Binaries\Win64\Game.exe").
+    /// </summary>
+    public bool SameGame(string exeA, string exeB)
+    {
+        if (Place(exeA) is not { } a || Place(exeB) is not { } b || !string.Equals(a.Root, b.Root, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+        return a.Sub is null || b.Sub is null || string.Equals(a.Sub, b.Sub, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>The game folder a program is in, and the first folder below it (null when it sits right in it).</summary>
+    private (string Root, string? Sub)? Place(string exePath)
+    {
+        if (string.IsNullOrEmpty(exePath))
+        {
+            return null;
+        }
+        string path = exePath.Replace('/', '\\');
+        foreach (string root in _roots)
+        {
+            if (path.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+            {
+                string rest = path[root.Length..];
+                int slash = rest.IndexOf('\\', StringComparison.Ordinal);
+                return (root, slash < 0 ? null : rest[..slash]);
+            }
+        }
+        return null;
+    }
+
     /// <summary>"D:/Games" → "D:\Games\". Null for blank input or a bare drive/root (would match everything).</summary>
     public static string? NormalizeRoot(string? root)
     {

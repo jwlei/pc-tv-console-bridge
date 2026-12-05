@@ -1,5 +1,4 @@
 using System.Security;
-using PcTvConsoleBridge.App.Ui;
 using PcTvConsoleBridge.Core.Diagnostics;
 using PcTvConsoleBridge.Core.Games;
 using PcTvConsoleBridge.Core.Geometry;
@@ -20,18 +19,18 @@ internal sealed class FullResolutionService
     private readonly JsonFileStore<AppState> _stateStore;
     private readonly RollingLog _log;
     private readonly Action<string, string, NotifyKind> _notify;
-    private readonly Func<ScreenRect> _deskWorkArea;
+    private readonly Action<UserQuestion> _ask;
     private readonly bool _preview;
-    private PromptWindow? _resolutionPrompt;
 
+    /// <param name="ask">Queues a question: it is asked after the game (on the TV, with the controller).</param>
     public FullResolutionService(Func<AppSettings> settings, JsonFileStore<AppState> stateStore, RollingLog log,
-        Action<string, string, NotifyKind> notify, Func<ScreenRect> deskWorkArea, bool preview)
+        Action<string, string, NotifyKind> notify, Action<UserQuestion> ask, bool preview)
     {
         _currentSettings = settings;
         _stateStore = stateStore;
         _log = log;
         _notify = notify;
-        _deskWorkArea = deskWorkArea;
+        _ask = ask;
         _preview = preview;
     }
 
@@ -94,13 +93,8 @@ internal sealed class FullResolutionService
 
     private void AskFullResolution(WindowInfo w, string game, DpiAwareness awareness, (int W, int H) seen, ScreenRect tv)
     {
-        if (_resolutionPrompt is not null)
-        {
-            _fullResolutionChecked.Remove(w.ExePath);   // one question at a time: ask about this one later
-            return;
-        }
-        _log.Write($"{w.ExeName} sees the TV as {seen.W}x{seen.H}: asking whether to use full resolution");
-        _resolutionPrompt = new PromptWindow($"Full resolution for {game}?",
+        _log.Write($"{w.ExeName} sees the TV as {seen.W}x{seen.H}: asking whether to use full resolution (after the game)");
+        _ask(new UserQuestion("full resolution|" + w.ExePath, $"full resolution for {w.ExeName}", $"Full resolution for {game}?",
             $"It only sees the TV as {seen.W}×{seen.H}. With Windows' \"high DPI scaling: Application\" setting it can use " +
             $"{tv.Width}×{tv.Height} from its next start. At the desk its text may get smaller.",
             [
@@ -112,9 +106,7 @@ internal sealed class FullResolutionService
                 }),
                 ("Use full resolution", () => AddFullResolution(w, game, awareness, seen, tv)),
             ],
-            noAnswer: () => _fullResolutionChecked.Remove(w.ExePath));   // closed without answering: ask again later
-        _resolutionPrompt.Closed += (_, _) => _resolutionPrompt = null;
-        _resolutionPrompt.ShowAt(_deskWorkArea());
+            NoAnswer: () => _fullResolutionChecked.Remove(w.ExePath)));   // closed without answering: ask again later
     }
 
     private void AddFullResolution(WindowInfo w, string game, DpiAwareness awareness, (int W, int H) seen, ScreenRect tv)

@@ -13,6 +13,8 @@ public sealed record ProcessResult(int ExitCode, string Output, bool TimedOut);
 /// </summary>
 public static class SafeProcess
 {
+    private static readonly TimeSpan OutputFlushLimit = TimeSpan.FromSeconds(2);
+
     /// <summary>Null when <paramref name="exePath"/> is a usable program, else why not.</summary>
     public static string? CheckExe(string? exePath)
     {
@@ -104,7 +106,9 @@ public static class SafeProcess
                 TryKill(p);
                 return new ProcessResult(-1, Text(output), true);
             }
-            p.WaitForExit();   // flush the output readers
+            // Let the output readers finish, but not forever: a program that starts a background service (adb starts
+            // its server) can hand the output pipe on to it, and the pipe then never closes.
+            p.WaitForExit(OutputFlushLimit);
             return new ProcessResult(p.ExitCode, Text(output), false);
         }
         catch (Win32Exception e)

@@ -156,9 +156,9 @@ public partial class App : Application
             _menu?.Close();
             OpenSettings("General");
         });
-        _controller.Changed += (_, _) => _tray.Update(_controller.TvMode,
-            $"PlayBridge\nTV mode: {(_controller.TvMode ? "on" : "off")}\n{_controller.Status}");
-        _tray.Update(_controller.TvMode, "PlayBridge\n" + _controller.Status);
+        _controller.ChangeSettingsVia = ChangeSettings;
+        _controller.Changed += (_, _) => _tray.Update(_controller.TvMode, TrayTooltip(_controller));
+        _tray.Update(_controller.TvMode, TrayTooltip(_controller));
         RegisterHotkeys();
         StartUpdateChecks();
         _navigator = new ControllerNavigator(() => _controller?.ReadNav() ?? Core.Input.NavButtons.None,
@@ -175,6 +175,10 @@ public partial class App : Application
             : setupLater ? "Setup isn't finished yet: tray icon → Set up… whenever you're ready."
             : "Watching the TV. Games, their sound and your console home follow it.", NotifyKind.Info);
     }
+
+    /// <summary>The tray icon's tooltip, in the chosen language: "PlayBridge / TV mode: on / TV is showing the PC".</summary>
+    private static string TrayTooltip(BridgeController c) =>
+        $"PlayBridge\n{Core.Localization.Tr(c.TvMode ? "TV mode: on" : "TV mode: off")}\n{Core.Localization.Tr(c.Status)}";
 
     /// <summary>Tells the running copy to close cleanly (e.g. before an update or uninstall) and waits until it has.</summary>
     private static void CloseRunningCopy()

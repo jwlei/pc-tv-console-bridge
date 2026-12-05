@@ -34,6 +34,38 @@ public sealed class MigrationTests : IDisposable
     }
 
     [Fact]
+    public void V2_firefox_only_reload_list_becomes_every_browser()
+    {
+        var root = new JsonObject { ["version"] = 2, ["sound"] = new JsonObject { ["reloadOnSwitchExes"] = new JsonArray("firefox.exe") } };
+        Assert.True(SettingsMigrations.Upgrade(root));
+        Assert.Equal(3, root["version"]!.GetValue<int>());
+        string[] list = [.. root["sound"]!["reloadOnSwitchExes"]!.AsArray().Select(n => n!.GetValue<string>())];
+        Assert.Equal(Sound.Browsers.Known, list);
+    }
+
+    [Fact]
+    public void V2_reload_list_the_user_changed_is_kept()
+    {
+        var root = new JsonObject { ["version"] = 2, ["sound"] = new JsonObject { ["reloadOnSwitchExes"] = new JsonArray("firefox.exe", "game.exe") } };
+        SettingsMigrations.Upgrade(root);
+        Assert.Equal(2, root["sound"]!["reloadOnSwitchExes"]!.AsArray().Count);
+        var emptied = new JsonObject { ["version"] = 2, ["sound"] = new JsonObject { ["reloadOnSwitchExes"] = new JsonArray() } };
+        SettingsMigrations.Upgrade(emptied);
+        Assert.Empty(emptied["sound"]!["reloadOnSwitchExes"]!.AsArray());   // emptied on purpose: stays empty
+    }
+
+    [Fact]
+    public void V2_apps_own_old_program_name_in_sound_ignore_list_gets_its_new_name()
+    {
+        var root = new JsonObject { ["version"] = 2, ["sound"] = new JsonObject { ["ignoredExes"] = new JsonArray("explorer.exe", "PcTvConsoleBridge.exe", "game.exe") } };
+        SettingsMigrations.Upgrade(root);
+        Assert.Equal(["explorer.exe", "playbridge.exe", "game.exe"], root["sound"]!["ignoredExes"]!.AsArray().Select(n => n!.GetValue<string>()));
+        var both = new JsonObject { ["version"] = 2, ["sound"] = new JsonObject { ["ignoredExes"] = new JsonArray("playbridge.exe", "pctvconsolebridge.exe") } };
+        SettingsMigrations.Upgrade(both);
+        Assert.Equal(["playbridge.exe"], both["sound"]!["ignoredExes"]!.AsArray().Select(n => n!.GetValue<string>()));
+    }
+
+    [Fact]
     public void Current_and_newer_files_are_left_alone()
     {
         Assert.False(SettingsMigrations.Upgrade(new JsonObject { ["version"] = SettingsMigrations.Current }));

@@ -4,14 +4,18 @@ using System.Text.Json.Nodes;
 namespace PcTvConsoleBridge.Core.Launchers;
 
 /// <summary>
-/// Edits Playnite Fullscreen's settings file (fullscreenConfig.json) before a start: which screen it opens on
-/// ("Monitor" = position in Windows' screen list) and, optionally, the filter preset it opens with. Playnite rewrites
-/// this file when it exits, so it is only edited while Fullscreen mode is closed. Unknown fields are kept as they are.
+/// Edits Playnite Fullscreen's settings file (fullscreenConfig.json) before a start: which screen it opens on and,
+/// optionally, the filter preset it opens with. Playnite rewrites this file when it exits, so it is only edited while
+/// Fullscreen mode is closed. Unknown fields are kept as they are.
+/// <para>The screen: "Monitor" is a position in Windows' screen list, and Windows reorders that list when the main
+/// display changes (the TV was 2, then 1, on the same PC). So when the TV is Windows' main display, Playnite's own
+/// "UsePrimaryDisplay" is switched on: Playnite then finds the TV whatever the order, also when the screens change
+/// while it runs. Otherwise it is switched off and "Monitor" is set.</para>
 /// </summary>
 public static class PlayniteConfig
 {
     /// <summary>Returns the new file text, or null when nothing needs to change (or the text isn't a JSON object).</summary>
-    public static string? Prepare(string json, int monitorIndex, string? startFilterPresetId, bool installedOnlyFilter)
+    public static string? Prepare(string json, TvScreenSpot tv, string? startFilterPresetId, bool installedOnlyFilter)
     {
         ArgumentNullException.ThrowIfNull(json);
         JsonObject? root;
@@ -29,10 +33,21 @@ public static class PlayniteConfig
         }
 
         bool changed = false;
-        if (monitorIndex >= 0 && Get<int?>(root, "Monitor") != monitorIndex)
+        if (tv.Index >= 0)
         {
-            root["Monitor"] = monitorIndex;
-            changed = true;
+            if (Get<int?>(root, "Monitor") != tv.Index)
+            {
+                root["Monitor"] = tv.Index;
+                changed = true;
+            }
+            // Written when the TV is the main display; taken away again only where it is set (older Playnite
+            // versions don't have it).
+            bool usePrimary = Get<bool?>(root, "UsePrimaryDisplay") == true;
+            if (usePrimary != tv.IsMain)
+            {
+                root["UsePrimaryDisplay"] = tv.IsMain;
+                changed = true;
+            }
         }
         if (!string.IsNullOrEmpty(startFilterPresetId))
         {

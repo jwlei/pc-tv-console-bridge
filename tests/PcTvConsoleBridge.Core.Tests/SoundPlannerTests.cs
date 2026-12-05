@@ -69,6 +69,19 @@ public class SoundPlannerTests
     }
 
     [Fact]
+    public void Browsers_are_checked_sooner_and_only_reloaded_when_sound_really_stayed_behind()
+    {
+        const string tv = "{tv}", desk = "{desk}";
+        TimeSpan after = Browsers.CheckAfter;
+        Assert.Equal((SoundCheckResult.StayedElsewhere, desk), SoundCheck.Evaluate(tv, [desk], after, after));   // reload
+        Assert.Equal(SoundCheckResult.NoSound, SoundCheck.Evaluate(tv, [], after, after).Result);   // nothing playing: no reload
+        Assert.Equal(SoundCheckResult.Moved, SoundCheck.Evaluate(tv, [tv], after, after).Result);   // followed by itself
+        Assert.Contains("firefox.exe", Browsers.Known);
+        Assert.Contains("chrome.exe", Browsers.Known);
+        Assert.Contains("msedge.exe", Browsers.Known);
+    }
+
+    [Fact]
     public void Nothing_goes_to_the_tv_without_a_tv()
     {
         SoundPlan p = SoundPlanner.Plan([GameOnTv()], Layout(tvConnected: false), None, Ignored);

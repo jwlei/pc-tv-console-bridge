@@ -57,6 +57,19 @@ internal sealed partial class BridgeController : IDisposable
     /// <summary>"Ask again for games I said no to" (Settings → Behaviour).</summary>
     public void ForgetFullResolutionAnswers() => _fullResolution.ForgetAnswers();
 
+    /// <summary>TV mode's display options (TV as main display, desk screens off, HDR); the console home waits for
+    /// the screens to settle before it starts.</summary>
+    private void ApplyDisplayOptions()
+    {
+        DisplayChange change = _display.Apply();
+        if (change != DisplayChange.None)
+        {
+            _deskBounds = null;
+            InvalidateSnap();
+            _screensReady = WaitForScreensAsync(tvMustBeMain: change == DisplayChange.TvIsMain);
+        }
+    }
+
     /// <summary>Puts the user's own display layout and HDR back. True when the screens changed.</summary>
     private bool RestoreDisplayOptions(string why)
     {
@@ -87,7 +100,7 @@ internal sealed partial class BridgeController : IDisposable
 
     private AppSettings _settings = new();
     private WindowRules _rules = new(new GameCatalog([]));
-    private TvPresenceMachine _machine = new();
+    private readonly TvPresenceMachine _machine = new();
     private ITvDetector _detector = new ManualDetector();
     private TvObservation? _last;
     private TimeSpan? _lastAnswerAt;
@@ -106,8 +119,7 @@ internal sealed partial class BridgeController : IDisposable
         _settingsStore = SettingsStore.Open(paths.SettingsFile);
         _stateStore = new JsonFileStore<AppState>(paths.StateFile);
         _display = new DisplayOptionsService(() => _settings, _stateStore, _log, _preview);
-        _fullResolution = new FullResolutionService(() => _settings, _stateStore, _log, _notify,
-            () => Layout().DeskMain?.WorkArea ?? Ui.WindowPlacement.WorkAreaAt(0, 0), _preview);
+        _fullResolution = new FullResolutionService(() => _settings, _stateStore, _log, _notify, Ask, _preview);
         _mouseTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = GuideInterval };
         _mouseTimer.Tick += (_, _) => EnforceMouseLock();
         _saveStateTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromSeconds(2) };
@@ -208,6 +220,15 @@ internal sealed partial class BridgeController : IDisposable
             InvalidateSnap();
             _log.Write($"TV settings changed: detection {next.Tv.Detection}");
         }
+        if (TvMode && !_preview && DisplayOptionsDiffer(before.Tv, next.Tv))
+        {
+            // Changed while TV mode is on: now, not at the next TV mode.
+            RestoreDisplayOptions("display options changed");
+            if (Layout().Tv is not null)
+            {
+                ApplyDisplayOptions();
+            }
+        }
         if (next.Sound != before.Sound)
         {
             (_audio as IDisposable)?.Dispose();
@@ -256,11 +277,32 @@ internal sealed partial class BridgeController : IDisposable
         return true;
     }
 
+    /// <summary>How the app changes a setting by itself (an answered question). The app sets it so the change goes
+    /// through the open Settings window's draft (the two never overwrite each other); else applied directly.</summary>
+    public Action<Func<AppSettings, AppSettings>>? ChangeSettingsVia { get; set; }
+
+    private void ChangeSetting(Func<AppSettings, AppSettings> change)
+    {
+        if (ChangeSettingsVia is { } via)
+        {
+            via(change);
+        }
+        else
+        {
+            ApplySettings(change(_settings));
+        }
+    }
+
+    private static bool DisplayOptionsDiffer(TvSettings a, TvSettings b) =>
+        a.TvMainDisplay != b.TvMainDisplay || a.DeskScreensOff != b.DeskScreensOff || a.HdrInTvMode != b.HdrInTvMode
+        || !string.Equals(a.ScreenId, b.ScreenId, StringComparison.OrdinalIgnoreCase);
+
     private void ConfigureDetection(AppSettings settings)
     {
         bool valid = SettingsValidator.Validate(settings).Count == 0;
         bool canDetect = settings.Tv.Detection != TvDetection.Manual && valid;
-        _machine = new TvPresenceMachine(new TvPresenceOptions { OffDelay = TimeSpan.FromSeconds(settings.Tv.OffDelaySeconds) });
+        // The same machine: it knows whether TV mode is on because the TV showed the PC (a new one would not).
+        _machine.UseOptions(new TvPresenceOptions { OffDelay = TimeSpan.FromSeconds(settings.Tv.OffDelaySeconds) });
         _detector = canDetect ? TvDetectors.Create(settings.Tv) : new ManualDetector();
         _status = canDetect ? "Checking the TV…" : settings.Tv.Detection == TvDetection.Manual
             ? "Manual mode: TV mode switches only by hand"
@@ -314,10 +356,10 @@ internal sealed partial class BridgeController : IDisposable
         UpdateWatcherPace();
         if (on)
         {
+            _closeHomeAfterGame = false;   // the TV is back: the console home stays
             if (Layout().Tv is not null)
             {
-                DisplayChange change = _display.Apply();
-                _screensReady = change == DisplayChange.None ? Task.CompletedTask : WaitForScreensAsync(tvMustBeMain: change == DisplayChange.TvIsMain);
+                ApplyDisplayOptions();
             }
             _ = Task.Run(LoadGameFolders);   // pick up games installed since the last time
             _notify("TV mode on", Layout().Tv is null
@@ -327,6 +369,7 @@ internal sealed partial class BridgeController : IDisposable
         else
         {
             HideSplash();
+            TakeQuestionOffTv();   // asked again at the desk
             if (RestoreDisplayOptions("TV mode off"))
             {
                 _ = FinishTvModeOffAsync(reason);   // the screens are coming back: move windows once they are there
@@ -535,6 +578,10 @@ internal sealed partial class BridgeController : IDisposable
         if (plan.CloseHome)
         {
             _ = CloseHomeToBackgroundAsync();
+        }
+        if (plan.CloseHomeAfterGame && _home is not null)
+        {
+            _closeHomeAfterGame = true;   // WatchHome / a closing game window send it to the tray when the game ends
         }
         return plan;
     }
@@ -770,13 +817,16 @@ internal sealed partial class BridgeController : IDisposable
         }
         (_audio as IDisposable)?.Dispose();
         _hidPads.Dispose();
+        CloseQuestions();
         _splash?.CloseForGood();
         _stop.Dispose();
         _checkNow.Dispose();
         StopAdbIfAsked();
     }
 
-    /// <summary>adb leaves its background service running after "adb connect": stopped on exit unless the user wants it kept.</summary>
+    /// <summary>adb leaves its background service running after "adb connect": stopped on exit unless the user wants
+    /// it kept. Other programs share that one service (scrcpy, Android Studio): while one of them has a device
+    /// connected, only the app's own TV connection is ended.</summary>
     private void StopAdbIfAsked()
     {
         TvSettings tv = _settings.Tv;
@@ -784,7 +834,21 @@ internal sealed partial class BridgeController : IDisposable
         {
             return;
         }
-        ProcessResult r = SafeProcess.Run(tv.AdbPath, ["kill-server"], TimeSpan.FromSeconds(5));
+        TimeSpan limit = TimeSpan.FromSeconds(5);
+        string? ours = (_detector as AndroidTvAdbDetector)?.Target;
+        if (ours is not null)
+        {
+            SafeProcess.Run(tv.AdbPath, ["disconnect", ours], limit);
+        }
+        ProcessResult devices = SafeProcess.Run(tv.AdbPath, ["devices"], limit);
+        int others = devices.TimedOut ? 1 : Core.Tv.AdbTvOutput.DeviceSerials(devices.Output)
+            .Count(s => !string.Equals(s, ours, StringComparison.OrdinalIgnoreCase));
+        if (others > 0)
+        {
+            _log.Write($"adb's background service left running: another program uses it ({others} device(s) connected)");
+            return;
+        }
+        ProcessResult r = SafeProcess.Run(tv.AdbPath, ["kill-server"], limit);
         _log.Write(r.ExitCode == 0 ? "adb's background service stopped" : $"couldn't stop adb's background service ({r.ExitCode})");
     }
 }

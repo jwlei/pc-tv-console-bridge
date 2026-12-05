@@ -66,7 +66,12 @@ internal sealed class SoundPage(SettingsDraft draft) : SettingsPageBase(draft)
         static string? Exe(string t) => t.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && t.IndexOfAny(['\\', '/', '"']) < 0 ? null : "Enter a program file name such as game.exe.";
         Root.Children.Add(Kit.Card("Sound never moves for", "Windows' own parts are listed here. Single programs can also be set in Settings → Games.",
             Kit.ListEditor(s.IgnoredExes, l => Set(x => x with { Sound = x.Sound with { IgnoredExes = l } }), "Add a program, e.g. game.exe", check: Exe)));
-        Root.Children.Add(Kit.Card("Reload after a switch", "Some programs (Firefox) only switch output on new sound: PlayBridge presses F5 in them after a switch.",
+        Root.Children.Add(Kit.Card("Browsers", "Browsers keep sound that is already playing on its old output; new sound follows. " +
+                                               "After a move PlayBridge checks where they really play.",
+            Kit.Switch("Reload the tab when its sound stays behind", "Presses F5 in the browser, only when it is in front and its " +
+                       "sound really stayed on the old output. Off: you get a notification instead.",
+                s.ReloadBrowserTabs, v => Set(x => x with { Sound = x.Sound with { ReloadBrowserTabs = v } })),
+            Kit.Group("Browsers and other programs that work this way"),
             Kit.ListEditor(s.ReloadOnSwitchExes, l => Set(x => x with { Sound = x.Sound with { ReloadOnSwitchExes = l } }), "Add a program, e.g. firefox.exe", check: Exe)));
     }
 }

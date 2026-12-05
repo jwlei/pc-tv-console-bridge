@@ -34,6 +34,28 @@ public static partial class AdbTvOutput
         return ConnectionError().IsMatch(output);
     }
 
+    /// <summary>The device serials "adb devices" lists (any state: device, offline, unauthorized). Lines adb prints
+    /// about its own server ("* daemon started successfully") and the header are skipped.</summary>
+    public static IReadOnlyList<string> DeviceSerials(string devicesOutput)
+    {
+        ArgumentNullException.ThrowIfNull(devicesOutput);
+        var serials = new List<string>();
+        foreach (string raw in devicesOutput.Split('\n'))
+        {
+            string line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith('*') || line.StartsWith("List of devices", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+            string[] parts = line.Split((char[])['\t', ' '], StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length >= 2)
+            {
+                serials.Add(parts[0]);
+            }
+        }
+        return serials;
+    }
+
     /// <param name="viewerActivity">The TV's own input viewer, learned by "Learn PC input" when the built-in list
     /// doesn't know it; null = the built-in list.</param>
     public static PcInput Parse(string output, string? inputSetting, string? pcInputId, string? viewerActivity = null)

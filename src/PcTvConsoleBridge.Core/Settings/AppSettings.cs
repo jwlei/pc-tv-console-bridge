@@ -137,8 +137,13 @@ public sealed record SoundSettings
     public string SvclPath { get; init; } = "";
     public IReadOnlyList<string> IgnoredExes { get; init; } = [.. Sound.SoundPlanner.DefaultIgnoredExes];
 
-    /// <summary>Programs that only move their sound on a new stream: their active tab is reloaded (F5).</summary>
-    public IReadOnlyList<string> ReloadOnSwitchExes { get; init; } = ["firefox.exe"];
+    /// <summary>Programs (browsers) that only move their sound on new sound: when it stayed behind after a move, the
+    /// tab in front is reloaded (F5), or the user is told to.</summary>
+    public IReadOnlyList<string> ReloadOnSwitchExes { get; init; } = [.. Sound.Browsers.Known];
+
+    /// <summary>Reload the tab by itself (only when the sound really stayed behind and the browser is in front).
+    /// Off = only tell the user.</summary>
+    public bool ReloadBrowserTabs { get; init; } = true;
 }
 
 public sealed record GameSettings

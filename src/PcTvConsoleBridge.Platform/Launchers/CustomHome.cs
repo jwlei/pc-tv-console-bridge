@@ -35,7 +35,7 @@ public sealed class CustomHome(CustomLauncherSettings settings, Action<string> l
 
     public bool IsRunning() => settings.ExePath.Length > 0 && SafeProcess.IsRunning(ExeName);
 
-    public Task<bool> OpenAsync(int tvScreenIndex, CancellationToken cancel)
+    public Task<bool> OpenAsync(TvScreenSpot tv, CancellationToken cancel)
     {
         if (IsRunning())
         {
@@ -54,13 +54,13 @@ public sealed class CustomHome(CustomLauncherSettings settings, Action<string> l
         return Task.FromResult(true);
     }
 
-    public async Task<bool> RestartAsync(int tvScreenIndex, CancellationToken cancel)
+    public async Task<bool> RestartAsync(TvScreenSpot tv, CancellationToken cancel)
     {
         if (!await CloseAsync(cancel).ConfigureAwait(false))
         {
             return false;
         }
-        await OpenAsync(tvScreenIndex, cancel).ConfigureAwait(false);
+        await OpenAsync(tv, cancel).ConfigureAwait(false);
         return true;
     }
 
@@ -74,7 +74,7 @@ public sealed class CustomHome(CustomLauncherSettings settings, Action<string> l
         log(await CloseAsync(cancel).ConfigureAwait(false) ? $"{Name} closed" : $"{Name} didn't close within 15 s");
     }
 
-    public void AfterStopped(int tvScreenIndex)
+    public void AfterStopped(TvScreenSpot tv)
     {
         // Nothing to prepare: it is moved to the TV when it opens.
     }

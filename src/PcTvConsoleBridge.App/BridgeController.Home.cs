@@ -24,7 +24,13 @@ internal sealed partial class BridgeController
 
     // ---------- console home ----------
 
-    private int TvScreenIndex() => ScreenReader.Read().IndexOf(_settings.Tv.ScreenId);
+    /// <summary>Where the TV is right now (its place in Windows' screen list, and whether it is the main display).</summary>
+    private TvScreenSpot TvSpot()
+    {
+        ScreenSnapshot screens = ScreenReader.Read();
+        return new TvScreenSpot(screens.IndexOf(_settings.Tv.ScreenId),
+            string.Equals(screens.Primary?.Screen.HardwareId, _settings.Tv.ScreenId, StringComparison.OrdinalIgnoreCase));
+    }
 
     private static readonly TimeSpan ScreensSettleTimeout = TimeSpan.FromSeconds(8);
 
@@ -80,14 +86,16 @@ internal sealed partial class BridgeController
                 return;   // the TV left meanwhile
             }
         }
-        bool starting = await _home.OpenAsync(TvScreenIndex(), _stop.Token);
+        _closeHomeAfterGame = false;   // wanted on the TV after all
+        bool starting = await _home.OpenAsync(TvSpot(), _stop.Token);
         if (starting && TvMode)
         {
             ShowSplash(SplashMode.Start);
         }
     }
 
-    /// <summary>TV left the PC: the console home goes back to the tray, unless a game runs (its playtime is counted).</summary>
+    /// <summary>TV left the PC: the console home goes back to the tray. A running game keeps it open (closing it would
+    /// stop the game's playtime count): <see cref="_closeHomeAfterGame"/> then sends it there when the game ends.</summary>
     private async Task CloseHomeToBackgroundAsync()
     {
         if (_home is null || !_home.IsRunning())
@@ -96,7 +104,8 @@ internal sealed partial class BridgeController
         }
         if (_rules.IsGameRunning(Snap().Windows))
         {
-            _log.Write($"TV left the PC: {_home.Name} left open because a game is running");
+            _closeHomeAfterGame = true;
+            _log.Write($"{_home.Name} left open while a game runs: to the tray when it ends");
             return;
         }
         _log.Write($"TV left the PC: sending {_home.Name} to the background");
@@ -106,8 +115,33 @@ internal sealed partial class BridgeController
         }
     }
 
+    /// <summary>The console home was left open for a game while it should go to the tray (the TV left the PC). When
+    /// the game ends it would come back to the front, on a TV nobody is watching, and take the focus from the desk.</summary>
+    private bool _closeHomeAfterGame;
+
+    /// <summary>The game it was left open for has ended: now it goes to the tray.</summary>
+    private void CloseHomeIfGameEnded(IReadOnlyList<WindowInfo> windows)
+    {
+        if (!_closeHomeAfterGame || _home is null || _homeBusy || _rules.IsGameRunning(windows))
+        {
+            return;
+        }
+        _closeHomeAfterGame = false;
+        if (TvMode || !_home.IsRunning())
+        {
+            return;   // back in TV mode (wanted on the TV), or already closed
+        }
+        _log.Write($"the game ended: sending {_home.Name} to the background");
+        if (Act($"send {_home.Name} to the background", () => { }))
+        {
+            _ = RunHomeTask(() => _home.CloseToBackgroundAsync(_stop.Token));
+        }
+    }
+
     /// <summary>Every 2 s: keep the console home on the TV (moved there; Playnite: restarted, at most once a minute —
-    /// its menus follow its own screen setting), and prepare its next start a few seconds after it closed.</summary>
+    /// its menus follow its own screen setting), and prepare its next start a few seconds after it closed. Never
+    /// while a game runs: moving a window can bring it in front of the game, and closing Playnite stops the game's
+    /// playtime count. Once the game has ended, the next check does it.</summary>
     private void WatchHome()
     {
         if (_home is null)
@@ -115,11 +149,19 @@ internal sealed partial class BridgeController
             return;
         }
         bool running = _home.IsRunning();
+        if (running && !TvMode && _closeHomeAfterGame)
+        {
+            CloseHomeIfGameEnded(Snap().Windows);
+        }
         if (running && TvMode && !_homeBusy && (_lastHomeRestart is null || Now - _lastHomeRestart.Value > TimeSpan.FromMinutes(1)))
         {
             (ScreenSnapshot screens, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
             WindowInfo? off = _home.MainWindowOffTv([.. windows.Where(w => !_movedByHand.Contains(w.Handle))], layout);
-            if (off is not null && !_home.MovesByRestart)
+            if (off is not null && _rules.IsGameRunning(windows))
+            {
+                LogThrottled("home-off-tv-game", $"{_home.Name} is on another screen ({off.ScreenId}): moved to the TV when the game ends");
+            }
+            else if (off is not null && !_home.MovesByRestart)
             {
                 if (MoveWindow(off, Side.Tv, screens, layout))
                 {
@@ -128,19 +170,7 @@ internal sealed partial class BridgeController
             }
             else if (off is not null)
             {
-                _lastHomeRestart = Now;
-                _log.Write($"{_home.Name} opened on another screen ({off.ScreenId}): restarting it on the TV");
-                _notify($"Moving {_home.Name} to the TV", $"Restarting {_home.Name} so its menus show on the TV too.", NotifyKind.Info);
-                if (Act($"restart {_home.Name} on the TV", () => { }))
-                {
-                    _ = RunHomeTask(async () =>
-                    {
-                        if (!await _home.RestartAsync(TvScreenIndex(), _stop.Token))
-                        {
-                            _notify($"Couldn't restart {_home.Name}", $"Close {_home.Name} yourself; it will open on the TV next time.", NotifyKind.Warning);
-                        }
-                    });
-                }
+                RestartHomeOnTv(off);
             }
         }
         if (!running && _homeWasRunning && !_preview)
@@ -148,6 +178,29 @@ internal sealed partial class BridgeController
             _ = PrepareNextStartAsync();
         }
         _homeWasRunning = running;
+    }
+
+    /// <summary>Playnite opened on another screen: closed and started again on the TV, behind the loading screen (else
+    /// the TV shows it closing and the bare desktop for a quarter of a minute).</summary>
+    private void RestartHomeOnTv(WindowInfo off)
+    {
+        IConsoleHome home = _home!;
+        _lastHomeRestart = Now;
+        _log.Write($"{home.Name} opened on another screen ({off.ScreenId}): restarting it on the TV");
+        _notify($"Moving {home.Name} to the TV", $"Restarting {home.Name} so its menus show on the TV too.", NotifyKind.Info);
+        if (!Act($"restart {home.Name} on the TV", () => { }))
+        {
+            return;
+        }
+        ShowSplash(SplashMode.Start, restart: true);
+        _ = RunHomeTask(async () =>
+        {
+            if (!await home.RestartAsync(TvSpot(), _stop.Token))
+            {
+                FadeOutSplash();
+                _notify($"Couldn't restart {home.Name}", $"Close {home.Name} yourself; it will open on the TV next time.", NotifyKind.Warning);
+            }
+        });
     }
 
     private async Task PrepareNextStartAsync()
@@ -160,7 +213,7 @@ internal sealed partial class BridgeController
         {
             return;
         }
-        Guarded(() => _home?.AfterStopped(TvScreenIndex()));
+        Guarded(() => _home?.AfterStopped(TvSpot()));
     }
 
     private async Task RunHomeTask(Func<Task> work)
@@ -244,8 +297,15 @@ internal sealed partial class BridgeController
         }
     }
 
-    /// <summary>"Starting Playnite" (a real start) or "Back to Playnite" (a game on the TV just closed).</summary>
-    private void ShowSplash(SplashMode mode)
+    /// <summary>The loading screen covers a restart (Playnite on the wrong screen): it takes longer than a start, so
+    /// it isn't learned from and gets more time.</summary>
+    private bool _splashIsRestart;
+
+    /// <summary>Closing Playnite before a restart took about 14 s in the owner's log: added to the estimate.</summary>
+    private static readonly TimeSpan RestartCloseTime = TimeSpan.FromSeconds(12);
+
+    /// <summary>"Starting Playnite" (a real start or a restart) or "Back to Playnite" (a game on the TV just closed).</summary>
+    private void ShowSplash(SplashMode mode, bool restart = false)
     {
         if (_home is null)
         {
@@ -269,13 +329,16 @@ internal sealed partial class BridgeController
         }
         _splashFailed = false;
         _splashMode = mode;
+        _splashIsRestart = restart;
         (string title, string sub) = LoadingScreenText.For(_settings.Launcher, mode == SplashMode.Start, _home.Name);
         AppState state = _stateStore.Load().Value;
-        TimeSpan expected = LoadingEta.Expected(mode == SplashMode.Start ? state.HomeStartSeconds : state.HomeReturnSeconds, mode == SplashMode.Start);
+        TimeSpan expected = LoadingEta.Expected(mode == SplashMode.Start ? state.HomeStartSeconds : state.HomeReturnSeconds, mode == SplashMode.Start)
+                            + (restart ? RestartCloseTime : TimeSpan.Zero);
         bool shown = _splash.ShowOn(tv.Bounds, title, sub, progress: true, expected);
         _splashUp = shown;
+        string kind = restart ? "restart" : mode == SplashMode.Start ? "start" : "back from a game";
         _log.Write(shown
-            ? $"loading screen ({(mode == SplashMode.Start ? "start" : "back from a game")}, expected {expected.TotalSeconds:F1} s) on the TV ({tv.Bounds.Width}x{tv.Bounds.Height} at {tv.Bounds.Left},{tv.Bounds.Top})"
+            ? $"loading screen ({kind}, expected {expected.TotalSeconds:F1} s) on the TV ({tv.Bounds.Width}x{tv.Bounds.Height} at {tv.Bounds.Left},{tv.Bounds.Top})"
             : "loading screen: Windows wouldn't place it exactly on the TV, so it isn't shown");
     }
 
@@ -340,14 +403,15 @@ internal sealed partial class BridgeController
         }
         if (windows.Any(w => _home.IsMainWindow(w) && w.IsVisible && !w.IsMinimized && layout.IsTv(w.ScreenId)))
         {
-            FadeOutSplash(learn: true);
+            FadeOutSplash(learn: !_splashIsRestart);
             return;
         }
-        if (!_splashFailed && DateTime.UtcNow - _splash.ShownAt > SplashTimeout && layout.Tv is DisplayScreen tv)
+        TimeSpan limit = SplashTimeout + (_splashIsRestart ? RestartCloseTime : TimeSpan.Zero);
+        if (!_splashFailed && DateTime.UtcNow - _splash.ShownAt > limit && layout.Tv is DisplayScreen tv)
         {
             _splashFailed = true;
             string? why = _home.StartProblem();
-            _log.Write($"{_home.Name} didn't appear on the TV within {SplashTimeout.TotalSeconds:F0} s" + (why is null ? "" : ": " + why));
+            _log.Write($"{_home.Name} didn't appear on the TV within {limit.TotalSeconds:F0} s" + (why is null ? "" : ": " + why));
             _splash.ShowOn(tv.Bounds, $"{_home.Name} didn't start", why ?? "Press the Xbox button to try again", progress: false);
             _ = HideSplashLaterAsync(why is null ? 5000 : 12000);
         }
@@ -372,6 +436,46 @@ internal sealed partial class BridgeController
     private readonly Dictionary<nint, int> _gameWindowsOnTv = [];
     private GameLaunchers _launchers = new([]);
     private TimeSpan? _launcherPidsCheckedAt;
+    private readonly LauncherGuess _launcherGuess = new();
+    private readonly HashSet<string> _launcherAsked = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>A game window showed up on the TV (each window once). When another program of the same game opened one
+    /// shortly before, that is probably the game's own launcher: asks (after the game) whether to mark it as one.</summary>
+    private void SuggestLauncher(WindowInfo game)
+    {
+        if (_home is null || _preview || game.ExePath.Length == 0 || _launchers.IsLauncher(game.ExeName)
+            || _launcherGuess.GameWindowOpened(_rules.Games, game.ExePath, Now) is not string launcherPath)
+        {
+            return;
+        }
+        string launcher = WindowInfo.ExeNameOf(launcherPath);
+        if (_launchers.IsLauncher(launcher) || _settings.Games.IgnoredExes.Contains(launcher, StringComparer.OrdinalIgnoreCase)
+            || _stateStore.Load().Value.LauncherSuggestionsDeclined.Contains(launcher, StringComparer.OrdinalIgnoreCase)
+            || !_launcherAsked.Add(launcher))
+        {
+            return;
+        }
+        _log.Write($"{launcher} opened {game.ExeName}: asking whether it is a game launcher (after the game)");
+        string home = _home.Name;
+        Ask(new UserQuestion("launcher|" + launcher, $"is {launcher} a game launcher", $"Is {launcher} a game launcher?",
+            $"It started {game.ExeName} just before. If it is that game's own launcher, PlayBridge closes it when the " +
+            $"game ends, so you are back in {home} instead of the launcher.",
+            [
+                ("No", () =>
+                {
+                    AppState state = _stateStore.Load().Value;
+                    _stateStore.Save(state with { LauncherSuggestionsDeclined = [.. state.LauncherSuggestionsDeclined.Append(launcher).Distinct(StringComparer.OrdinalIgnoreCase)] });
+                    _log.Write($"{launcher}: not a game launcher (won't ask again)");
+                }),
+                ("Yes, it's a launcher", () =>
+                {
+                    ChangeSetting(s => s with { Games = s.Games with { LauncherExes = [.. s.Games.LauncherExes.Append(launcher).Distinct(StringComparer.OrdinalIgnoreCase)] } });
+                    _log.Write($"{launcher}: marked as a game launcher");
+                    _notify("Game launcher marked", $"{launcher} now closes when its game ends. Settings → Games changes it.", NotifyKind.Info);
+                }),
+            ],
+            NoAnswer: () => _launcherAsked.Remove(launcher)));   // asked again the next time
+    }
 
     /// <summary>A game window on the TV closed. If the game is gone and the console home will come back, cover the
     /// gap (the bare desktop) with the "Back to …" loading screen.</summary>
@@ -388,6 +492,11 @@ internal sealed partial class BridgeController
         Guarded(() =>
         {
             CloseFinishedLaunchers(Snap().Windows);   // the game's launcher is still open: it goes too
+            if (!TvMode && _closeHomeAfterGame)
+            {
+                CloseHomeIfGameEnded(Snap().Windows);   // the TV left during the game: the home goes to the tray now
+                return;
+            }
             if (!TvMode || _home is null || !_home.IsRunning() || _gameWindowsOnTv.ContainsValue(pid))
             {
                 return;   // not in TV mode, nothing to return to, or the game still has a window on the TV
