@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.5 — 2026-12-05
+
+### Fixed
+- Notifications could stop appearing after you pressed B / ○ in the console home: the button closed the notification
+  window when Windows had given it focus. Notifications and the TV loading screen can no longer be closed that way.
+
 ## 1.0.4 — 2026-12-05
 
 ### Fixed
