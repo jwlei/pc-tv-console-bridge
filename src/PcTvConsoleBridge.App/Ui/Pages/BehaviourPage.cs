@@ -21,6 +21,7 @@ internal sealed class BehaviourPage(SettingsDraft draft, Action? forgetAnswers =
         Root.Children.Add(new ActionsPage(S.Actions, S.Tv.Detection, ConsoleHomeNames.Of(S.Launcher),
             a => Set(x => x with { Actions = a })));
         Root.Children.Add(WhileTvModeCard(S.Tv));
+        Root.Children.Add(WhileTvModeOffCard(S.Tv));
         if (S.Tv.Detection != TvDetection.Manual)
         {
             Root.Children.Add(WakeCard(S.Tv));
@@ -47,6 +48,17 @@ internal sealed class BehaviourPage(SettingsDraft draft, Action? forgetAnswers =
         return Kit.Card("While TV mode is on",
             "Temporary: your own display layout comes back when TV mode turns off, when PlayBridge exits, and after a crash.", display);
     }
+
+    private Border WhileTvModeOffCard(TvSettings tv) =>
+        Kit.Card("While TV mode is off",
+            "TVs stay connected to Windows when they are off or on another input.",
+            Kit.Switch("Disconnect the TV from Windows",
+                tv.Detection == TvDetection.Manual
+                    ? "Needs automatic TV detection (Settings → TV), so the TV comes back when it shows the PC."
+                    : "Then nothing can be dragged onto it (no more windows jumping to its scaling) and the mouse can't get lost " +
+                      "there. It comes back when the TV shows the PC and while Settings is open. Screens blink briefly when " +
+                      "TV mode switches; switched to the PC by hand, the TV shows \"no signal\" for a few seconds.",
+                tv.DisconnectOutsideTvMode, v => Set(x => x with { Tv = x.Tv with { DisconnectOutsideTvMode = v } })));
 
     /// <summary>"Wake the TV with the controller": the Xbox button's "wake the TV" action (the same switch as on the Xbox
     /// button card above) and what it needs.</summary>

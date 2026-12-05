@@ -131,9 +131,9 @@ public class TvControlTests
     public void Problems_with_behaviour_settings_show_on_the_behaviour_page()
     {
         // The page shows the problems that start with its prefix: these settings are edited in Settings → Behaviour.
-        var tv = new TvSettings { MacAddress = "nope", AdbSwitchInputId = "a;b", DeskScreensOff = true, Detection = TvDetection.Manual };
+        var tv = new TvSettings { MacAddress = "nope", AdbSwitchInputId = "a;b", DeskScreensOff = true, DisconnectOutsideTvMode = true, Detection = TvDetection.Manual };
         IReadOnlyList<string> problems = SettingsValidator.Validate(new AppSettings { Tv = tv });
-        Assert.Equal(3, problems.Count(e => e.StartsWith("Behaviour:", StringComparison.Ordinal)));
+        Assert.Equal(4, problems.Count(e => e.StartsWith("Behaviour:", StringComparison.Ordinal)));
         Assert.Contains(SettingsValidator.Validate(new AppSettings { Games = new GameSettings { FullResolution = (FullResolutionMode)99 } }),
             e => e.StartsWith("Behaviour:", StringComparison.Ordinal));
     }

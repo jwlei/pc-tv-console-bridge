@@ -87,6 +87,61 @@ public static unsafe partial class DisplayTopology
         return null;
     }
 
+    /// <summary>
+    /// Takes the TV out of the screen layout (like "Disconnect this display", but not saved): the other screens stay as
+    /// they are. Refused when the TV is the main display or the only screen. Returns null when done, else why not.
+    /// </summary>
+    public static string? Disconnect(string tvHardwareId)
+    {
+        if (!Query(out PathInfo[] paths, out ModeInfo[] modes))
+        {
+            return "couldn't read the display configuration";
+        }
+        int tv = Array.FindIndex(paths, p => string.Equals(IdOf(p), tvHardwareId, StringComparison.OrdinalIgnoreCase));
+        if (tv < 0)
+        {
+            return "the TV isn't an active screen";
+        }
+        if (paths.Length < 2)
+        {
+            return "the TV is the only screen";
+        }
+        uint tvSource = paths[tv].SourceModeIndex;
+        if (tvSource < modes.Length && modes[tvSource].InfoType == ModeSource && modes[tvSource].PositionX == 0 && modes[tvSource].PositionY == 0)
+        {
+            return "the TV is the main display";
+        }
+        // The other paths, with the modes they use renumbered (a mode only the TV used is left out).
+        var keptModes = new List<ModeInfo>();
+        var renumbered = new Dictionary<uint, uint>();
+        uint Keep(uint index)
+        {
+            if (index >= modes.Length)
+            {
+                return uint.MaxValue;   // DISPLAYCONFIG_PATH_MODE_IDX_INVALID
+            }
+            if (!renumbered.TryGetValue(index, out uint kept))
+            {
+                kept = (uint)keptModes.Count;
+                keptModes.Add(modes[index]);
+                renumbered[index] = kept;
+            }
+            return kept;
+        }
+        var keptPaths = new List<PathInfo>();
+        for (int i = 0; i < paths.Length; i++)
+        {
+            if (i != tv)
+            {
+                PathInfo path = paths[i];
+                path.SourceModeIndex = Keep(path.SourceModeIndex);
+                path.TargetModeIndex = Keep(path.TargetModeIndex);
+                keptPaths.Add(path);
+            }
+        }
+        return Set([.. keptPaths], [.. keptModes]);
+    }
+
     /// <summary>Back to the layout saved in Windows' display settings (the user's own). True when Windows accepted it.</summary>
     public static bool RestoreSaved() => SetDisplayConfig(0, null, 0, null, SDC_APPLY | SDC_USE_DATABASE_CURRENT) == 0;
 

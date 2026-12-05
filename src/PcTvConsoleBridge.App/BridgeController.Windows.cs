@@ -62,6 +62,7 @@ internal sealed partial class BridgeController
         EveryAsync("TV as main display for a game", TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2),
             () => (TvMode && _settings.Games.TvMainExes.Count > 0) || _display.TvMainForGame, WatchTvMainGames);
         StartQuestions();
+        StartDisconnectWatch();
         try
         {
             _events = new WindowEvents();

@@ -9,13 +9,17 @@ internal enum DisplayChange
 {
     None,
     HdrOnly,
+
+    /// <summary>The TV was disconnected while TV mode was off and is back in the layout.</summary>
+    TvBack,
     TvIsMain,
 }
 
 /// <summary>
 /// Display options while TV mode is on: the TV as Windows' main display (games that always open on the main display
 /// start on the TV), the desk screens off, and HDR on the TV. All are temporary: Windows' saved display layout is never
-/// changed, so turning TV mode off, exiting, or starting after a crash puts the user's own layout back.
+/// changed, so turning TV mode off, exiting, or starting after a crash puts the user's own layout back. While TV mode is
+/// off the TV can be taken out of the layout (<see cref="DisconnectTv"/>), the same temporary way.
 /// </summary>
 internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFileStore<AppState> stateStore, RollingLog log, bool preview)
 {
@@ -35,11 +39,12 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
     public DisplayChange Apply()
     {
         TvSettings tv = Settings.Tv;
+        bool back = ReconnectTv("TV mode on");
         if (preview || (!WantsDisplayChange(tv) && !tv.HdrInTvMode))
         {
-            return DisplayChange.None;
+            return back ? DisplayChange.TvBack : DisplayChange.None;
         }
-        DisplayChange changed = DisplayChange.None;
+        DisplayChange changed = back ? DisplayChange.TvBack : DisplayChange.None;
         if (WantsDisplayChange(tv))
         {
             DeskMainBeforeTvMain ??= ScreenReader.Read().Primary?.Screen.HardwareId;
@@ -61,7 +66,7 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
             MarkHdrTurnedOn(true);
             if (DisplayTopology.SetHdr(tv.ScreenId, true))
             {
-                changed = changed == DisplayChange.None ? DisplayChange.HdrOnly : changed;
+                changed = changed == DisplayChange.None ? DisplayChange.HdrOnly : changed;   // TvBack/TvIsMain say more
                 _log.Write("TV mode: HDR turned on on the TV");
             }
             else
@@ -131,11 +136,53 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
             return false;
         }
         TvMainForGame = false;
+        TvDisconnected = false;
         bool restored = DisplayTopology.RestoreSaved();
         _log.Write(restored ? $"your display layout is back ({why})" : $"couldn't put your display layout back ({why}): use Settings → Display");
         MarkDisplaysChanged(false);
         DeskMainBeforeTvMain = null;
         return restored;
+    }
+
+    /// <summary>The app took the TV out of Windows' layout (TV mode off). Windows may bring it back by itself (the TV
+    /// turning on): then it is simply in the layout again, and this stays true until it is reconnected or restored.</summary>
+    public bool TvDisconnected { get; private set; }
+
+    /// <summary>TV mode is off: the TV leaves Windows' layout (no screen to drag windows onto). True when done.</summary>
+    public bool DisconnectTv()
+    {
+        string id = Settings.Tv.ScreenId;
+        if (preview || id.Length == 0)
+        {
+            return false;
+        }
+        bool wasChanged = _stateStore.Load().Value.DisplaysChanged;
+        MarkDisplaysChanged(true);   // first: a crash right after must still bring the TV back at the next start
+        string? problem = DisplayTopology.Disconnect(id);
+        if (problem is not null)
+        {
+            _log.Write("couldn't disconnect the TV: " + problem);
+            MarkDisplaysChanged(wasChanged);
+            return false;
+        }
+        TvDisconnected = true;
+        _log.Write("TV mode off: the TV is disconnected from Windows until it shows the PC again");
+        return true;
+    }
+
+    /// <summary>The TV back in Windows' layout (TV mode on, Settings open, pause, setting switched off). True when it
+    /// was disconnected and Windows accepted the layout.</summary>
+    public bool ReconnectTv(string why)
+    {
+        if (!TvDisconnected)
+        {
+            return false;
+        }
+        TvDisconnected = false;
+        bool ok = DisplayTopology.RestoreSaved();
+        _log.Write(ok ? $"the TV is connected again ({why})" : $"couldn't connect the TV again ({why}): use Settings → Display");
+        MarkDisplaysChanged(false);
+        return ok;
     }
 
     private void MarkDisplaysChanged(bool on)

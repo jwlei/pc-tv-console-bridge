@@ -242,6 +242,14 @@ the **launcher suggestion** (`Core/Games/LauncherGuess`: another exe of the same
 a TV window 1–60 s after the first → "Is X a game launcher?"; "No" kept in `state.json` `launcherSuggestionsDeclined`;
 "Yes" goes through `BridgeController.ChangeSettingsVia` = `App.ChangeSettings`). Exit: `adb kill-server` only when
 `adb devices` lists no other device than ours (`AdbTvOutput.DeviceSerials`).
+**Disconnect the TV while TV mode is off** (`Tv.DisconnectOutsideTvMode`, default off, needs automatic detection —
+the owner's request: windows dragged near the dark TV jumped to its 300 % scaling): `DisplayTopology.Disconnect`
+(other paths kept, modes renumbered, not saved; refused when the TV is main or alone),
+`DisplayOptionsService.DisconnectTv`/`ReconnectTv` (`displaysChanged` set first: crash-safe), watcher in
+`BridgeController.Disconnect.cs` (every 2 s, rule `Core/Tv/TvDisconnect.WhyNot`, tested: only when the last check says
+off/other input, 5 s after TV mode off, no console home/game on the TV; at most every 30 s, 5 min after a failure;
+also takes it out again when Windows re-adds it). Back on TV mode on (`Apply` → `DisplayChange.TvBack` → screens
+settle wait), Settings/Setup open (`KeepTvConnected`), pause, setting off, exit.
 
 ## Behaviour to port (from the AHK script)
 

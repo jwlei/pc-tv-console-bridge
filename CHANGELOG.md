@@ -15,6 +15,12 @@
   connected. Only PlayBridge's own TV connection is ended.
 - Sound: the app's own program has its new name in "Sound never moves for".
 
+### Added
+- Settings → Behaviour → "Disconnect the TV from Windows" (off by default): while TV mode is off, the TV leaves
+  Windows' screen layout, so windows dragged towards it no longer jump to its scaling and the mouse can't get lost on
+  it. It comes back when the TV shows the PC, while Settings is open, when PlayBridge pauses or exits, and after a
+  crash. Needs automatic TV detection.
+
 ### Changed
 - Browsers: the tab is reloaded (F5) only when its sound really stayed on the old output, and only when the browser
   is in front. This now covers every common browser (Chrome, Edge, Brave, Opera, Vivaldi, Firefox and others). It can

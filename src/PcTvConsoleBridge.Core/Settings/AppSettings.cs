@@ -115,6 +115,11 @@ public sealed record TvSettings
 
     /// <summary>While TV mode is on, HDR is on on the TV (turned back off afterwards).</summary>
     public bool HdrInTvMode { get; init; }
+
+    /// <summary>While TV mode is off, the TV is taken out of Windows' screen layout (not saved in Windows), so windows
+    /// can't be dragged onto it (they would jump to its scaling) and the mouse can't get lost on it. It comes back when
+    /// TV mode turns on, while Settings is open, and when the app pauses or exits.</summary>
+    public bool DisconnectOutsideTvMode { get; init; }
 }
 
 public sealed record DeskSettings
@@ -393,6 +398,10 @@ public static partial class SettingsValidator
         if (s.Tv.DeskScreensOff && s.Tv.Detection == TvDetection.Manual)
         {
             errors.Add("Behaviour: turning the desk screens off needs automatic detection, so they come back when the TV leaves the PC.");
+        }
+        if (s.Tv.DisconnectOutsideTvMode && s.Tv.Detection == TvDetection.Manual)
+        {
+            errors.Add("Behaviour: disconnecting the TV needs automatic detection, so it comes back when the TV shows the PC.");
         }
         if (!Enum.IsDefined(s.Games.FullResolution))
         {

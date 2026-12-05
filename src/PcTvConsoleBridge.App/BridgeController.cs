@@ -229,6 +229,10 @@ internal sealed partial class BridgeController : IDisposable
                 ApplyDisplayOptions();
             }
         }
+        if (_display.TvDisconnected && (!next.Tv.DisconnectOutsideTvMode || !string.Equals(next.Tv.ScreenId, before.Tv.ScreenId, StringComparison.OrdinalIgnoreCase)))
+        {
+            ReconnectTv("setting changed");
+        }
         if (next.Sound != before.Sound)
         {
             (_audio as IDisposable)?.Dispose();
@@ -357,17 +361,19 @@ internal sealed partial class BridgeController : IDisposable
         if (on)
         {
             _closeHomeAfterGame = false;   // the TV is back: the console home stays
-            if (Layout().Tv is not null)
+            bool tvComingBack = _display.TvDisconnected;
+            if (Layout().Tv is not null || tvComingBack)
             {
-                ApplyDisplayOptions();
+                ApplyDisplayOptions();   // also brings a disconnected TV back first
             }
             _ = Task.Run(LoadGameFolders);   // pick up games installed since the last time
-            _notify("TV mode on", Layout().Tv is null
+            _notify("TV mode on", Layout().Tv is null && !tvComingBack
                 ? "Windows doesn't see the TV right now, so games stay at the desk."
                 : "Games from your libraries go to the TV.", NotifyKind.On);
         }
         else
         {
+            _tvModeOffAt = Now;
             HideSplash();
             TakeQuestionOffTv();   // asked again at the desk
             if (RestoreDisplayOptions("TV mode off"))
