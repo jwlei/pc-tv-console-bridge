@@ -115,7 +115,7 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
         TvMainForGame = false;
         bool restored = DisplayTopology.RestoreSaved();
         _log.Write(restored ? "the game ended: your main display is back" : "the game ended, but your main display couldn't be put back");
-        MarkDisplaysChanged(false);
+        MarkDisplaysChanged(!restored);   // refused (e.g. Windows shutting down): put back at the next start
         DeskMainBeforeTvMain = null;
         return restored;
     }
@@ -139,7 +139,7 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
         TvDisconnected = false;
         bool restored = DisplayTopology.RestoreSaved();
         _log.Write(restored ? $"your display layout is back ({why})" : $"couldn't put your display layout back ({why}): use Settings → Display");
-        MarkDisplaysChanged(false);
+        MarkDisplaysChanged(!restored);   // refused (e.g. Windows shutting down): put back at the next start
         DeskMainBeforeTvMain = null;
         return restored;
     }
@@ -178,10 +178,10 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
         {
             return false;
         }
-        TvDisconnected = false;
         bool ok = DisplayTopology.RestoreSaved();
+        TvDisconnected = !ok;   // refused: tried again at the next TV mode
         _log.Write(ok ? $"the TV is connected again ({why})" : $"couldn't connect the TV again ({why}): use Settings → Display");
-        MarkDisplaysChanged(false);
+        MarkDisplaysChanged(!ok);   // refused (e.g. Windows shutting down): put back at the next start
         return ok;
     }
 
