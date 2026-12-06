@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.8 — 2026-12-06
 
 ### Fixed
 - When Windows refuses to put the display layout back (for example while it shuts down), PlayBridge now tries again
