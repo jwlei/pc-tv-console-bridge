@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.9 — 2026-12-06
 
 ### Fixed
 - Waking the TV with the Xbox button could leave it on its last input. A TV that is still starting up can ignore the

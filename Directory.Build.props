@@ -10,7 +10,7 @@
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
 
-    <Version>1.0.8</Version>
+    <Version>1.0.9</Version>
     <Product>PlayBridge</Product>
     <Authors>jwlei</Authors>
     <Copyright>Copyright (c) 2026 jwlei</Copyright>
