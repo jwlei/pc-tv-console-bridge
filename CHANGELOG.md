@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Waking the TV with the Xbox button could leave it on its last input. A TV that is still starting up can ignore the
+  switch to the PC, so the switch is now sent again (up to three tries) until the TV shows the PC. With "Disconnect
+  the TV from Windows" on, the TV is connected first, so the PC input has a picture when the TV gets there.
+
 ## 1.0.8 — 2026-12-06
 
 ### Fixed

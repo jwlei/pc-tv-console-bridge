@@ -163,7 +163,8 @@ public sealed class PlayniteHome(PlayniteSettings settings, Action<string> log) 
             string temp = path + ".pctv.tmp";
             File.WriteAllText(temp, updated);
             File.Move(temp, path, overwrite: true);
-            log((tv.IsMain ? "Playnite: next start on the main display (the TV)" : $"Playnite: next start on screen {tv.Index}") +
+            log((tv.Index < 0 ? "Playnite: screen left as it is (the TV isn't connected now)"
+                    : tv.IsMain ? "Playnite: next start on the main display (the TV)" : $"Playnite: next start on screen {tv.Index}") +
                 (settings.StartFilterPresetId.Length > 0 ? ", with the start preset" : ""));
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)

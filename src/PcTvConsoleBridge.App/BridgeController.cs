@@ -413,8 +413,13 @@ internal sealed partial class BridgeController : IDisposable
     }
 
     private bool _waking;
+    private const int WakeAttempts = 3;
+    private static readonly TimeSpan WakeConfirmWait = TimeSpan.FromSeconds(5);
 
-    /// <summary>The Xbox button's "wake the TV": turns it on and onto the PC; detection then sees "TV switches to the PC".</summary>
+    /// <summary>The Xbox button's "wake the TV": turns it on and onto the PC; detection then sees "TV switches to the PC".
+    /// A TV still waking up can drop the input switch, so it is sent again while the TV isn't on the PC yet. A TV
+    /// disconnected from Windows is connected first and kept so for the wake: the PC input then has a picture, as it
+    /// had before the TV was disconnected.</summary>
     private async Task WakeTvAsync()
     {
         if (_waking || _preview)
@@ -427,12 +432,21 @@ internal sealed partial class BridgeController : IDisposable
             return;
         }
         _waking = true;
+        KeepTvConnected("wake", true);
         try
         {
             _notify("Waking the TV", "Turning it on and switching it to the PC…", NotifyKind.Info);
-            string done = await Task.Run(() => remote.WakeAndSwitchAsync(_stop.Token));
-            _log.Write("wake the TV: " + done);
-            HurryChecks(checkNow: true);   // the TV should show the PC in a moment: notice it quickly
+            for (int attempt = 1; attempt <= WakeAttempts; attempt++)
+            {
+                string done = await Task.Run(() => remote.WakeAndSwitchAsync(_stop.Token));
+                _log.Write($"wake the TV{(attempt > 1 ? $" (try {attempt})" : "")}: {done}");
+                HurryChecks(checkNow: true);   // the TV should show the PC in a moment: notice it quickly
+                if (await ShowsPcWithinAsync(WakeConfirmWait) || Paused)
+                {
+                    return;
+                }
+            }
+            _log.Write($"wake the TV: still not on the PC input after {WakeAttempts} tries");
         }
         catch (OperationCanceledException)
         {
@@ -446,7 +460,24 @@ internal sealed partial class BridgeController : IDisposable
         finally
         {
             _waking = false;
+            KeepTvConnected("wake", false);   // not on the PC: the disconnect watch takes it out again later
         }
+    }
+
+    /// <summary>True as soon as the TV shows the PC (or TV mode came on); false after <paramref name="within"/>, or
+    /// when the app pauses or stops.</summary>
+    private async Task<bool> ShowsPcWithinAsync(TimeSpan within)
+    {
+        TimeSpan until = Now + within;
+        while (Now < until && !Paused && !_stop.IsCancellationRequested)
+        {
+            if (TvMode || _last?.Input == PcInput.Shown)
+            {
+                return true;
+            }
+            await Task.Delay(250, _stop.Token);
+        }
+        return TvMode || _last?.Input == PcInput.Shown;
     }
 
     // ---------- TV checks ----------
