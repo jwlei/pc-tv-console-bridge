@@ -566,7 +566,7 @@ internal sealed partial class BridgeController
         else if (game is null && _display.TvMainForGame && _display.RestoreAfterGame())
         {
             _deskBounds = null;
-            InvalidateSnap();
+            InvalidateSnap();   // programs that started at the TV's scaling are asked about at TV mode off
         }
     }
 

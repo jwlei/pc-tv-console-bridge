@@ -138,6 +138,39 @@ public static class SafeProcess
 
     public static bool IsRunning(string exeName) => ProcessIdsOf(exeName).Count > 0;
 
+    /// <summary>When the earliest running process of "foo.exe" started (local time); null when none runs or none can
+    /// be read (an elevated process denies it).</summary>
+    public static DateTime? StartedAt(string exeName)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(exeName);
+        string name = exeName.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) ? exeName[..^4] : exeName;
+        Process[] all = Process.GetProcessesByName(name);
+        try
+        {
+            DateTime? earliest = null;
+            foreach (Process p in all)
+            {
+                try
+                {
+                    DateTime started = p.StartTime;
+                    earliest = earliest is DateTime e && e <= started ? e : started;
+                }
+                catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
+                {
+                    // exited meanwhile, or no access
+                }
+            }
+            return earliest;
+        }
+        finally
+        {
+            foreach (Process p in all)
+            {
+                p.Dispose();
+            }
+        }
+    }
+
     /// <summary>The program file names ("game.exe") of every running process, in one pass (cheaper than asking per program).</summary>
     public static IReadOnlySet<string> RunningExeNames()
     {

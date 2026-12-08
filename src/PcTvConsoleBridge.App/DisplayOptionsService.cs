@@ -1,5 +1,6 @@
 using PcTvConsoleBridge.Core.Diagnostics;
 using PcTvConsoleBridge.Core.Settings;
+using PcTvConsoleBridge.Core.Tv;
 using PcTvConsoleBridge.Platform.Screens;
 
 namespace PcTvConsoleBridge.App;
@@ -33,6 +34,33 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
 
     private static bool WantsDisplayChange(TvSettings tv) => tv.TvMainDisplay || tv.DeskScreensOff;
 
+    /// <summary><see cref="Apply"/> will make the TV the main display (TV as main display, or desk screens off).</summary>
+    public bool WillMakeTvMain => !preview && WantsDisplayChange(Settings.Tv);
+
+    private DateTime? _tvMainSince;
+    private TvMainPeriod? _lastTvMain;
+
+    /// <summary>When the TV was last the main display, until the layout came back (programs that started meanwhile may
+    /// keep the TV's scaling, <see cref="TvMainScale"/>). Given out once; null when the TV wasn't made main.</summary>
+    public TvMainPeriod? TakeTvMainPeriod()
+    {
+        TvMainPeriod? period = _lastTvMain;
+        _lastTvMain = null;
+        return period;
+    }
+
+    private void TvMainStarted() => _tvMainSince ??= DateTime.Now;
+
+    private void TvMainEnded()
+    {
+        if (_tvMainSince is DateTime since)
+        {
+            // Several "TV as main display" games in one TV mode: one period from the first, asked about at TV mode off.
+            _lastTvMain = new TvMainPeriod(_lastTvMain is { } earlier && earlier.From < since ? earlier.From : since, DateTime.Now);
+            _tvMainSince = null;
+        }
+    }
+
     /// <summary>TV mode just turned on (and Windows sees the TV). Returns what changed, so the caller can wait for
     /// Windows to finish rearranging the screens (<see cref="Core.Geometry.ScreenSettle"/>) before placing anything on
     /// the TV.</summary>
@@ -53,6 +81,7 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
             if (problem is null)
             {
                 changed = DisplayChange.TvIsMain;
+                TvMainStarted();
                 _log.Write(tv.DeskScreensOff ? "TV mode: desk screens turned off, the TV is the main display" : "TV mode: the TV is the main display");
             }
             else
@@ -100,6 +129,7 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
             return false;
         }
         TvMainForGame = true;
+        TvMainStarted();
         _log.Write($"{exe} started: the TV is the main display while it runs");
         return true;
     }
@@ -114,6 +144,7 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
         }
         TvMainForGame = false;
         bool restored = DisplayTopology.RestoreSaved();
+        TvMainEnded();
         _log.Write(restored ? "the game ended: your main display is back" : "the game ended, but your main display couldn't be put back");
         MarkDisplaysChanged(!restored);   // refused (e.g. Windows shutting down): put back at the next start
         DeskMainBeforeTvMain = null;
@@ -124,6 +155,7 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
     /// screens changed (windows should wait a moment before moving).</summary>
     public bool Restore(string why)
     {
+        TvMainEnded();   // also when the layout can't come back: whatever starts from here on, the user sees it
         AppState state = _stateStore.Load().Value;
         if (state.HdrTurnedOn)
         {

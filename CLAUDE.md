@@ -358,6 +358,13 @@ menus follow the configured monitor; close to tray = close FS + `Playnite.Deskto
   also lists monitors it drove before; after the TV was disconnected the TV came first under the output now driving
   a desk screen, so that desk screen was "the TV". `ScreenReader` names screens from `DisplayTopology.MonitorBySource`
   (QueryDisplayConfig source GDI name → target), falling back to the *active* monitor only.
+- **Programs started while the TV is the main display keep its 300 % scaling** (2026-12-08): Playnite starts Steam to
+  launch a Steam game; Steam then stays 3× at the desk (minimum window 3030×1800, FancyZones can't snap it) until it
+  restarts. Prevention (`BridgeController.TvScale.cs`, `Core/Tv/SteamFirst`, tested): when TV mode is about to make
+  the TV main and Steam isn't running, `steam.exe -silent` starts first and the TV becomes main once steamwebhelper.exe
+  has run 3 s (max 20 s; `_screensReady` covers the wait). Fallback: `DisplayOptionsService` records the TV-main period
+  (`TakeTvMainPeriod`), `TvMainScale.StartedDuring` checks steam.exe's start time, and at TV mode off the app asks to
+  restart Steam (`SteamClient`: `-shutdown`, wait, `-silent`).
 - WPF ignores `Window.Opacity` unless the window was created with AllowsTransparency: the TV loading screen fades
   with `SetLayeredWindowAttributes` (`WindowPlacement.SetAlpha`, fallback: content opacity). It waits 0.7 s after the
   console home's window appears (WPF apps show a white frame first), then fades 0.45 s.

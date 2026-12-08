@@ -61,6 +61,16 @@ internal sealed partial class BridgeController : IDisposable
     /// the screens to settle before it starts.</summary>
     private void ApplyDisplayOptions()
     {
+        if (SteamToStartFirst() is string steamExe)
+        {
+            _screensReady = StartSteamThenApplyAsync(steamExe);   // the console home waits for this too
+            return;
+        }
+        ApplyDisplayOptionsNow();
+    }
+
+    private void ApplyDisplayOptionsNow()
+    {
         DisplayChange change = _display.Apply();
         if (change != DisplayChange.None)
         {
@@ -384,6 +394,7 @@ internal sealed partial class BridgeController : IDisposable
             {
                 FinishTvModeOff(reason);
             }
+            CheckTvScaleLeftovers();
         }
         Changed?.Invoke(this, EventArgs.Empty);
     }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.10 — 2026-12-08
+
+### Fixed
+- With "TV as main display" on, a Steam game started from the console home also started Steam while the TV was the
+  main display, and Steam kept the TV's scaling at the desk afterwards: three times too big, too large to snap into
+  a window zone, until it was restarted. Steam is now started in the tray before the TV becomes the main display.
+  If Steam still started at the TV's scaling (for example after updating itself), PlayBridge offers to restart it
+  when TV mode turns off.
+
 ## 1.0.9 — 2026-12-06
 
 ### Fixed
