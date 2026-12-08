@@ -24,7 +24,7 @@ internal sealed partial class AppearancePage : UserControl
         _a = current;
         _save = save;
         _testNotification = testNotification;
-        PreviewHeader.Text = Text.Spaced("Preview");
+        PreviewHeader.ShowSpaced("Preview");
         TestButton.Content = new TextBlock { Text = "Show a real notification", Style = (Style)FindResource("Body") };
         TestButton.Click += (_, _) => _testNotification(_a);
         Build();
@@ -60,7 +60,7 @@ internal sealed partial class AppearancePage : UserControl
             {
                 Text = $"Problems are always {ThemePalette.WarningColor.ToLowerInvariant()}, so they stand out.",
                 Style = (Style)FindResource("Muted"),
-                FontSize = 11,
+                FontSize = 12,
                 Margin = new Thickness(0, 2, 0, 0),
             });
         }
@@ -77,14 +77,14 @@ internal sealed partial class AppearancePage : UserControl
                 FontSize = 13 * NotificationSizes.Scale(size), Height = 36, VerticalAlignment = VerticalAlignment.Bottom,
             });
             content.Children.Add(new TextBlock { Text = label, Style = (Style)FindResource("Body"), Margin = new Thickness(0, 2, 0, 0) });
-            content.Children.Add(new TextBlock { Text = hint, Style = (Style)FindResource("Muted"), FontSize = 11, Margin = new Thickness(0, 2, 0, 0) });
+            content.Children.Add(new TextBlock { Text = hint, Style = (Style)FindResource("Muted"), FontSize = 12, Margin = new Thickness(0, 2, 0, 0) });
             sizes.Children.Add(Card(content, selected, () => Change(_a with { NotificationSize = size }), $"{label}{(selected ? ", selected" : "")}"));
         }
         Options.Children.Add(sizes);
         Options.Children.Add(new TextBlock
         {
             Text = "\u201cShow a real notification\u201d shows one with these choices.",
-            Style = (Style)FindResource("Muted"), FontSize = 11, Margin = new Thickness(0, 2, 0, 0),
+            Style = (Style)FindResource("Muted"), FontSize = 12, Margin = new Thickness(0, 2, 0, 0),
         });
 
         Section("Notification position");
@@ -97,7 +97,7 @@ internal sealed partial class AppearancePage : UserControl
         screenPick.Children.Add(new TextBlock
         {
             Text = Tr("Click a spot on the screen. Notifications about the TV itself also show on the TV."),
-            Style = (Style)FindResource("Muted"), FontSize = 11, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap,
+            Style = (Style)FindResource("Muted"), FontSize = 12, Margin = new Thickness(0, 8, 0, 0), TextWrapping = TextWrapping.Wrap,
         });
         where.Children.Add(screenPick);
         Options.Children.Add(where);
@@ -144,14 +144,14 @@ internal sealed partial class AppearancePage : UserControl
     }
 
     private void Section(string title) =>
-        Options.Children.Add(new TextBlock { Text = Text.Spaced(Tr(title)), Style = (Style)FindResource("Heading"), Margin = new Thickness(0, 18, 0, 10) });
+        Options.Children.Add(new TextBlock { Style = (Style)FindResource("Heading"), Margin = new Thickness(0, 18, 0, 10) }.ShowSpaced(Tr(title)));
 
     private Button ModeCard(ColorMode mode, string title, string text)
     {
         bool selected = _a.Mode == mode;
         var content = new StackPanel { Width = 170 };
         content.Children.Add(new TextBlock { Text = Tr(title), Style = (Style)FindResource("Body"), FontWeight = FontWeights.SemiBold });
-        content.Children.Add(new TextBlock { Text = text, Style = (Style)FindResource("Muted"), FontSize = 11, Margin = new Thickness(0, 4, 0, 0) });
+        content.Children.Add(new TextBlock { Text = text, Style = (Style)FindResource("Muted"), FontSize = 12, Margin = new Thickness(0, 4, 0, 0) });
         return Card(content, selected, () => Change(_a with { Mode = mode }), $"{title}{(selected ? ", selected" : "")}");
     }
 
@@ -172,13 +172,13 @@ internal sealed partial class AppearancePage : UserControl
                 Child = dot,
                 HorizontalAlignment = HorizontalAlignment.Center,
             };
-            var stack = new StackPanel { Width = 46 };
+            var stack = new StackPanel { Width = 58 };   // "Lavender" at 12 px
             stack.Children.Add(ring);
             stack.Children.Add(new TextBlock
             {
                 Text = c.Name,
                 Style = (Style)FindResource("Muted"),
-                FontSize = 10,
+                FontSize = 12,
                 TextAlignment = TextAlignment.Center,
                 Margin = new Thickness(0, 4, 0, 0),
                 Foreground = selected ? (Brush)FindResource("TextBrush") : (Brush)FindResource("MutedTextBrush"),
@@ -268,7 +268,7 @@ internal sealed partial class AppearancePage : UserControl
             pair.Children.Add(IconImage(name, true, on, 28));
             var stack = new StackPanel { Width = 88 };
             stack.Children.Add(pair);
-            stack.Children.Add(new TextBlock { Text = name, Style = (Style)FindResource("Muted"), FontSize = 11, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 6, 0, 0) });
+            stack.Children.Add(new TextBlock { Text = name, Style = (Style)FindResource("Muted"), FontSize = 12, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 6, 0, 0) });
             Button b = Card(stack, selected, () => Change(_a with { TrayIcon = name }), $"{name}: {description}{(selected ? ", selected" : "")}");
             b.ToolTip = description;
             panel.Children.Add(b);

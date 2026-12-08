@@ -60,12 +60,12 @@ internal sealed class LoadingScreensPage(SettingsDraft draft) : SettingsPageBase
         };
         var previewText = new TextBlock
         {
-            Style = (System.Windows.Style)FindResource("Muted"), FontSize = 11, HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
+            Style = (System.Windows.Style)FindResource("Muted"), FontSize = 12, HorizontalAlignment = System.Windows.HorizontalAlignment.Center,
         };
         void Refresh()
         {
             (string t, string x) = LoadingScreenText.For(S.Launcher, starting, ConsoleHomeNames.Of(S.Launcher) ?? "your console home");
-            previewTitle.Text = Text.Spaced(t);
+            previewTitle.ShowSpaced(t);
             previewText.Text = x;
         }
         Refresh();

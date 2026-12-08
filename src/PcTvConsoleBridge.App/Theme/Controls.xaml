@@ -35,6 +35,18 @@
         <Setter Property="FontSize" Value="12" />
     </Style>
 
+    <!-- Focus ring: where the keyboard or controller is. Drawn over the control (no layout change), in the brightest
+         text colour (16:1 on the background) so it reads from the couch; hover only tints, so the two never look alike.
+         Shown on IsKeyboardFocused, not as a FocusVisualStyle: WPF shows those only after keyboard input, and the
+         controller moves focus in code. -->
+    <Style x:Key="FocusRing" TargetType="Border">
+        <Setter Property="BorderBrush" Value="{StaticResource TextBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="IsHitTestVisible" Value="False" />
+        <Setter Property="Visibility" Value="Hidden" />
+    </Style>
+
     <!-- A menu row: plain text, light highlight on hover. -->
     <Style x:Key="MenuRow" TargetType="Button">
         <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
@@ -46,15 +58,19 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bg" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Stretch" />
-                    </Border>
+                    <Grid>
+                        <Border x:Name="Bg" Background="Transparent" CornerRadius="6" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Stretch" />
+                        </Border>
+                        <Border x:Name="Ring" Style="{StaticResource FocusRing}" />
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bg" Property="Background" Value="{StaticResource TrackBrush}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Bg" Property="Background" Value="{StaticResource TrackBrush}" />
+                            <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4" />
@@ -84,13 +100,16 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
-                    <Border x:Name="Frame" Background="#0DF2F2F7" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1"
-                            CornerRadius="6" Padding="10,6">
-                        <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" />
-                    </Border>
+                    <Grid>
+                        <Border x:Name="Frame" Background="#0DF2F2F7" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1"
+                                CornerRadius="6" Padding="10,6">
+                            <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="Center" />
+                        </Border>
+                        <Border x:Name="Ring" Style="{StaticResource FocusRing}" />
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.45" />
@@ -106,16 +125,20 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bg" Background="Transparent" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1"
-                            CornerRadius="6" Padding="12,6">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                    </Border>
+                    <Grid>
+                        <Border x:Name="Bg" Background="Transparent" BorderBrush="{StaticResource CardBorderBrush}" BorderThickness="1"
+                                CornerRadius="6" Padding="12,6">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <Border x:Name="Ring" Style="{StaticResource FocusRing}" />
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
-                            <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                            <Setter TargetName="Bg" Property="Background" Value="{StaticResource TrackBrush}" />
+                            <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter Property="Opacity" Value="0.4" />
@@ -220,23 +243,27 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ComboBoxItem">
-                    <Border x:Name="Bg" Background="Transparent" CornerRadius="4" Padding="12,8" Margin="4,1">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-                            <ContentPresenter />
-                            <TextBlock x:Name="Check" Grid.Column="1" Text="&#x2713;" Visibility="Hidden" Margin="16,0,0,0"
-                                       Foreground="{DynamicResource AccentBrush}" />
-                        </Grid>
-                    </Border>
+                    <Grid Margin="4,1">
+                        <Border x:Name="Bg" Background="Transparent" CornerRadius="4" Padding="12,8">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ContentPresenter />
+                                <TextBlock x:Name="Check" Grid.Column="1" Text="&#x2713;" Visibility="Hidden" Margin="16,0,0,0"
+                                           Foreground="{DynamicResource AccentBrush}" />
+                            </Grid>
+                        </Border>
+                        <Border x:Name="Ring" Style="{StaticResource FocusRing}" CornerRadius="4" />
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsHighlighted" Value="True">
                             <Setter TargetName="Bg" Property="Background" Value="#1FF2F2F7" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Bg" Property="Background" Value="#1FF2F2F7" />
+                            <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="IsSelected" Value="True">
                             <Setter TargetName="Check" Property="Visibility" Value="Visible" />
@@ -265,6 +292,7 @@
                 <ControlTemplate TargetType="ComboBox">
                     <Grid>
                         <Border x:Name="Frame" Background="#0DF2F2F7" BorderBrush="#33F2F2F7" BorderThickness="1" CornerRadius="6" />
+                        <Border x:Name="Ring" Style="{StaticResource FocusRing}" />
                         <ContentPresenter IsHitTestVisible="False" Content="{TemplateBinding SelectionBoxItem}"
                                           Margin="12,7,38,7" VerticalAlignment="Center" HorizontalAlignment="Left" />
                         <Path x:Name="Chevron" Data="M0,0 L5,5 L10,0" Stroke="{StaticResource MutedTextBrush}" StrokeThickness="1.6"
@@ -287,8 +315,8 @@
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
                         </Trigger>
-                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                            <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Ring" Property="Visibility" Value="Visible" />
                         </Trigger>
                         <Trigger Property="IsDropDownOpen" Value="True">
                             <Setter TargetName="Frame" Property="BorderBrush" Value="{DynamicResource AccentBrush}" />

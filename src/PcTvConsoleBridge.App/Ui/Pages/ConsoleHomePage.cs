@@ -124,7 +124,7 @@ internal sealed class ConsoleHomePage(SettingsDraft draft) : SettingsPageBase(dr
             "Optional. Part of its full-screen window's title. Empty = its biggest window."));
         options.Children.Add(Kit.Switch("Close it when the TV leaves the PC", "Off = it keeps running in the background.", c.CloseWhenTvLeaves,
             v => Set(x => x with { Launcher = x.Launcher with { Custom = x.Launcher.Custom with { CloseWhenTvLeaves = v } } })));
-        options.Children.Add(Kit.Muted("It is moved to the TV when it opens on another screen, and its dialogs follow it.", 11,
+        options.Children.Add(Kit.Muted("It is moved to the TV when it opens on another screen, and its dialogs follow it.", 12,
             new System.Windows.Thickness(0, 10, 0, 0)));
         Root.Children.Add(Kit.Card(CustomHomeRules.DisplayName(c) is var n && n != "your launcher" ? n : "Other launcher", null, options));
     }

@@ -202,7 +202,7 @@ internal sealed class ActionsPage : UserControl
     private TextBlock Muted(string untranslated, double left, double top, double bottom) => MutedText(Tr(untranslated), left, top, bottom);
 
     private TextBlock MutedText(string text, double left, double top, double bottom) =>
-        new() { Text = text, Style = Res<Style>("Muted"), FontSize = 11, Margin = new Thickness(left, top, 0, bottom) };
+        new() { Text = text, Style = Res<Style>("Muted"), FontSize = 12, Margin = new Thickness(left, top, 0, bottom) };
 
     private T Res<T>(string key) => (T)FindResource(key);
 

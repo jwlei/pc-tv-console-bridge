@@ -22,7 +22,7 @@ internal sealed partial class TrayMenuWindow : Window
     public TrayMenuWindow(string status, IReadOnlyList<MenuEntry> entries, string? lastDecision = null)
     {
         InitializeComponent();
-        Header.Text = Text.Spaced("PlayBridge");
+        Header.ShowSpaced("PlayBridge");
         Status.Text = status;
         if (lastDecision is not null)
         {
@@ -60,7 +60,7 @@ internal sealed partial class TrayMenuWindow : Window
         left.Children.Add(label);
         if (e.Hint is not null)
         {
-            left.Children.Add(new TextBlock { Text = e.Hint, Style = (Style)FindResource("Muted"), FontSize = 11, Margin = new Thickness(0, 2, 0, 0) });
+            left.Children.Add(new TextBlock { Text = e.Hint, Style = (Style)FindResource("Muted"), FontSize = 12, Margin = new Thickness(0, 2, 0, 0) });
         }
         grid.Children.Add(left);
         if (e.IsOn is bool on)

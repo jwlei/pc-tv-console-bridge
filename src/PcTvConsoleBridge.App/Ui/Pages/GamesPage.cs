@@ -40,7 +40,7 @@ internal sealed class GamesPage(SettingsDraft draft) : SettingsPageBase(draft)
                 folders.Children.Add(Kit.Muted(_found.Count == 0 ? "None found." : $"Found {_found.Count}:"));
                 foreach (string f in _found)
                 {
-                    folders.Children.Add(Kit.Muted("   " + f, 11, new Thickness(0, 1, 0, 0)));
+                    folders.Children.Add(Kit.Muted("   " + f, 12, new Thickness(0, 1, 0, 0)));
                 }
             }
         }
@@ -75,7 +75,7 @@ internal sealed class GamesPage(SettingsDraft draft) : SettingsPageBase(draft)
         }
 
         var input = Kit.Field("", _ => { }, "Add a program", double.NaN);
-        var error = Kit.Muted("", 11);
+        var error = Kit.Muted("", 12);
         void Add(string? name)
         {
             name = name?.Trim();
@@ -113,7 +113,7 @@ internal sealed class GamesPage(SettingsDraft draft) : SettingsPageBase(draft)
         panel.Children.Add(error);
 
         var legend = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-        legend.Children.Add(Kit.Muted("Game: goes to the TV in TV mode (as games in the folders above).", 11, new Thickness(0, 2, 0, 0)));
+        legend.Children.Add(Kit.Muted("Game: goes to the TV in TV mode (as games in the folders above).", 12, new Thickness(0, 2, 0, 0)));
         legend.Children.Add(Kit.Muted("Game launcher: a game's own launcher that opens first and comes back when the game quits. It stays " +
                                       "on the TV and is closed after the game, so the console home comes back.", 11, new Thickness(0, 2, 0, 0)));
         legend.Children.Add(Kit.Muted("Desk program: never moved to the TV and never counted as a game (tools, crash reporters, games " +
@@ -131,7 +131,7 @@ internal sealed class GamesPage(SettingsDraft draft) : SettingsPageBase(draft)
         string[] heads = ["Program", "Type", "Sound stays put", "Keep its resolution", "TV main screen", ""];
         for (int i = 0; i < 5; i++)
         {
-            TextBlock t = Kit.Muted(heads[i], 11, new Thickness(0));
+            TextBlock t = Kit.Muted(heads[i], 12, new Thickness(0));
             Grid.SetColumn(t, i);
             row.Children.Add(t);
         }

@@ -21,6 +21,9 @@
     <SolidColorBrush x:Key="TextBrush" Color="{StaticResource TextColor}" />
     <SolidColorBrush x:Key="MutedTextBrush" Color="{StaticResource MutedTextColor}" />
     <SolidColorBrush x:Key="SweepBaseBrush" Color="{StaticResource SweepBaseColor}" />
+    <!-- Quiet hints (the loading screen's way out): solid #8A8A9C, 5.8:1, instead of a muted colour at 60 % opacity
+         (blurred edges on a TV). -->
+    <SolidColorBrush x:Key="HintTextBrush" Color="#8A8A9C" />
     <SolidColorBrush x:Key="TrackBrush" Color="{StaticResource TrackColor}" />
     <SolidColorBrush x:Key="GlowBrush" Color="{StaticResource GlowColor}" />
     <!-- Card and field edges: #F2F2F7 at 14 %, cards with a faint 2.5 % fill, so groups stand apart. -->

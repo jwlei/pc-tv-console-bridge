@@ -105,7 +105,7 @@ internal static class UiSnapshots
         menu.Close();
 
         var splash = new TvSplashWindow();
-        splash.TitleText.Text = Text.Spaced("Let's play");
+        splash.TitleText.ShowSpaced("Let's play");
         splash.StatusText.Text = string.Join(' ', "STARTING PLAYNITE".AsEnumerable());
         splash.EtaText.Text = "About 4 s left";
         splash.Bar.Width = 290;

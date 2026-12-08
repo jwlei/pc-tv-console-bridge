@@ -67,7 +67,7 @@ internal sealed class SetupWindow : Window
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
 
         var header = new Grid { Margin = new Thickness(24, 18, 24, 6), Background = System.Windows.Media.Brushes.Transparent };
-        header.Children.Add(new TextBlock { Text = Text.Spaced("Set up"), Style = (Style)FindResource("Heading"), FontSize = 14, VerticalAlignment = VerticalAlignment.Center });
+        header.Children.Add(new TextBlock { Style = (Style)FindResource("Heading"), FontSize = 14, VerticalAlignment = VerticalAlignment.Center }.ShowSpaced("Set up"));
         _stepTitle.Style = (Style)FindResource("Muted");
         _stepTitle.HorizontalAlignment = HorizontalAlignment.Right;
         _stepTitle.VerticalAlignment = VerticalAlignment.Center;
@@ -243,7 +243,7 @@ internal sealed class SetupWindow : Window
                     _draft.Update(s => s with { General = s.General with { StartWithWindows = v } });
                     Show(_index);
                 }),
-            _kit.Muted("What the Xbox button and TV switches do is set in Settings → Behaviour; the defaults suit most people.", 11, new Thickness(0, 10, 0, 0))));
+            _kit.Muted("What the Xbox button and TV switches do is set in Settings → Behaviour; the defaults suit most people.", 12, new Thickness(0, 10, 0, 0))));
         if (_skipped.Count > 0)
         {
             string names = string.Join(", ", _skipped.Order().Select(i => _steps[i].Title));

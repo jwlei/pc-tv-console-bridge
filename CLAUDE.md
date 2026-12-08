@@ -118,7 +118,11 @@ Phases, each ends with a test on the owner's TV:
 UI style (owner's requirement): settings, wizard, tray menu and notifications look like the loading splash — bg
 `#0A0A0F`, text `#F2F2F7`, muted `#9A9AAE`, sweep greys `#A3A3B8`/`#D9D9E6`, tracks `#F2F2F7` @ 8 %, Space Grotesk 600
 upper-case wide-spaced headings, Inter body (fonts bundled, never downloaded), thin 3 px glowing bars, borderless dark
-frame with own title bar. Notifications: custom toasts bottom-right of the desk main screen; on the TV only for TV
+frame with own title bar. Focus (2026-12-08 UI review): `FocusRing` (Controls.xaml) = 2 px `TextBrush` border drawn over
+each control on `IsKeyboardFocused` (not a FocusVisualStyle: WPF shows those only after keyboard input, the controller
+moves focus in code); hover only tints. Text floor 12 px at the desk; the TV loading screen uses 24–30 px on its
+1920×1080 canvas, hint in solid `HintTextBrush`. Spaced headings via `TextBlock.ShowSpaced(s)` (sets the automation
+name to the plain words). Notifications: custom toasts bottom-right of the desk main screen; on the TV only for TV
 session events. WPF everywhere (no WebView2).
 **Appearance** (added 2026-12-02, owner's request): `AppearanceSettings` — color mode `OneColor` (one accent) or
 `PerAction` (on / off / info colors; problems always Amber); 10 muted palette colors (`ThemePalette`, tests enforce

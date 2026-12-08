@@ -154,6 +154,17 @@ internal static unsafe partial class WindowPlacement
 
 internal static class Text
 {
-    /// <summary>"Hello" → "H E L L O" with thin spaces: the loading screen's wide letter spacing (WPF has none).</summary>
+    /// <summary>Shows <paramref name="s"/> as a spaced heading, and gives screen readers the plain words (they would
+    /// read the spaced text letter by letter).</summary>
+    public static System.Windows.Controls.TextBlock ShowSpaced(this System.Windows.Controls.TextBlock block, string s)
+    {
+        ArgumentNullException.ThrowIfNull(block);
+        block.Text = Spaced(s);
+        System.Windows.Automation.AutomationProperties.SetName(block, s);
+        return block;
+    }
+
+    /// <summary>"Hello" → "H E L L O" with thin spaces: the loading screen's wide letter spacing (WPF has none).
+    /// For a TextBlock use <see cref="ShowSpaced"/>, which also keeps it readable for screen readers.</summary>
     public static string Spaced(string s) => string.Join(' ', s.ToUpperInvariant().AsEnumerable());
 }

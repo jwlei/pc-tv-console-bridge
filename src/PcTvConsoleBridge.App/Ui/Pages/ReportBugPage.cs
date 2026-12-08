@@ -20,7 +20,7 @@ internal sealed class ReportBugPage(SettingsDraft draft, AppPaths paths, Support
 
     protected override void Build()
     {
-        var message = Kit.Muted(_supportMessage, 11, new Thickness(0, 6, 0, 0));
+        var message = Kit.Muted(_supportMessage, 12, new Thickness(0, 6, 0, 0));
         void Show(string text)
         {
             _supportMessage = text;
@@ -68,7 +68,7 @@ internal sealed class ReportBugPage(SettingsDraft draft, AppPaths paths, Support
             Style = (Style)FindResource("Field"),
             IsReadOnly = true,
             FontFamily = new System.Windows.Media.FontFamily("Consolas"),
-            FontSize = 11,
+            FontSize = 12,
             MaxHeight = 320,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,

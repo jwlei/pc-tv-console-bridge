@@ -140,7 +140,7 @@ internal sealed class TvPage(SettingsDraft draft) : SettingsPageBase(draft)
             bool lg = tv.Detection == TvDetection.LgWebOs;
             var inputRow = new StackPanel();
             inputRow.Children.Add(Kit.Field(tv.PcInputId, v => Type(x => x with { Tv = x.Tv with { PcInputId = v } }), "PC input", 260));
-            var status = Kit.Muted(lg && tv.LgClientKey.Length == 0 ? "Not paired yet." : "", 11);
+            var status = Kit.Muted(lg && tv.LgClientKey.Length == 0 ? "Not paired yet." : "", 12);
             var read = Kit.SmallButton(lg ? "Pair and use the input showing now" : "Use the input showing now", async () =>
             {
                 status.Text = lg ? "Allow the app on the TV…" : "Asking the TV…";

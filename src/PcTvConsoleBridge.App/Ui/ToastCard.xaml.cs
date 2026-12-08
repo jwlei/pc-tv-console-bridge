@@ -12,7 +12,7 @@ internal sealed partial class ToastCard : UserControl
     /// <summary>Shows a message in a color: the frame and glow around the card, the dot and the time bar.</summary>
     public void Set(string title, string body, Color color)
     {
-        TitleText.Text = Text.Spaced(title);
+        TitleText.ShowSpaced(title);
         BodyText.Text = body;
         // Screen readers read the notification out when it appears.
         System.Windows.Automation.AutomationProperties.SetName(this, $"{title}. {body}");

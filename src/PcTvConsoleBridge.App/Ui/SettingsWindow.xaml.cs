@@ -44,7 +44,7 @@ internal sealed partial class SettingsWindow : Window
             _saveTimer.Stop();
             _saveTimer.Start();
         };
-        Header.Text = Text.Spaced("Settings");
+        Header.ShowSpaced("Settings");
         CloseButton.Click += (_, _) => Close();
         MinButton.Click += (_, _) => WindowState = WindowState.Minimized;
         MaxButton.Click += (_, _) => ToggleMaximize();

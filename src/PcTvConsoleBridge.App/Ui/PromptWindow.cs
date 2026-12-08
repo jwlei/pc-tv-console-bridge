@@ -31,7 +31,7 @@ internal sealed class PromptWindow : Window
         Width = BaseWidth;
 
         var stack = new StackPanel { Margin = new Thickness(20, 16, 20, 16) };
-        stack.Children.Add(new TextBlock { Text = Text.Spaced(title), Style = (Style)FindResource("Heading"), TextWrapping = TextWrapping.Wrap });
+        stack.Children.Add(new TextBlock { Style = (Style)FindResource("Heading"), TextWrapping = TextWrapping.Wrap }.ShowSpaced(title));
         stack.Children.Add(new TextBlock { Text = body, Style = (Style)FindResource("Muted"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 12) });
         var buttons = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
         foreach ((string text, Action pick) in answers)

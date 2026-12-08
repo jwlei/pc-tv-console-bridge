@@ -93,13 +93,13 @@ internal sealed class BehaviourPage(SettingsDraft draft, Action? forgetAnswers =
             }
             else
             {
-                inputs.Children.Add(Kit.Muted("Not set yet: press Find while the TV is on.", 11));
+                inputs.Children.Add(Kit.Muted("Not set yet: press Find while the TV is on.", 12));
             }
             wake.Children.Add(Kit.Row("Input to switch to", inputs, "The TV's inputs as Android names them (HWnn). Find picks the PC's when it knows it."));
         }
         if (tv.Detection != TvDetection.Cec)
         {
-            var result = Kit.Muted(_findResult, 11);
+            var result = Kit.Muted(_findResult, 12);
             var find = Kit.SmallButton("Find", async () =>
             {
                 result.Text = "Asking the TV…";
@@ -156,7 +156,7 @@ internal sealed class BehaviourPage(SettingsDraft draft, Action? forgetAnswers =
                 forgetAnswers();
                 int at = full.Children.IndexOf(forget);
                 full.Children.RemoveAt(at);
-                full.Children.Insert(at, Kit.Muted("Done: those games will be asked about again.", 11, new Thickness(0, 8, 0, 0)));
+                full.Children.Insert(at, Kit.Muted("Done: those games will be asked about again.", 12, new Thickness(0, 8, 0, 0)));
             });
             forget.Margin = new Thickness(0, 8, 0, 0);
             forget.HorizontalAlignment = HorizontalAlignment.Left;

@@ -37,7 +37,7 @@ internal sealed partial class TvSplashWindow : Window, IDisplayOnlyWindow
     /// <summary>After the console home's window appears: time for it to draw its first real picture (WPF apps such as
     /// Playnite show a blank white frame first), then the fade.</summary>
     private static readonly TimeSpan Settle = TimeSpan.FromMilliseconds(700), FadeTime = TimeSpan.FromMilliseconds(450);
-    private const double BarFull = 420;
+    private const double BarFull = 640;   // ProgressPart's width in the XAML
 
     /// <summary>The sweep: one slow white pass every 5.5 s, 3.6 s across, right to left (as in the design).</summary>
     private static readonly TimeSpan SweepPeriod = TimeSpan.FromSeconds(5.5), SweepTravel = TimeSpan.FromSeconds(3.6);
@@ -90,7 +90,7 @@ internal sealed partial class TvSplashWindow : Window, IDisplayOnlyWindow
     public bool ShowOn(ScreenRect tv, string title, string sub, bool progress, TimeSpan? expected = null)
     {
         StopFade();
-        TitleText.Text = Text.Spaced(title);
+        TitleText.ShowSpaced(title);
         StatusText.Text = Thin(sub);
         SubText.Text = sub;
         ProgressPart.Visibility = progress ? Visibility.Visible : Visibility.Collapsed;

@@ -149,7 +149,7 @@ internal sealed partial class SettingsWindow
         }
         if (hits.Count == 0)
         {
-            list.Children.Add(kit.Muted("Try another word, or fewer letters.", 11));
+            list.Children.Add(kit.Muted("Try another word, or fewer letters.", 12));
         }
         ProblemHost.Content = null;
         PageHost.Content = list;

@@ -60,8 +60,8 @@ internal sealed class LearnInputWindow : Window
     private void Header(string step)
     {
         _body.Children.Clear();
-        _body.Children.Add(new TextBlock { Text = Text.Spaced("Learn PC input"), Style = (Style)FindResource("Heading"), FontSize = 13 });
-        _body.Children.Add(_kit.Muted(step, 11, new Thickness(0, 4, 0, 12)));
+        _body.Children.Add(new TextBlock { Style = (Style)FindResource("Heading"), FontSize = 13 }.ShowSpaced("Learn PC input"));
+        _body.Children.Add(_kit.Muted(step, 12, new Thickness(0, 4, 0, 12)));
     }
 
     private void Buttons(params Button[] buttons)

@@ -31,7 +31,7 @@ internal sealed class UiKit(FrameworkElement owner)
         body.Children.Add(new TextBlock { Text = Tr(title), Style = Res<Style>("Body"), FontWeight = FontWeights.SemiBold, FontSize = 14 });
         if (description is not null)
         {
-            body.Children.Add(Muted(description, 11, new Thickness(0, 4, 0, 8)));
+            body.Children.Add(Muted(description, 12, new Thickness(0, 4, 0, 8)));
         }
         foreach (UIElement c in children)
         {
@@ -57,7 +57,7 @@ internal sealed class UiKit(FrameworkElement owner)
         BorderBrush = Brush("TrackBrush"),
         Margin = new Thickness(0, first ? 6 : 14, 0, 0),
         Padding = new Thickness(0, first ? 0 : 10, 0, 0),
-        Child = new TextBlock { Text = Text.Spaced(Tr(label)), Style = Res<Style>("Heading"), FontSize = 10 },
+        Child = new TextBlock { Style = Res<Style>("Heading"), FontSize = 12 }.ShowSpaced(Tr(label)),
     };
 
     /// <summary>A label on the left, anything on the right.</summary>
@@ -125,7 +125,7 @@ internal sealed class UiKit(FrameworkElement owner)
         left.Children.Add(new TextBlock { Text = Tr(label), Style = Res<Style>("Body"), TextWrapping = TextWrapping.Wrap });
         if (hint is not null)
         {
-            left.Children.Add(Muted(hint, 11, new Thickness(0, 2, 0, 0)));
+            left.Children.Add(Muted(hint, 12, new Thickness(0, 2, 0, 0)));
         }
         grid.Children.Add(left);
         UIElement toggle = SwitchGraphic(on);
@@ -291,7 +291,7 @@ internal sealed class UiKit(FrameworkElement owner)
         }
         var input = new TextBox { Style = Res<Style>("Field") };
         System.Windows.Automation.AutomationProperties.SetName(input, addHint);
-        var error = Muted("", 11);
+        var error = Muted("", 12);
         void Add(string? text)
         {
             text = text?.Trim();

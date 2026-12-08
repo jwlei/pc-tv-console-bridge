@@ -13,7 +13,7 @@
             <TextBlock x:Name="PreviewHeader" Style="{StaticResource Heading}" Margin="0,8,0,10" />
             <StackPanel x:Name="Preview" />
             <Button x:Name="TestButton" Style="{StaticResource MenuRow}" Margin="0,8,0,0" HorizontalAlignment="Left" />
-            <TextBlock Style="{StaticResource Muted}" Margin="0,14,0,0" FontSize="11"
+            <TextBlock Style="{StaticResource Muted}" Margin="0,14,0,0" FontSize="12"
                        Text="Changes are saved straight away." />
         </StackPanel>
     </Grid>
