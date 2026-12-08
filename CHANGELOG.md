@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.11 — 2026-12-08
+
+### Changed
+- The control the controller or keyboard is on now has a bright frame (the questions on the TV, the tray menu,
+  Settings, the setup). Before it only had a faint tint, which looked the same as the mouse hovering and was hard
+  to see from the couch.
+- The TV loading screen's status, time left and messages are about twice as large, and the "B closes this screen"
+  hint is a solid colour instead of see-through, so they can be read from across the room.
+- Settings, the setup and the tray menu: no text smaller than 12 px (hints and group headings were 10–11 px).
+- Screen readers read headings as words ("Behaviour") instead of letter by letter.
+
 ## 1.0.10 — 2026-12-08
 
 ### Fixed
