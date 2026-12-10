@@ -287,6 +287,8 @@ dotnet publish src/PcTvConsoleBridge.App -c Release -r win-arm64 -o publish-arm6
 
 Needs the .NET 10 SDK. See [CONTRIBUTING.md](CONTRIBUTING.md) for how the code is organised.
 
+[How PlayBridge is built and shipped](docs/how-it-is-built.md) explains the design, the checks on every change and the release process.
+
 ## License
 
 [MIT](LICENSE). Bundled fonts: Space Grotesk and Inter, under the SIL Open Font License.
