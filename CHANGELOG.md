@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- Calling the Playnite Overlay over a game no longer acts like a keyboard shortcut (Alt+Tab, a game's menu bar).
+  PlayBridge pressed Alt for a moment to bring the overlay to the front; it now only releases Alt.
+- Playnite's own windows (game splash screen, menus) no longer take the keyboard from a game that is starting or
+  running. That minimised exclusive-fullscreen games and left others black.
+- "TV as main display" now lasts for the whole TV mode. When a game or the TV changed the picture mode, Windows
+  went back to its saved layout: games and Playnite's menus then opened at the desk and were dragged to the TV.
+  PlayBridge notices it within a few seconds and makes the TV the main display again (at most 3 times in 2 minutes).
+- A game that keeps moving its window off the TV is left alone after 3 moves in 30 seconds (with a notification),
+  instead of being moved back every few seconds, which made the screens flicker and could leave the game black.
+- A minimised game on the TV is no longer told it is active when you click at the desk.
+- "Disconnect the TV while TV mode is off": when Windows brought the TV back as the main display, your own layout
+  is put back first so the TV can leave again. The log no longer repeats "couldn't disconnect the TV" every 5 minutes.
+- Sound: a browser opening a tab no longer counts as "started again" (a check and a log line every minute), and
+  sound isn't moved while the screens are still being rearranged at the start of TV mode.
+
 ## 1.0.11 — 2026-12-08
 
 ### Changed

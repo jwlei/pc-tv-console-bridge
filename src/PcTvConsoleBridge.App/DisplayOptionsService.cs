@@ -51,6 +51,24 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
 
     private void TvMainStarted() => _tvMainSince ??= DateTime.Now;
 
+    /// <summary>The app made the TV the main display (for TV mode or for a game) and hasn't put the layout back yet.</summary>
+    public bool TvMainByApp => _tvMainSince is not null;
+
+    /// <summary>Windows went back to its saved layout while the TV should be the main display: the same change again.</summary>
+    public bool ReapplyTvMain()
+    {
+        TvSettings tv = Settings.Tv;
+        if (preview || !TvMainByApp)
+        {
+            return false;
+        }
+        string? problem = TvMainForGame
+            ? DisplayTopology.Apply(tv.ScreenId, makeMain: true, othersOff: false)
+            : DisplayTopology.Apply(tv.ScreenId, makeMain: tv.TvMainDisplay, othersOff: tv.DeskScreensOff);
+        _log.Write(problem is null ? "the TV is the main display again" : "couldn't make the TV the main display again: " + problem);
+        return problem is null;
+    }
+
     private void TvMainEnded()
     {
         if (_tvMainSince is DateTime since)
@@ -180,6 +198,9 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
     /// turning on): then it is simply in the layout again, and this stays true until it is reconnected or restored.</summary>
     public bool TvDisconnected { get; private set; }
 
+    private string? _lastDisconnectProblem;
+    private bool _restoreTriedForMain;
+
     /// <summary>TV mode is off: the TV leaves Windows' layout (no screen to drag windows onto). True when done.</summary>
     public bool DisconnectTv()
     {
@@ -191,12 +212,30 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
         bool wasChanged = _stateStore.Load().Value.DisplaysChanged;
         MarkDisplaysChanged(true);   // first: a crash right after must still bring the TV back at the next start
         string? problem = DisplayTopology.Disconnect(id);
+        if (problem == DisplayTopology.TvIsMainProblem && !_restoreTriedForMain)
+        {
+            // Windows brought the TV back by itself (it turned on) and made it the main display, which is not the
+            // user's saved layout: that one first, then the TV can leave. Tried once, so a user whose own layout has
+            // the TV as main display doesn't get a screen change at every check.
+            _restoreTriedForMain = true;
+            if (DisplayTopology.RestoreSaved())
+            {
+                _log.Write("the TV came back as the main display: your display layout is back first");
+                problem = DisplayTopology.Disconnect(id);
+            }
+        }
         if (problem is not null)
         {
-            _log.Write("couldn't disconnect the TV: " + problem);
+            if (problem != _lastDisconnectProblem)
+            {
+                _lastDisconnectProblem = problem;   // logged when the reason changes, not at every retry
+                _log.Write("couldn't disconnect the TV: " + problem);
+            }
             MarkDisplaysChanged(wasChanged);
             return false;
         }
+        _lastDisconnectProblem = null;
+        _restoreTriedForMain = false;
         TvDisconnected = true;
         _log.Write("TV mode off: the TV is disconnected from Windows until it shows the PC again");
         return true;

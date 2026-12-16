@@ -63,6 +63,7 @@ internal sealed partial class BridgeController
             () => (TvMode && _settings.Games.TvMainExes.Count > 0) || _display.TvMainForGame, WatchTvMainGames);
         StartQuestions();
         StartDisconnectWatch();
+        StartTvMainWatch();
         try
         {
             _events = new WindowEvents();
@@ -313,9 +314,9 @@ internal sealed partial class BridgeController
     /// their game window late, or move it back to where it was last time). Never while the overlay is open.</summary>
     private void PullGamesToTv()
     {
-        if (!TvMode)
+        if (!TvMode || !_screensReady.IsCompleted)
         {
-            return;
+            return;   // while the screens are being rearranged "the TV" isn't where it will be
         }
         (ScreenSnapshot screens, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
         if (layout.Tv is null || OverlayOpen(windows))
@@ -325,7 +326,7 @@ internal sealed partial class BridgeController
         foreach (WindowInfo w in windows)
         {
             bool onTv = layout.IsTv(w.ScreenId);
-            if (_rules.ShouldPullToTv(w, layout, TvMode, false, _movedByHand.Contains(w.Handle)) && MoveWindow(w, Side.Tv, screens, layout))
+            if (_rules.ShouldPullToTv(w, layout, TvMode, false, StaysWhereItIs(w.Handle)) && PutOnTv(w, screens, layout))
             {
                 onTv = true;
                 if (_reported.Add(w.Handle))
@@ -344,6 +345,31 @@ internal sealed partial class BridgeController
             }
         }
         CloseFinishedLaunchers(windows);
+    }
+
+    private readonly PutBackLimit _putBacks = new();
+
+    /// <summary>Moved by hand, or a game that keeps putting its window elsewhere: the app doesn't move it.</summary>
+    private bool StaysWhereItIs(nint hwnd) => _movedByHand.Contains(hwnd) || _putBacks.IsLeftAlone(hwnd);
+
+    /// <summary>A game window to the TV, unless it came off the TV again and again: then it is left alone (moving it
+    /// every few seconds makes the screens flicker and can leave the game black).</summary>
+    private bool PutOnTv(WindowInfo w, ScreenSnapshot screens, ScreenLayout layout)
+    {
+        switch (_putBacks.Next(w.Handle, Now))
+        {
+            case PutBack.Move:
+                return MoveWindow(w, Side.Tv, screens, layout);
+            case PutBack.GiveUpNow:
+                _log.Write($"{w.ExeName} moved its window off the TV {PutBackLimit.MaxMoves} times within " +
+                           $"{PutBackLimit.Window.TotalSeconds:F0} s: left where it puts it");
+                _notify($"{w.ExeName} won't stay on the TV",
+                    "It keeps moving its window back, so PlayBridge leaves it there. Choose the TV in the game's own " +
+                    "display settings, or mark it “TV as main display” in Settings → Games.", NotifyKind.Warning);
+                return false;
+            default:
+                return false;
+        }
     }
 
     /// <summary>Games' own launchers that came back after their game closed: closed, so the console home returns.</summary>
@@ -415,8 +441,8 @@ internal sealed partial class BridgeController
                 _log.Write($"TV mode off: a window of {w.ExeName} opened on the TV, moved to the desk");
                 MoveWindow(w, Side.Desk, screens, layout);
                 break;
-            case NewWindowAction.MoveToTv:
-                MoveWindow(w, Side.Tv, screens, layout);
+            case NewWindowAction.MoveToTv when !_putBacks.IsLeftAlone(hwnd):
+                PutOnTv(w, screens, layout);
                 SyncSound(force: false);
                 break;
             case NewWindowAction.FitToScreen when !_cantMove.Contains(hwnd) && MovePlanner.FitToScreen(w, layout) is MovePlan.Center fit:
@@ -477,7 +503,7 @@ internal sealed partial class BridgeController
         }
         foreach (WindowInfo w in windows.Where(w => ready.Contains(w.Handle)))
         {
-            if (_rules.ShouldPullToTv(w, layout, TvMode, false, _movedByHand.Contains(w.Handle)) && MoveWindow(w, Side.Tv, screens, layout))
+            if (_rules.ShouldPullToTv(w, layout, TvMode, false, StaysWhereItIs(w.Handle)) && PutOnTv(w, screens, layout))
             {
                 _log.Write($"game/emulator window of {w.ExeName} moved itself off the TV: put back");
             }
@@ -489,6 +515,7 @@ internal sealed partial class BridgeController
     {
         InvalidateSnap();
         _cantMove.Remove(hwnd);
+        _putBacks.Forget(hwnd);
         _movedAt.Remove(hwnd);
         if (_gameWindowsOnTv.Remove(hwnd, out int gamePid))
         {

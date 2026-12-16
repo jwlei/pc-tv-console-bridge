@@ -369,6 +369,20 @@ menus follow the configured monitor; close to tray = close FS + `Playnite.Deskto
   has run 3 s (max 20 s; `_screensReady` covers the wait). Fallback: `DisplayOptionsService` records the TV-main period
   (`TakeTvMainPeriod`), `TvMainScale.StartedDuring` checks steam.exe's start time, and at TV mode off the app asks to
   restart Steam (`SteamClient`: `-shutdown`, wait, `-silent`).
+- **Never inject a key *press* to get the foreground** (2026-12-16): `WindowCommands.Activate` tapped Alt (down+up)
+  when `SetForegroundWindow` was refused. The press reached the game in front and, with the Playnite Overlay
+  (PlayniteGameOverlay: its shortcut is Alt+`, it focuses itself), acted like Alt+Tab. Now only an Alt *release*
+  (what AutoHotkey's WinActivate does). Satellite windows are focused per `SatelliteFocus.Wanted` (Core, tested):
+  the overlay always, others never over a game that has the keyboard.
+- **The unsaved "TV is main" layout doesn't survive a display re-read** (2026-12-16, seen in the owner's log: TV at
+  0,0, later at -3840,0 with no restore logged, after Dolphin started): Windows reloads its saved layout on a mode
+  change. `BridgeController.TvMain.cs` + `Core/Tv/TvMainGuard` (tested) re-apply it (loss must last 1.5 s, max 3 per
+  2 min); `Core/Windows/PutBackLimit` (tested) stops moving a window that left the TV 3× in 30 s. Not yet tried on
+  the owner's TV.
+- **Black screen in an emulator: read the emulator's own log first** (2026-12-16): an Eden "black screen" was the game
+  itself panicking 10 s after boot (`Userspace PANIC` in `nn::fs::ReadFile`, `%APPDATA%\Eden\log\eden_log.txt`; Eden
+  keeps only the last 2 runs). The same game ran fine the next start. Eden goes borderless fullscreen on the screen its
+  window is on and moves itself back when moved (`PutBackLimit` now stops after 3).
 - WPF ignores `Window.Opacity` unless the window was created with AllowsTransparency: the TV loading screen fades
   with `SetLayeredWindowAttributes` (`WindowPlacement.SetAlpha`, fallback: content opacity). It waits 0.7 s after the
   console home's window appears (WPF apps show a white frame first), then fades 0.45 s.

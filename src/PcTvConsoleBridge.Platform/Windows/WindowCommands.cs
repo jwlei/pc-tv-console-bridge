@@ -14,7 +14,9 @@ public static unsafe partial class WindowCommands
 
     /// <summary>
     /// Brings a window to the front. Windows only lets the program that has the user's attention do this; when it
-    /// refuses, a harmless Alt tap (as if pressed by the user) lifts the lock, then it is tried once more.
+    /// refuses, an Alt <b>release</b> lifts the lock, then it is tried once more. Alt is never pressed: a press reaches
+    /// the program in front (a game opens its menu bar or pauses), and together with a key the user or another program
+    /// holds at that moment it becomes a shortcut (Alt+Tab, the Playnite Overlay's Alt+`).
     /// </summary>
     public static bool Activate(nint hwnd)
     {
@@ -22,11 +24,11 @@ public static unsafe partial class WindowCommands
         {
             ShowWindow(hwnd, 9);   // SW_RESTORE
         }
-        if (SetForegroundWindow(hwnd))
+        if (GetForegroundWindow() == hwnd || SetForegroundWindow(hwnd))
         {
             return true;
         }
-        SendKey(VK_MENU);
+        ReleaseKey(VK_MENU);
         return SetForegroundWindow(hwnd);
     }
 
@@ -45,6 +47,13 @@ public static unsafe partial class WindowCommands
         inputs[0] = new Input { Type = INPUT_KEYBOARD, Key = new KeyInput { Vk = vk } };
         inputs[1] = new Input { Type = INPUT_KEYBOARD, Key = new KeyInput { Vk = vk, Flags = KEYEVENTF_KEYUP } };
         _ = SendInput(2, inputs, sizeof(Input));   // 0 = blocked (e.g. a secure desktop is up): nothing more to do
+    }
+
+    /// <summary>Only the release of a key (nothing is pressed).</summary>
+    private static void ReleaseKey(ushort vk)
+    {
+        Input up = new() { Type = INPUT_KEYBOARD, Key = new KeyInput { Vk = vk, Flags = KEYEVENTF_KEYUP } };
+        _ = SendInput(1, &up, sizeof(Input));
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -71,6 +80,9 @@ public static unsafe partial class WindowCommands
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool SetForegroundWindow(nint hwnd);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetForegroundWindow();
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]

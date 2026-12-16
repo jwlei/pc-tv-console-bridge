@@ -182,4 +182,13 @@ public class WindowRulesTests
         // Overlay open: the overlay has the controller, leave the game inactive.
         Assert.Empty(_rules.KeepActiveTargets(all, _layout, 300, overlayOpen: true, NotHome));
     }
+
+    [Fact]
+    public void A_minimised_game_is_not_told_it_is_active()
+    {
+        // An exclusive-fullscreen game that was switched away from is minimised: "you are active" would make it
+        // take the screen back while it isn't in front.
+        WindowInfo minimised = GameOnTv(pid: 200) with { IsMinimized = true };
+        Assert.Empty(_rules.KeepActiveTargets([minimised], _layout, activeProcessId: 300, overlayOpen: false, NotHome));
+    }
 }

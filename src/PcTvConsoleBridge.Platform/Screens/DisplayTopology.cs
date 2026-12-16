@@ -121,6 +121,8 @@ public static unsafe partial class DisplayTopology
     /// Takes the TV out of the screen layout (like "Disconnect this display", but not saved): the other screens stay as
     /// they are. Refused when the TV is the main display or the only screen. Returns null when done, else why not.
     /// </summary>
+    public const string TvIsMainProblem = "the TV is the main display";
+
     public static string? Disconnect(string tvHardwareId)
     {
         if (!Query(out PathInfo[] paths, out ModeInfo[] modes))
@@ -139,7 +141,7 @@ public static unsafe partial class DisplayTopology
         uint tvSource = paths[tv].SourceModeIndex;
         if (tvSource < modes.Length && modes[tvSource].InfoType == ModeSource && modes[tvSource].PositionX == 0 && modes[tvSource].PositionY == 0)
         {
-            return "the TV is the main display";
+            return TvIsMainProblem;
         }
         // The other paths, with the modes they use renumbered (a mode only the TV used is left out).
         var keptModes = new List<ModeInfo>();

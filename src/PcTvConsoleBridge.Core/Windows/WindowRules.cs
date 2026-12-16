@@ -181,7 +181,9 @@ public sealed class WindowRules
         {
             return [];
         }
-        return windows.Where(w => w.ProcessId != activeProcessId && w.IsMainWindow && layout.IsTv(w.ScreenId)
+        // Not minimised ones: an exclusive-fullscreen game that was switched away from would try to take the screen
+        // back while it isn't in front (a black TV).
+        return windows.Where(w => w.ProcessId != activeProcessId && w.IsMainWindow && !w.IsMinimized && layout.IsTv(w.ScreenId)
                                   && (isConsoleHomeMain(w) || _games.IsGame(w.ExePath)));
     }
 }

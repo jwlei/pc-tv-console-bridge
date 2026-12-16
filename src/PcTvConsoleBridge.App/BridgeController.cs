@@ -371,6 +371,8 @@ internal sealed partial class BridgeController : IDisposable
         if (on)
         {
             _closeHomeAfterGame = false;   // the TV is back: the console home stays
+            _tvMainGuard.Reset();
+            _putBacks.Reset();
             bool tvComingBack = _display.TvDisconnected;
             if (Layout().Tv is not null || tvComingBack)
             {

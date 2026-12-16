@@ -72,7 +72,9 @@ internal sealed partial class BridgeController
                 _knownPids[exe] = [.. pids];
                 continue;
             }
-            if (TvMode && pids.Any(p => !known.Contains(p)) && !_soundChecks.ContainsKey(exe))
+            // A restart = only new processes. A new process next to the old ones is a browser opening a tab, or a
+            // second copy that only hands over to the first (Playnite), not a start.
+            if (TvMode && pids.Count > 0 && !pids.Any(known.Contains) && !_soundChecks.ContainsKey(exe))
             {
                 _log.Write($"{exe} started again: checking that its sound opens on the TV");
                 StartSoundCheck(exe, toTv: true, fresh: true);
@@ -159,6 +161,10 @@ internal sealed partial class BridgeController
         if (_audio is null || !_settings.Sound.FollowWindows || WindowCommands.IsLeftMouseDown())
         {
             return;   // left button down: wait until a window drag has finished
+        }
+        if (!force && !_screensReady.IsCompleted)
+        {
+            return;   // the screens are being rearranged: windows seem to be on the TV for a moment
         }
         bool deskOnly = !TvMode && !force;   // TV mode off: only bring sound back to programs shown at the desk
         if (deskOnly && _soundOnTv.Count == 0)

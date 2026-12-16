@@ -149,6 +149,19 @@ public enum MainWindowPlace
     Elsewhere,
 }
 
+/// <summary>Whether a console-home window that appeared (menu, dialog, game splash screen, overlay) is brought to the
+/// front, so the controller works in it.</summary>
+public static class SatelliteFocus
+{
+    /// <summary>
+    /// The overlay always (it is called over a game on purpose). Anything else only when no overlay is open and no
+    /// game has the keyboard: taking the foreground from a game that is starting or running minimises exclusive
+    /// fullscreen games and leaves others black or muted behind the console home's splash screen.
+    /// </summary>
+    public static bool Wanted(bool isOverlay, bool overlayOpen, bool alreadyInFront, bool gameInFront) =>
+        !alreadyInFront && (isOverlay || (!overlayOpen && !gameInFront));
+}
+
 /// <summary>How to put a satellite window (menu, overlay, splash) on the TV.</summary>
 public static class SatellitePlacement
 {

@@ -243,9 +243,9 @@ internal sealed partial class BridgeController
     /// appears.</summary>
     private void WatchHomeWindows()
     {
-        if (_home is null || !TvMode)
+        if (_home is null || !TvMode || !_screensReady.IsCompleted)
         {
-            return;
+            return;   // while the screens are being rearranged "the TV" isn't where it will be
         }
         (ScreenSnapshot screens, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
         CheckSplash(layout, windows);
@@ -259,6 +259,8 @@ internal sealed partial class BridgeController
         }
         bool gameOnTv = _rules.IsGameOnTv(windows, layout);
         WindowInfo? overlay = windows.FirstOrDefault(_home.IsOverlay);
+        nint front = Foreground.Window;
+        bool gameInFront = _windows.Read(front, screens) is WindowInfo f && f.IsMainWindow && _rules.Games.IsGame(f.ExePath);
         foreach (WindowInfo w in _home.SatelliteWindows(windows, layout, gameOnTv))
         {
             if (SatellitePlacement.Target(w, layout) is ScreenRect target &&
@@ -266,9 +268,16 @@ internal sealed partial class BridgeController
             {
                 _log.Write($"{_home.Name} window of {w.ExeName} opened on another screen: moved to the TV");
             }
-            if (_focusedOnce.Add(w.Handle) && (overlay is null || overlay.Handle == w.Handle))
+            // Each window once, and never over a game that has the keyboard (only the overlay is meant to do that).
+            if (!_focusedOnce.Contains(w.Handle)
+                && SatelliteFocus.Wanted(overlay?.Handle == w.Handle, overlay is not null, front == w.Handle, gameInFront))
             {
+                _focusedOnce.Add(w.Handle);
                 Act($"focus {_home.Name}'s window of {w.ExeName}", () => WindowCommands.Activate(w.Handle));
+            }
+            else if (front == w.Handle || overlay is not null)
+            {
+                _focusedOnce.Add(w.Handle);   // it has the focus already, or the overlay keeps it
             }
         }
     }
