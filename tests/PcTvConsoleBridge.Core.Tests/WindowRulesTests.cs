@@ -175,7 +175,14 @@ public class WindowRulesTests
 
         var targets = _rules.KeepActiveTargets(all, _layout, activeProcessId: 300, overlayOpen: false, w => w.Handle == 10)
             .Select(w => w.ProcessId).ToArray();
-        Assert.Equal([200, 900], targets);
+        // A game is on the TV: only the game. The console home behind it stays inactive.
+        Assert.Equal([200], targets);
+        // Also when that game is the active program itself (the player is in it).
+        Assert.Empty(_rules.KeepActiveTargets(all, _layout, activeProcessId: 200, overlayOpen: false, w => w.Handle == 10));
+        // No game on the TV: the console home is told.
+        WindowInfo[] noGame = [home, AppOnTv(pid: 400), GameOnDesk(pid: 100)];
+        Assert.Equal([900], _rules.KeepActiveTargets(noGame, _layout, 300, overlayOpen: false, w => w.Handle == 10)
+            .Select(w => w.ProcessId).ToArray());
 
         // The active program itself isn't sent fake activation.
         Assert.DoesNotContain(_rules.KeepActiveTargets(all, _layout, activeProcessId: 200, false, NotHome), w => w.ProcessId == 200);

@@ -383,6 +383,8 @@ menus follow the configured monitor; close to tray = close FS + `Playnite.Deskto
   itself panicking 10 s after boot (`Userspace PANIC` in `nn::fs::ReadFile`, `%APPDATA%\Eden\log\eden_log.txt`; Eden
   keeps only the last 2 runs). The same game ran fine the next start. Eden goes borderless fullscreen on the screen its
   window is on and moves itself back when moved (`PutBackLimit` now stops after 3).
+- **Never keep the console home "active" behind a game** (2026-12-19, `WindowRules.KeepActiveTargets`): Playnite then
+  drops some button releases for its plugins, and Menu alone opened the overlay (it believed View was still held).
 - WPF ignores `Window.Opacity` unless the window was created with AllowsTransparency: the TV loading screen fades
   with `SetLayeredWindowAttributes` (`WindowPlacement.SetAlpha`, fallback: content opacity). It waits 0.7 s after the
   console home's window appears (WPF apps show a white frame first), then fades 0.45 s.

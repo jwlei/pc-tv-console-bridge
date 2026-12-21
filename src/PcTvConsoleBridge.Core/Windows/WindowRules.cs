@@ -167,8 +167,9 @@ public sealed class WindowRules
     }
 
     /// <summary>
-    /// Someone activated a window (usually at the desk): the games and the console home on the TV that should be
-    /// told they are still active, so they keep reading the controller. Not while the overlay has the controller.
+    /// Someone activated a window (usually at the desk): the games on the TV, or the console home when no game is
+    /// on the TV, that should be told they are still active, so they keep reading the controller. Not while the
+    /// overlay has the controller.
     /// </summary>
     public IEnumerable<WindowInfo> KeepActiveTargets(
         IEnumerable<WindowInfo> windows, ScreenLayout layout, int activeProcessId, bool overlayOpen,
@@ -181,9 +182,14 @@ public sealed class WindowRules
         {
             return [];
         }
+        IReadOnlyCollection<WindowInfo> all = windows as IReadOnlyCollection<WindowInfo> ?? [.. windows];
+        // The console home only while no game is on the TV: behind a game it must stay inactive. Playnite told "you
+        // are active" there moves its own menus with the game's buttons and passes only some button presses and
+        // releases on to its plugins (the overlay then believed View was still held: Menu alone opened it).
+        bool gameOnTv = IsGameOnTv(all, layout);
         // Not minimised ones: an exclusive-fullscreen game that was switched away from would try to take the screen
         // back while it isn't in front (a black TV).
-        return windows.Where(w => w.ProcessId != activeProcessId && w.IsMainWindow && !w.IsMinimized && layout.IsTv(w.ScreenId)
-                                  && (isConsoleHomeMain(w) || _games.IsGame(w.ExePath)));
+        return all.Where(w => w.ProcessId != activeProcessId && w.IsMainWindow && !w.IsMinimized && layout.IsTv(w.ScreenId)
+                              && (_games.IsGame(w.ExePath) || (!gameOnTv && isConsoleHomeMain(w))));
     }
 }
