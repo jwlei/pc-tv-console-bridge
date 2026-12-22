@@ -286,7 +286,7 @@ Decision tree (TV detection):
 ```
 every 3 s: ping TV
   no answer once → ignore; twice → "PC not shown"
-  answers → ADB: the app in front (`AdbTvOutput.FrontLine`: its name differs per Android version) contains the input viewer AND secure setting
+  answers → ADB: the app in front (`AdbTvOutput.FrontLine`: its name differs per Android version, and only while `mWakefulness` isn't Asleep: in standby Android 14 still lists the last app as `ResumedActivity:`) contains the input viewer AND secure setting
             tcl_sys_tv_input_current_device_id == <PC input id> ?
      can't ask → change nothing (reconnect adb max every 30 s)
      yes → TV mode ON (unless user switched it off during this visit)

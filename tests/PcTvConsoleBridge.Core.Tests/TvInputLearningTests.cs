@@ -77,7 +77,7 @@ public class TvInputLearningTests
     }
 
     [Theory]
-    [InlineData("    mResumedActivity: ActivityRecord{77 u0 com.vendor.hdmi/.PassthroughScreen t9}", "com.vendor.hdmi/.PassthroughScreen")]
+    [InlineData("    mResumedActivity: ActivityRecord{77 u0 com.vendor.hdmi/.PassthroughScreen t9}\n  mWakefulness=Awake", "com.vendor.hdmi/.PassthroughScreen")]
     [InlineData("", null)]
     [InlineData("no activity here", null)]
     [InlineData(FrontHome, "com.example.launcher/.ui.home.MainActivity")]

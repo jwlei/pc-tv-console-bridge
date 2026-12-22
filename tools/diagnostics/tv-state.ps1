@@ -12,6 +12,7 @@ if ($Label -notmatch '^[\w-]+$') { throw 'Label: letters, digits, - and _ only.'
 $t = '-s', "${Tv}:$Port"
 $out = [ordered]@{}
 $out.front    = (& $Adb @t shell "dumpsys activity activities | grep ResumedActivity" | ForEach-Object Trim) -join ' | '   # the name differs per Android version
+$out.awake    = (& $Adb @t shell "dumpsys power | grep mWakefulness=").Trim()
 $out.focus    = (& $Adb @t shell "dumpsys window | grep -m1 mCurrentFocus").Trim()
 $out.sessions = (& $Adb @t shell "dumpsys tv_input | grep -A1 'SessionState@' | grep inputId") -join ' | '
 $out.hdmiStat = (& $Adb @t shell "dumpsys tv_input | grep -m4 'TvInputHardwareInfo {id='") -join ' | '

@@ -67,7 +67,7 @@ public class AdbTvOutputTests
     [Fact]
     public void Shell_command_includes_the_setting_only_when_safe()
     {
-        Assert.Equal("dumpsys activity activities | grep ResumedActivity", AdbTvOutput.ShellCommand(null));
+        Assert.Equal(AdbTvOutput.FrontCommand, AdbTvOutput.ShellCommand(null));
         Assert.EndsWith("; settings get secure " + Setting, AdbTvOutput.ShellCommand(Setting), StringComparison.Ordinal);
         Assert.Throws<ArgumentException>(() => AdbTvOutput.ShellCommand("x; reboot"));
         Assert.False(AdbTvOutput.IsSafeSettingName("a b"));
@@ -77,19 +77,30 @@ public class AdbTvOutputTests
     // What each Android version prints: 9 and older; 10 to 12 (an app behind the front one is "resumed" in its own
     // stack too); 13 and later.
     [Theory]
-    [InlineData("    mResumedActivity: ActivityRecord{5af2 u0 com.x/.InternalTvActivity t5}\n15", PcInput.Shown)]
-    [InlineData("    mResumedActivity: ActivityRecord{1aec u0 com.x/.HomeActivity t4}\n15", PcInput.NotShown)]
+    [InlineData("    mResumedActivity: ActivityRecord{5af2 u0 com.x/.InternalTvActivity t5}", PcInput.Shown)]
+    [InlineData("    mResumedActivity: ActivityRecord{1aec u0 com.x/.HomeActivity t4}", PcInput.NotShown)]
     [InlineData("    mResumedActivity: ActivityRecord{5af2 u0 com.x/.InternalTvActivity t5}\n" +
                 "    mResumedActivity: ActivityRecord{1aec u0 com.x/.HomeActivity t4}\n" +
-                "  ResumedActivity: ActivityRecord{1aec u0 com.x/.HomeActivity t4}\n15", PcInput.NotShown)]
+                "  ResumedActivity: ActivityRecord{1aec u0 com.x/.HomeActivity t4}", PcInput.NotShown)]
     [InlineData("    mResumedActivity: ActivityRecord{1aec u0 com.x/.HomeActivity t4}\r\n" +
-                "  ResumedActivity: ActivityRecord{5af2 u0 com.x/.InternalTvActivity t5}\r\n15\r\n", PcInput.Shown)]
+                "  ResumedActivity: ActivityRecord{5af2 u0 com.x/.InternalTvActivity t5}\r", PcInput.Shown)]
     [InlineData("  topResumedActivity=ActivityRecord{1aec u0 com.x/.HomeActivity t4}\n" +
-                "  ResumedActivity: ActivityRecord{5af2 u0 com.x/.InternalTvActivity t5}\n15", PcInput.NotShown)]
-    [InlineData("    mResumedActivity: null\n15", PcInput.NotShown)]
-    public void Every_android_versions_wording_is_read(string output, PcInput expected)
+                "  ResumedActivity: ActivityRecord{5af2 u0 com.x/.InternalTvActivity t5}", PcInput.NotShown)]
+    [InlineData("    mResumedActivity: null", PcInput.NotShown)]
+    public void Every_android_versions_wording_is_read(string front, PcInput expected)
     {
-        Assert.Equal(expected, AdbTvOutput.Parse(output, Setting, "15"));
+        Assert.Equal(expected, AdbTvOutput.Parse(front + "\n  mWakefulness=Awake\n15", Setting, "15"));
+    }
+
+    // Seen on a real Android 14 TV in standby: "ResumedActivity:" and the input setting still say the PC.
+    [Theory]
+    [InlineData("  ResumedActivity: ActivityRecord{5af2 u0 com.x/.InternalTvActivity t5}\n  mWakefulness=Asleep\n15")]
+    [InlineData("  topResumedActivity=ActivityRecord{5af2 u0 com.x/.InternalTvActivity t5}\n  mWakefulness=Dozing\n15")]
+    [InlineData("  ResumedActivity: ActivityRecord{5af2 u0 com.x/.InternalTvActivity t5}\n15")]   // doesn't say: not trusted
+    public void A_tv_in_standby_never_shows_the_pc(string output)
+    {
+        Assert.Equal(PcInput.NotShown, AdbTvOutput.Parse(output, Setting, "15"));
+        Assert.Equal(PcInput.NotShown, AdbTvOutput.Parse(output, null, null));
     }
 
     [Fact]
