@@ -186,6 +186,9 @@ public class SettingsValidatorTests
     [InlineData("adb.exe")]                     // not a full path
     [InlineData(@"C:\Tools\adb")]              // not an .exe
     [InlineData(@"C:\Tools\adb.exe"" & calc")] // quote
+    [InlineData(@"\\server\share\adb.exe")]   // someone else's computer
+    [InlineData("//server/share/adb.exe")]
+    [InlineData(@"\\?\UNC\server\share\adb.exe")]
     [InlineData("")]
     public void Adb_path_must_be_a_full_exe_path(string path)
     {

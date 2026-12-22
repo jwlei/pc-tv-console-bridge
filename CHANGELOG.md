@@ -34,6 +34,12 @@
 - Settings → Games → Per-program options: choosing "Game" did nothing. It now makes a program outside the game folders
   a game. "By folder" is the new name for "nothing chosen".
 - Borderless full-screen programs at the desk are no longer shrunk to leave room for the taskbar.
+- Settings and setup: after a switch or choice, the keyboard, controller and screen reader stay on that control
+  instead of starting again at the top.
+- Opening Settings during the setup, or changing something in the tray menu: the setup no longer overwrites it at the
+  end. While the setup is open, Settings brings it to the front.
+- Importing a settings file shows the programs it would start and asks first. Programs in network folders
+  (`\\server\...`) are no longer started; a mapped drive letter still works.
 - Playnite that opens half across two screens, or in the wrong size, is put back to fill the TV.
 - Sound: a browser opening a tab no longer counts as "started again" (a check and a log line every minute), and
   sound isn't moved while the screens are still being rearranged at the start of TV mode.

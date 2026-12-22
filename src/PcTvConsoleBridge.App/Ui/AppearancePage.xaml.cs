@@ -34,7 +34,7 @@ internal sealed partial class AppearancePage : UserControl
     {
         _a = updated;
         _save(updated);
-        Build();
+        FocusKeeper.Around(Options, Build);
     }
 
     private void Build()
@@ -299,6 +299,8 @@ internal sealed partial class AppearancePage : UserControl
         return new Image { Source = TrayIconArt.ToImage(bmp), Width = size, Height = size };
     }
 
+    private const string Selected = ", selected";
+
     private static void AutomationName(DependencyObject o, string name) =>
-        System.Windows.Automation.AutomationProperties.SetName(o, name);
+        UiKit.NameWithState(o, name.Replace(Selected, "", StringComparison.Ordinal), name.EndsWith(Selected, StringComparison.Ordinal) ? Selected : "");
 }

@@ -344,6 +344,10 @@ public static partial class SettingsValidator
         {
             errors.Add("Launcher: the Playnite folder must be a full path.");
         }
+        if (IsNetworkPath(s.Launcher.Playnite.InstallFolder))
+        {
+            errors.Add("Launcher: Playnite must be on this PC, not in a network folder.");
+        }
         if (s.Launcher.Kind == LauncherKind.Custom && !IsExePath(s.Launcher.Custom.ExePath))
         {
             errors.Add("Launcher: choose the program to start.");
@@ -472,9 +476,13 @@ public static partial class SettingsValidator
         a.AddressFamily is System.Net.Sockets.AddressFamily.InterNetwork or System.Net.Sockets.AddressFamily.InterNetworkV6 &&
         !ip.Contains('%', StringComparison.Ordinal);
 
-    /// <summary>A rooted path to an .exe (existence is checked where the file is used).</summary>
+    /// <summary>"\\server\share\…" and the other double-slash forms: a program there can be swapped by whoever runs the
+    /// server, and just looking at it sends the server the user's Windows sign-in (hashed).</summary>
+    public static bool IsNetworkPath(string? path) => path is { Length: > 1 } && path[0] is '\\' or '/' && path[1] is '\\' or '/';
+
+    /// <summary>A rooted path to an .exe on this PC (existence is checked where the file is used).</summary>
     public static bool IsExePath(string? path) =>
-        !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path) &&
+        !string.IsNullOrWhiteSpace(path) && Path.IsPathFullyQualified(path) && !IsNetworkPath(path) &&
         path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && path.IndexOfAny(Path.GetInvalidPathChars()) < 0 &&
         !path.Contains('"', StringComparison.Ordinal);
 

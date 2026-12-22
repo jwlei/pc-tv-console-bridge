@@ -33,11 +33,12 @@ internal sealed class SetupWindow : Window
     private readonly ScrollViewer _scroll;
     private int _index;
 
-    /// <param name="original">The settings before the setup: a skipped step keeps these.</param>
+    /// <param name="saved">The settings in use while the setup is open: a skipped step keeps these. Asked at that moment,
+    /// because the tray menu can change some meanwhile.</param>
     /// <param name="later">Called when it closes without Finish.</param>
-    public SetupWindow(SettingsDraft draft, AppSettings original, AppPaths paths, Func<AppSettings, bool> save, Action? later = null)
+    public SetupWindow(SettingsDraft draft, Func<AppSettings> saved, AppPaths paths, Func<AppSettings, bool> save, Action? later = null)
     {
-        ArgumentNullException.ThrowIfNull(original);
+        ArgumentNullException.ThrowIfNull(saved);
         _draft = draft;
         _save = save;
         _later = later;
@@ -45,9 +46,9 @@ internal sealed class SetupWindow : Window
         _steps =
         [
             ("Welcome", [], Welcome, null),
-            ("TV", ["TV:", "Behaviour:"], () => new TvPage(draft), s => s with { Tv = original.Tv, Desk = original.Desk }),
-            ("Sound", ["Sound:"], () => new SoundPage(draft), s => s with { Sound = original.Sound }),
-            ("Console home", ["Launcher:"], () => new ConsoleHomePage(draft), s => s with { Launcher = original.Launcher }),
+            ("TV", ["TV:", "Behaviour:"], () => new TvPage(draft), s => s with { Tv = saved().Tv, Desk = saved().Desk }),
+            ("Sound", ["Sound:"], () => new SoundPage(draft), s => s with { Sound = saved().Sound }),
+            ("Console home", ["Launcher:"], () => new ConsoleHomePage(draft), s => s with { Launcher = saved().Launcher }),
             ("Done", [], Done, null),
         ];
         Closed += (_, _) =>
@@ -173,6 +174,11 @@ internal sealed class SetupWindow : Window
     private void ShowProblems()
     {
         _problems.Content = _kit.Problems(_draft.ProblemsFor(_steps[_index].Prefixes));
+        FocusKeeper.Around(_buttons, FillButtons);
+    }
+
+    private void FillButtons()
+    {
         _buttons.Children.Clear();
         _leftButtons.Children.Clear();
         bool last = _index == _steps.Length - 1;

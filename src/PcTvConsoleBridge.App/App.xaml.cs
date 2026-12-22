@@ -356,8 +356,9 @@ public partial class App : Application
         _menu.Show();
     }
 
-    /// <summary>A quick change (tray menu): through the open Settings window's draft if there is one, so the two never
-    /// overwrite each other; else applied directly.</summary>
+    /// <summary>A quick change (tray menu, an answered question): through the open Settings window's draft if there is one,
+    /// so the two never overwrite each other; else applied directly, and noted in an open setup's draft (it saves all of
+    /// it at Finish).</summary>
     private void ChangeSettings(Func<AppSettings, AppSettings> change)
     {
         if (_settingsDraft is not null)
@@ -366,12 +367,19 @@ public partial class App : Application
             return;
         }
         _controller!.ApplySettings(change(_controller.Settings));
+        _setupDraft?.Update(change);
     }
 
     private SettingsDraft? _settingsDraft;
+    private SettingsDraft? _setupDraft;
 
     private void OpenSettings(string page)
     {
+        if (_setup is not null)
+        {
+            _setup.Activate();   // one at a time: the setup would overwrite what is changed here when it finishes
+            return;
+        }
         if (_settingsWindow is not null)
         {
             _settingsWindow.ShowPage(page);
@@ -414,16 +422,33 @@ public partial class App : Application
             path =>
             {
                 (AppSettings? imported, string message) = SupportTools.Import(path);
-                if (imported is not null)
+                if (imported is null)
                 {
-                    d.Update(_ => imported);   // the Settings window saves and applies it
-                    _log?.Write("settings imported");
+                    return message;
                 }
+                IReadOnlyList<string> programs = ImportedPrograms.NewIn(imported, d.Current);
+                if (programs.Count > 0 && !AskToImport(programs))
+                {
+                    return "Not imported: nothing was changed.";
+                }
+                d.Update(_ => imported);   // the Settings window saves and applies it
+                _log?.Write("settings imported");
                 return message;
             },
             path => Task.Run(() => SupportTools.SaveBugReport(_paths!, d.Current, path)))), AtBottom: true),
     ];
 
+
+    /// <summary>A settings file from someone else can name any program, so the user sees which ones it would start.</summary>
+    private bool AskToImport(IReadOnlyList<string> programs)
+    {
+        bool import = false;
+        new PromptWindow("Start these programs?",
+            "With the imported settings, PlayBridge starts:\n\n" + string.Join("\n\n", programs.Select(p => "• " + p)) +
+            "\n\nImport the file only if you know these programs, or made the file yourself.",
+            [("Don't import", () => { }), ("Import", () => import = true)]).ShowOver(_settingsWindow!);
+        return import;
+    }
 
     /// <summary>New settings were applied: theme, tray icon and hotkeys follow at once.</summary>
     private void OnSettingsApplied(AppSettings s)
@@ -457,7 +482,8 @@ public partial class App : Application
         BridgeController c = _controller!;
         c.KeepTvConnected("setup", true);
         var draft = new SettingsDraft(SetupWindow.WithGuesses(c.Settings));
-        _setup = new SetupWindow(draft, c.Settings, _paths!,
+        _setupDraft = draft;
+        _setup = new SetupWindow(draft, () => c.Settings, _paths!,
             save: s =>
             {
                 if (!c.ApplySettings(s))
@@ -479,6 +505,7 @@ public partial class App : Application
         _setup.Closed += (_, _) =>
         {
             _setup = null;
+            _setupDraft = null;
             c.KeepTvConnected("setup", false);
         };
         _setup.Show();

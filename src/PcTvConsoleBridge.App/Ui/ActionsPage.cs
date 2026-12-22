@@ -34,7 +34,7 @@ internal sealed class ActionsPage : UserControl
     {
         _actions = _actions.With(t, a);
         _save(_actions);
-        Build();
+        FocusKeeper.Around(_root, Build);
     }
 
     private void Build()
@@ -162,7 +162,7 @@ internal sealed class ActionsPage : UserControl
                     },
                 },
             };
-            System.Windows.Automation.AutomationProperties.SetName(b, $"{label}: {text(choice)}{(on ? ", selected" : "")}");
+            UiKit.NameWithState(b, $"{label}: {text(choice)}", on ? ", selected" : "");
             b.Click += (_, _) => pick(choice);
             row.Children.Add(b);
         }
@@ -194,7 +194,7 @@ internal sealed class ActionsPage : UserControl
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Margin = new Thickness(118, 4, 0, 0),
         };
-        System.Windows.Automation.AutomationProperties.SetName(b, $"{label}: {(on ? "on" : "off")}");
+        UiKit.NameWithState(b, label, on ? ": on" : ": off");
         b.Click += (_, _) => set(!on);
         return b;
     }

@@ -76,11 +76,11 @@ internal static class UiSnapshots
         Render(Detach(bw), 1100, System.IO.Path.Combine(folder, "settings-tv-problem.png"));
         bw.Close();
 
-        var setup = new SetupWindow(new SettingsDraft(new AppSettings()), new AppSettings(), paths, _ => true);
+        var setup = new SetupWindow(new SettingsDraft(new AppSettings()), () => new AppSettings(), paths, _ => true);
         Render(Detach(setup), 900, System.IO.Path.Combine(folder, "setup-welcome.png"));
         foreach ((int step, string name) in new[] { (2, "setup-step.png"), (4, "setup-done.png") })
         {
-            var more = new SetupWindow(new SettingsDraft(new AppSettings()), new AppSettings(), paths, _ => true);
+            var more = new SetupWindow(new SettingsDraft(new AppSettings()), () => new AppSettings(), paths, _ => true);
             more.ShowForPicture(step, 1);
             Render(Detach(more), 900, System.IO.Path.Combine(folder, name));
             more.Close();

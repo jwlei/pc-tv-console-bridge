@@ -128,7 +128,9 @@ internal sealed partial class SettingsWindow : Window
         BuildNav();
     }
 
-    private void BuildNav()
+    private void BuildNav() => FocusKeeper.Around((FrameworkElement)Nav.Parent, FillNav);
+
+    private void FillNav()
     {
         Nav.Children.Clear();
         NavBottom.Children.Clear();
@@ -154,7 +156,7 @@ internal sealed partial class SettingsWindow : Window
                 Foreground = on ? (Brush)FindResource("TextBrush") : (Brush)FindResource("MutedTextBrush"),
             });
             var b = new Button { Content = label, Style = (Style)FindResource("MenuRow"), HorizontalContentAlignment = HorizontalAlignment.Stretch };
-            System.Windows.Automation.AutomationProperties.SetName(b, p.Name + (on ? ", selected" : "") + (problem ? ", has problems" : ""));
+            UiKit.NameWithState(b, p.Name, (on ? ", selected" : "") + (problem ? ", has problems" : ""));
             b.Click += (_, _) =>
             {
                 if (Searching)

@@ -6,7 +6,8 @@ namespace PcTvConsoleBridge.App.Ui;
 
 /// <summary>
 /// A question with a few answers, in the notification style: bottom-right of the desk screen without taking focus
-/// (<see cref="ShowAt"/>), or in the middle of the TV, focused, to answer with the controller (<see cref="ShowOnTv"/>).
+/// (<see cref="ShowAt"/>), in the middle of the TV, focused, to answer with the controller (<see cref="ShowOnTv"/>), or
+/// over the window it belongs to, which waits for the answer (<see cref="ShowOver"/>).
 /// Stays until answered or closed. Closing it (B / ○ on the TV) = no answer (ask again later).
 /// </summary>
 internal sealed class PromptWindow : Window
@@ -64,6 +65,17 @@ internal sealed class PromptWindow : Window
         UpdateLayout();
         (int w, int h) = WindowPlacement.PixelSize(this);
         WindowPlacement.MoveTo(this, workArea.Right - w - 8, workArea.Bottom - h - 8);
+    }
+
+    /// <summary>Shows it over <paramref name="owner"/> and returns once it is answered or closed. The first answer has the
+    /// focus, so put the careful one first.</summary>
+    public void ShowOver(Window owner)
+    {
+        Owner = owner;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        ShowActivated = true;
+        Loaded += (_, _) => _firstButton?.Focus();
+        ShowDialog();
     }
 
     /// <summary>

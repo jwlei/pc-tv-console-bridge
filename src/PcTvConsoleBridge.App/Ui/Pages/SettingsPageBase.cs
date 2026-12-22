@@ -5,7 +5,8 @@ namespace PcTvConsoleBridge.App.Ui.Pages;
 
 /// <summary>
 /// A settings page: builds itself from the shared draft. Choices and switches rebuild the page (things may appear or
-/// disappear); typing in a field only updates the draft, so the cursor stays where it is.
+/// disappear) and the focus goes to the same control again; typing in a field only updates the draft, so the cursor
+/// stays where it is.
 /// </summary>
 internal abstract class SettingsPageBase : UserControl
 {
@@ -41,11 +42,11 @@ internal abstract class SettingsPageBase : UserControl
         }
     }
 
-    protected void Rebuild()
+    protected void Rebuild() => FocusKeeper.Around(Root, () =>
     {
         Root.Children.Clear();
         Build();
-    }
+    });
 
     protected abstract void Build();
 

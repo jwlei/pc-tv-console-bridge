@@ -14,6 +14,14 @@ internal sealed class UiKit(FrameworkElement owner)
 {
     public const double LabelWidth = 150;
 
+    /// <summary>What a screen reader says ("Notifications: on"), and an ID without the state: the control is found again
+    /// by it after the page was built anew (<see cref="FocusKeeper"/>).</summary>
+    public static void NameWithState(DependencyObject control, string name, string state)
+    {
+        System.Windows.Automation.AutomationProperties.SetName(control, name + state);
+        System.Windows.Automation.AutomationProperties.SetAutomationId(control, name);
+    }
+
     private T Res<T>(string key) => (T)owner.FindResource(key);
 
     public Brush Brush(string key) => Res<Brush>(key);
@@ -107,7 +115,7 @@ internal sealed class UiKit(FrameworkElement owner)
                     Child = new TextBlock { Text = Tr(label), Style = Res<Style>("Body"), Foreground = on ? Brush("TextBrush") : Brush("MutedTextBrush") },
                 },
             };
-            System.Windows.Automation.AutomationProperties.SetName(b, $"{name}: {label}{(on ? ", selected" : "")}");
+            NameWithState(b, $"{name}: {label}", on ? ", selected" : "");
             b.Click += (_, _) => pick(value);
             row.Children.Add(b);
         }
@@ -132,7 +140,7 @@ internal sealed class UiKit(FrameworkElement owner)
         Grid.SetColumn(toggle, 1);
         grid.Children.Add(toggle);
         var b = new Button { Content = grid, Style = Res<Style>("MenuRow"), HorizontalContentAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(-12, 4, 0, 0) };
-        System.Windows.Automation.AutomationProperties.SetName(b, $"{label}: {(on ? "on" : "off")}");
+        NameWithState(b, label, on ? ": on" : ": off");
         if (hint is not null)
         {
             System.Windows.Automation.AutomationProperties.SetHelpText(b, hint);
@@ -195,7 +203,7 @@ internal sealed class UiKit(FrameworkElement owner)
             Content = box, Style = Res<Style>("MenuRow"), Padding = new Thickness(6), HorizontalAlignment = HorizontalAlignment.Left,
             VerticalAlignment = VerticalAlignment.Center, ToolTip = tooltip is null ? null : Tr(tooltip),
         };
-        System.Windows.Automation.AutomationProperties.SetName(b, $"{name}, {(on ? "on" : "off")}");
+        NameWithState(b, name, on ? ", on" : ", off");
         b.Click += (_, _) => set(!on);
         return b;
     }
