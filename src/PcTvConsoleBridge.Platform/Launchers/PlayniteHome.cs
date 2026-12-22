@@ -104,7 +104,7 @@ public sealed class PlayniteHome(PlayniteSettings settings, Action<string> log) 
         return Task.FromResult(starting);
     }
 
-    public async Task CloseToBackgroundAsync(CancellationToken cancel)
+    public async Task CloseToBackgroundAsync(Func<bool> stillWanted, CancellationToken cancel)
     {
         if (!IsRunning())
         {
@@ -120,13 +120,23 @@ public sealed class PlayniteHome(PlayniteSettings settings, Action<string> log) 
             log("Playnite Fullscreen didn't close within 15 s");
             return;
         }
+        await StartInTrayAsync(stillWanted, cancel).ConfigureAwait(false);
+    }
+
+    private async Task StartInTrayAsync(Func<bool> stillWanted, CancellationToken cancel)
+    {
         await Task.Delay(1500, cancel).ConfigureAwait(false);
+        if (!stillWanted())
+        {
+            log("Playnite: Fullscreen closed, but it is wanted on the TV again: Desktop not started");
+            return;
+        }
         SafeProcess.Start(DesktopExePath, ["--startclosedtotray", "--hidesplashscreen"]);
         log("Playnite: Fullscreen closed, Desktop started in the tray");
     }
 
     /// <summary>Closes Fullscreen and starts it again (on the TV: the screen is fixed in its settings first).</summary>
-    public async Task<bool> RestartAsync(TvScreenSpot tv, CancellationToken cancel)
+    public async Task<bool> RestartAsync(Func<TvScreenSpot> tv, Func<bool> stillWanted, CancellationToken cancel)
     {
         foreach (WindowInfo w in new WindowReader().ReadAll(ScreenReader.Read()).Where(w => w.ExeName == PlayniteRules.FullscreenExe && w.IsMainWindow))
         {
@@ -136,7 +146,14 @@ public sealed class PlayniteHome(PlayniteSettings settings, Action<string> log) 
         {
             return false;
         }
-        await OpenAsync(tv, cancel).ConfigureAwait(false);
+        if (stillWanted())
+        {
+            await OpenAsync(tv(), cancel).ConfigureAwait(false);
+        }
+        else
+        {
+            await StartInTrayAsync(() => !stillWanted(), cancel).ConfigureAwait(false);   // the TV left meanwhile
+        }
         return true;
     }
 

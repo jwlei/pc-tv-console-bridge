@@ -42,10 +42,14 @@ public interface IConsoleHome
 
     /// <summary>Closes and starts it again on the TV (for homes with <see cref="MovesByRestart"/>). False when it
     /// didn't close in time.</summary>
-    Task<bool> RestartAsync(TvScreenSpot tv, CancellationToken cancel);
+    /// <param name="tv">Asked once it has closed: that takes a while, and the screens may have changed since.</param>
+    /// <param name="stillWanted">Asked at the same moment: false = the TV left meanwhile, it goes to the background.</param>
+    Task<bool> RestartAsync(Func<TvScreenSpot> tv, Func<bool> stillWanted, CancellationToken cancel);
 
     /// <summary>Closes the TV mode, back to the tray/background. Never called while a game runs.</summary>
-    Task CloseToBackgroundAsync(CancellationToken cancel);
+    /// <param name="stillWanted">Asked once it has closed: false = wanted on the TV again, so nothing else is started
+    /// that would get in the way.</param>
+    Task CloseToBackgroundAsync(Func<bool> stillWanted, CancellationToken cancel);
 
     /// <summary>Called a few seconds after it stopped: prepare the next start (screen, start filter…).</summary>
     void AfterStopped(TvScreenSpot tv);
@@ -133,16 +137,9 @@ public static class PlayniteRules
         {
             return null;
         }
-        foreach (WindowInfo w in all)
-        {
-            if (w.ExeName != FullscreenExe || !w.IsMainWindow || w.IsMinimized || (movedByHand?.Invoke(w) ?? false)
-                || w.Bounds.Width < 400 || w.Bounds.Height < 300)
-            {
-                continue;
-            }
-            return layout.IsTv(w.ScreenId) ? null : w;
-        }
-        return null;
+        List<WindowInfo> windows = [.. all.Where(w => w.ExeName == FullscreenExe && w.IsMainWindow && !w.IsMinimized
+                                                     && w.Bounds.Width >= 400 && w.Bounds.Height >= 300)];
+        return windows.Any(w => layout.IsTv(w.ScreenId)) ? null : windows.FirstOrDefault(w => !(movedByHand?.Invoke(w) ?? false));
     }
 }
 

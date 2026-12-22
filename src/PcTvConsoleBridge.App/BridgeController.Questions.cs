@@ -40,7 +40,7 @@ internal sealed partial class BridgeController
     {
         (_, ScreenLayout layout, IReadOnlyList<WindowInfo> windows) = Snap();
         bool onTv = TvMode && layout.Tv is not null;
-        if (onTv && (_rules.IsGameRunning(windows) || _splashUp || _homeBusy))
+        if (onTv && (_rules.IsGameRunning(windows) || _splashUp || _homeTurns.Busy))
         {
             return;   // after the game, once the console home is back
         }

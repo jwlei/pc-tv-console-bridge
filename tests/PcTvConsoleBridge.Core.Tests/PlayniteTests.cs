@@ -74,6 +74,17 @@ public class PlayniteRulesTests
     }
 
     [Fact]
+    public void A_second_window_at_the_desk_doesnt_count_while_one_is_on_the_tv()
+    {
+        WindowInfo onDesk = MainWin(DeskScreen);
+        WindowInfo onTv = MainWin(TvScreen) with { Handle = 99 };
+        Assert.Null(PlayniteRules.MainWindowOffTv([onDesk, onTv], _layout));   // whatever the order
+        Assert.Null(PlayniteRules.MainWindowOffTv([onTv, onDesk], _layout));
+        Assert.Null(HomeWindowRules.MainWindowOffTv([onDesk, onTv], _layout, PlayniteRules.IsFullscreenMain));
+        Assert.Equal(onDesk, HomeWindowRules.MainWindowOffTv([onDesk], _layout, PlayniteRules.IsFullscreenMain));
+    }
+
+    [Fact]
     public void Satellite_placement_fills_or_centres()
     {
         Assert.Equal(TvScreen.Bounds, SatellitePlacement.Target(Overlay(DeskScreen), _layout));

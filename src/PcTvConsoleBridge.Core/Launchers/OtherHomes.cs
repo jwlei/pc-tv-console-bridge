@@ -25,7 +25,7 @@ public static class ConsoleHomeNames
 public static class HomeWindowRules
 {
     /// <summary>The home's main window when it is open (not minimised) on another screen than the TV, else null.
-    /// Windows the user moved by hand are skipped.</summary>
+    /// Windows the user moved by hand are skipped; one of its windows on the TV means all is well.</summary>
     public static WindowInfo? MainWindowOffTv(IReadOnlyList<WindowInfo> all, ScreenLayout layout, Func<WindowInfo, bool> isMain)
     {
         ArgumentNullException.ThrowIfNull(all);
@@ -35,8 +35,8 @@ public static class HomeWindowRules
         {
             return null;
         }
-        WindowInfo? main = all.FirstOrDefault(w => isMain(w) && !w.IsMinimized);
-        return main is null || layout.IsTv(main.ScreenId) ? null : main;
+        List<WindowInfo> mains = [.. all.Where(w => isMain(w) && !w.IsMinimized)];
+        return mains.Any(w => layout.IsTv(w.ScreenId)) ? null : mains.FirstOrDefault();
     }
 }
 

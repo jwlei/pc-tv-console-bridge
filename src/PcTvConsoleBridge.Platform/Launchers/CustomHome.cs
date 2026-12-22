@@ -54,17 +54,20 @@ public sealed class CustomHome(CustomLauncherSettings settings, Action<string> l
         return Task.FromResult(true);
     }
 
-    public async Task<bool> RestartAsync(TvScreenSpot tv, CancellationToken cancel)
+    public async Task<bool> RestartAsync(Func<TvScreenSpot> tv, Func<bool> stillWanted, CancellationToken cancel)
     {
         if (!await CloseAsync(cancel).ConfigureAwait(false))
         {
             return false;
         }
-        await OpenAsync(tv, cancel).ConfigureAwait(false);
+        if (stillWanted())
+        {
+            await OpenAsync(tv(), cancel).ConfigureAwait(false);
+        }
         return true;
     }
 
-    public async Task CloseToBackgroundAsync(CancellationToken cancel)
+    public async Task CloseToBackgroundAsync(Func<bool> stillWanted, CancellationToken cancel)
     {
         if (!settings.CloseWhenTvLeaves)
         {

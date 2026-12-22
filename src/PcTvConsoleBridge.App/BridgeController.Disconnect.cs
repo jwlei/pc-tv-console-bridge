@@ -45,7 +45,7 @@ internal sealed partial class BridgeController
             _last,
             _tvModeOffAt is TimeSpan off ? Now - off : null,
             HomeOnTv: windows.Any(w => OnTv(w) && IsHomeMain(w)),
-            HomeBusy: _homeBusy || _closeHomeAfterGame || _splashUp,
+            HomeBusy: _homeTurns.Busy || _closeHomeAfterGame || _splashUp,
             GameOnTv: windows.Any(w => OnTv(w) && _rules.Games.IsGame(w.ExePath))));
         if (whyNot is not null)
         {

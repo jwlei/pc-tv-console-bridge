@@ -356,6 +356,10 @@ internal sealed partial class BridgeController
     /// every few seconds makes the screens flicker and can leave the game black).</summary>
     private bool PutOnTv(WindowInfo w, ScreenSnapshot screens, ScreenLayout layout)
     {
+        if (_cantMove.Contains(w.Handle))
+        {
+            return false;   // an administrator's window: it never moved, so it doesn't "keep moving back" either
+        }
         switch (_putBacks.Next(w.Handle, Now))
         {
             case PutBack.Move:
@@ -588,12 +592,17 @@ internal sealed partial class BridgeController
             {
                 _deskBounds = null;
                 InvalidateSnap();
+                _screensReady = WaitForScreensAsync(tvMustBeMain: true);   // nothing is moved until the TV is in its new place
             }
         }
         else if (game is null && _display.TvMainForGame && _display.RestoreAfterGame())
         {
             _deskBounds = null;
             InvalidateSnap();   // programs that started at the TV's scaling are asked about at TV mode off
+            if (TvMode)
+            {
+                _screensReady = WaitForScreensAsync(tvMustBeMain: false);
+            }
         }
     }
 

@@ -23,6 +23,11 @@
 - TV mode no longer gets stuck waiting for the screens after it started Steam first and there was nothing to change.
 - The tray menu names the detection method in use when the TV can't be asked, and manual mode no longer shows an ADB
   error.
+- The TV coming back while Playnite was still closing: Playnite now opens on the TV once it has closed. Before, the
+  two got in each other's way and the TV could end up without Playnite. The same goes for the TV leaving while it opens.
+- Playnite is no longer restarted while the screens are still being rearranged at the start of TV mode, or because one
+  of its two windows is at the desk while the other is on the TV.
+- Big Picture and custom launchers that keep leaving the TV are left alone after 3 moves in 30 seconds.
 - Playnite that opens half across two screens, or in the wrong size, is put back to fill the TV.
 - Sound: a browser opening a tab no longer counts as "started again" (a check and a log line every minute), and
   sound isn't moved while the screens are still being rearranged at the start of TV mode.

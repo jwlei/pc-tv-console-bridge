@@ -131,6 +131,7 @@ internal sealed partial class BridgeController : IDisposable
         _stateStore = new JsonFileStore<AppState>(paths.StateFile);
         _display = new DisplayOptionsService(() => _settings, _stateStore, _log, _preview);
         _fullResolution = new FullResolutionService(() => _settings, _stateStore, _log, _notify, Ask, _preview);
+        _homeTurns = new HomeTurns(e => _log.Write("ERROR with the console home: " + e.Message));
         _mouseTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = GuideInterval };
         _mouseTimer.Tick += (_, _) => EnforceMouseLock();
         _saveStateTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromSeconds(2) };

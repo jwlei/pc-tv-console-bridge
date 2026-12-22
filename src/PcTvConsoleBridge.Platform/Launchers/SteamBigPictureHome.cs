@@ -55,13 +55,13 @@ public sealed class SteamBigPictureHome(SteamSettings settings, Action<string> l
         return Task.FromResult(Send(SteamBigPictureRules.OpenLink) && starting);
     }
 
-    public async Task<bool> RestartAsync(TvScreenSpot tv, CancellationToken cancel)
+    public async Task<bool> RestartAsync(Func<TvScreenSpot> tv, Func<bool> stillWanted, CancellationToken cancel)
     {
-        await CloseToBackgroundAsync(cancel).ConfigureAwait(false);
-        return await OpenAsync(tv, cancel).ConfigureAwait(false) || IsRunning();
+        await CloseToBackgroundAsync(stillWanted, cancel).ConfigureAwait(false);
+        return !stillWanted() || await OpenAsync(tv(), cancel).ConfigureAwait(false) || IsRunning();
     }
 
-    public async Task CloseToBackgroundAsync(CancellationToken cancel)
+    public async Task CloseToBackgroundAsync(Func<bool> stillWanted, CancellationToken cancel)
     {
         if (!IsRunning() || !Send(SteamBigPictureRules.CloseLink))
         {
