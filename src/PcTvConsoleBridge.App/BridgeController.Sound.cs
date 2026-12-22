@@ -14,7 +14,7 @@ internal sealed partial class BridgeController
 {
     private readonly HashSet<string> _soundOnTv = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, SoundMove> _soundChecks = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, HashSet<int>> _knownPids = new(StringComparer.OrdinalIgnoreCase);
+    private readonly RestartWatch _restarts = new();
     private IAppAudioRouter? _audio;
 
     /// <summary>A sound move being checked: where it should play, since when, whether the process started after
@@ -56,44 +56,37 @@ internal sealed partial class BridgeController
     /// Every second: did the programs whose sound was sent somewhere really move? Many older games (XAudio2 2.7)
     /// and browsers keep an output they already opened until they restart, even though Windows accepted the setting.
     /// Also watches programs whose sound is on the TV for a new process (a restart): it should open its sound on the
-    /// TV by itself — if not, it ignores Windows' per-app setting.
+    /// TV by itself — if not, it ignores Windows' per-app setting. Windows is asked off the UI thread, once per check
+    /// for all programs.
     /// </summary>
-    private void CheckSoundMoves()
+    private async Task CheckSoundMovesAsync()
     {
         if (_audio is null || _preview)
         {
             return;
         }
+        IReadOnlyDictionary<string, IReadOnlyList<int>> running = await Task.Run(Platform.Processes.SafeProcess.RunningProcesses);
+        IReadOnlyList<int> ProcessesOf(string exe) => running.TryGetValue(exe, out IReadOnlyList<int>? pids) ? pids : [];
         foreach (string exe in _soundOnTv)
         {
-            IReadOnlyList<int> pids = Platform.Processes.SafeProcess.ProcessIdsOf(exe);
-            if (!_knownPids.TryGetValue(exe, out HashSet<int>? known))
-            {
-                _knownPids[exe] = [.. pids];
-                continue;
-            }
-            // A restart = only new processes. A new process next to the old ones is a browser opening a tab, or a
-            // second copy that only hands over to the first (Playnite), not a start.
-            if (TvMode && pids.Count > 0 && !pids.Any(known.Contains) && !_soundChecks.ContainsKey(exe))
+            if (_restarts.Restarted(exe, ProcessesOf(exe)) && TvMode && !_soundChecks.ContainsKey(exe))
             {
                 _log.Write($"{exe} started again: checking that its sound opens on the TV");
                 StartSoundCheck(exe, toTv: true, fresh: true);
             }
-            known.Clear();
-            known.UnionWith(pids);
         }
         if (_soundChecks.Count == 0)
         {
             return;
         }
 
-        IReadOnlyDictionary<int, IReadOnlyList<string>> sessions = AudioDevices.SessionsByProcess();
-        IReadOnlyList<AudioDevice> outputs = AudioDevices.ListOutputs();
+        (IReadOnlyDictionary<int, IReadOnlyList<string>> sessions, IReadOnlyList<AudioDevice> outputs) =
+            await Task.Run(() => (AudioDevices.SessionsByProcess(), AudioDevices.ListOutputs()));
         string Name(string id) => outputs.FirstOrDefault(d => string.Equals(d.Id, id, StringComparison.OrdinalIgnoreCase))?.Name ?? "another output";
 
         foreach ((string exe, SoundMove move) in _soundChecks.ToList())
         {
-            var inUse = Platform.Processes.SafeProcess.ProcessIdsOf(exe)
+            var inUse = ProcessesOf(exe)
                 .SelectMany(pid => sessions.TryGetValue(pid, out IReadOnlyList<string>? d) ? d : [])
                 .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
             TimeSpan elapsed = Now - move.Since;
@@ -179,7 +172,7 @@ internal sealed partial class BridgeController
             if (Route(exe, toTv: true))
             {
                 _soundOnTv.Add(exe);
-                _knownPids[exe] = [.. Platform.Processes.SafeProcess.ProcessIdsOf(exe)];
+                _restarts.Forget(exe);
                 _log.Write($"sound of {exe} → TV");
                 StartSoundCheck(exe, toTv: true, fresh: false);
                 ScheduleStateSave();
@@ -190,7 +183,7 @@ internal sealed partial class BridgeController
             if (Route(exe, toTv: false))
             {
                 _soundOnTv.Remove(exe);
-                _knownPids.Remove(exe);
+                _restarts.Forget(exe);
                 _log.Write($"sound of {exe} → desk");
                 StartSoundCheck(exe, toTv: false, fresh: false);
                 ScheduleStateSave();
@@ -214,7 +207,7 @@ internal sealed partial class BridgeController
                 continue;
             }
             _soundOnTv.Remove(exe);
-            _knownPids.Remove(exe);
+            _restarts.Forget(exe);
             StartSoundCheck(exe, toTv: false, fresh: false, mayReload: reload);
         }
         ScheduleStateSave();

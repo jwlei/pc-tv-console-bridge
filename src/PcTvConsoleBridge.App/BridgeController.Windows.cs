@@ -57,8 +57,9 @@ internal sealed partial class BridgeController
         Every("console home", TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5), () => _home is not null, () => TvMode || _closeHomeAfterGame, WatchHome);
         Every("sound follows windows", TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(3),
             () => _audio is not null && _settings.Sound.FollowWindows && (TvMode || _soundOnTv.Count > 0), () => true, () => SyncSound(force: false));
-        Every("sound check", TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2),
-            () => _audio is not null && (_soundChecks.Count > 0 || _soundOnTv.Count > 0), () => false, CheckSoundMoves);
+        // With TV mode off only the moves just made are checked: programs that keep the TV setting may stay listed for weeks.
+        EveryAsync("sound check", TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(2),
+            () => _audio is not null && (_soundChecks.Count > 0 || (TvMode && _soundOnTv.Count > 0)), CheckSoundMovesAsync);
         EveryAsync("TV as main display for a game", TimeSpan.FromMilliseconds(500), TimeSpan.FromSeconds(2),
             () => (TvMode && _settings.Games.TvMainExes.Count > 0) || _display.TvMainForGame, WatchTvMainGames);
         StartQuestions();

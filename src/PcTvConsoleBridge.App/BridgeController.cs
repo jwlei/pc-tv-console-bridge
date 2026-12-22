@@ -374,6 +374,7 @@ internal sealed partial class BridgeController : IDisposable
         // Taken before TV mode off moves the games to the desk; RunTrigger reads it before TV mode turns on again.
         _gamesSentToDesk = on ? EmptyHandles : _rules.GameWindowsOnTv(Snap().Windows, Layout());
         TvMode = on;
+        _restarts.Clear();   // not watched while TV mode is off: what started meanwhile isn't a restart
         _log.Write($"TV mode {(on ? "ON" : "OFF")}: {reason}");
         InvalidateSnap();
         UpdateWatcherPace();

@@ -172,12 +172,16 @@ public static class SafeProcess
     }
 
     /// <summary>The program file names ("game.exe") of every running process, in one pass (cheaper than asking per program).</summary>
-    public static IReadOnlySet<string> RunningExeNames()
+    public static IReadOnlySet<string> RunningExeNames() => RunningProcesses().Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Every running program ("game.exe", any case) with its process IDs, in one pass.</summary>
+    public static IReadOnlyDictionary<string, IReadOnlyList<int>> RunningProcesses()
     {
         Process[] all = Process.GetProcesses();
         try
         {
-            return all.Select(p => p.ProcessName + ".exe").ToHashSet(StringComparer.OrdinalIgnoreCase);
+            return all.GroupBy(p => p.ProcessName + ".exe", StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => (IReadOnlyList<int>)[.. g.Select(p => p.Id)], StringComparer.OrdinalIgnoreCase);
         }
         finally
         {
