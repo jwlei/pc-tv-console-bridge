@@ -62,6 +62,30 @@ public class ProgramOptionsTests
     }
 
     [Fact]
+    public void A_program_chosen_as_game_is_one_wherever_it_is()
+    {
+        AppSettings s = ProgramOptions.With(Empty, new ProgramOption("indie.exe", false, false, false, false, IsGame: true));
+        Assert.Equal(["indie.exe"], s.Games.GameExes);
+        Assert.True(ProgramOptions.From(s).Single().IsGame);
+        Assert.Empty(SettingsValidator.Validate(s));
+        Assert.True(Core.Games.GameCatalog.For([], s.Games).IsGame(@"C:\Tools\indie.exe"));
+        Assert.False(Core.Games.GameCatalog.For([], Empty.Games).IsGame(@"C:\Tools\indie.exe"));
+        Assert.Empty(ProgramOptions.Remove(s, "indie.exe").Games.GameExes);
+    }
+
+    [Fact]
+    public void Game_excludes_desk_and_launcher_the_newest_wins()
+    {
+        AppSettings desk = ProgramOptions.With(Empty, new ProgramOption("a.exe", StaysAtDesk: true, false, false, false));
+        AppSettings game = ProgramOptions.With(desk, new ProgramOption("a.exe", StaysAtDesk: true, false, false, false, IsGame: true));
+        Assert.Equal([new ProgramOption("a.exe", false, false, false, false, IsGame: true)], ProgramOptions.From(game));
+        AppSettings launcher = ProgramOptions.With(game, new ProgramOption("a.exe", false, IsLauncher: true, false, false, IsGame: true));
+        Assert.Equal([new ProgramOption("a.exe", false, true, false, false)], ProgramOptions.From(launcher));
+        AppSettings both = Empty with { Games = Empty.Games with { GameExes = ["a.exe"], IgnoredExes = ["A.exe"] } };
+        Assert.NotEmpty(SettingsValidator.Validate(both));
+    }
+
+    [Fact]
     public void Tv_main_screen_names_must_be_program_files()
     {
         AppSettings bad = Empty with { Games = Empty.Games with { TvMainExes = [@"C:\Games\racer.exe"] } };

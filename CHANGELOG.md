@@ -28,6 +28,12 @@
 - Playnite is no longer restarted while the screens are still being rearranged at the start of TV mode, or because one
   of its two windows is at the desk while the other is on the TV.
 - Big Picture and custom launchers that keep leaving the TV are left alone after 3 moves in 30 seconds.
+- PlayBridge using the processor all day at the desk when a program that had played on the TV wasn't running.
+- Android TV 12 and older: the app in front wasn't recognised, so TV mode never turned on, and "Learn PC input" could
+  still say "Found it".
+- Settings → Games → Per-program options: choosing "Game" did nothing. It now makes a program outside the game folders
+  a game. "By folder" is the new name for "nothing chosen".
+- Borderless full-screen programs at the desk are no longer shrunk to leave room for the taskbar.
 - Playnite that opens half across two screens, or in the wrong size, is put back to fill the TV.
 - Sound: a browser opening a tab no longer counts as "started again" (a check and a log line every minute), and
   sound isn't moved while the screens are still being rearranged at the start of TV mode.

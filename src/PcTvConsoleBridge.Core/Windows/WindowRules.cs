@@ -89,7 +89,8 @@ public sealed class WindowRules
     /// A normal (not maximised or minimised) window wider or taller than the work area of the screen it is on.
     /// Programs remember their size in pixels: one closed while it was on the TV at 300 % comes back three times too
     /// big on a 100 % desk screen and spreads over several screens. That happens most when the TV was the main
-    /// display, because then every program opens on the TV.
+    /// display, because then every program opens on the TV. A window that fills its screen exactly is full screen on
+    /// purpose (a borderless game or video player), not too big.
     /// </summary>
     public static bool IsTooBigForItsScreen(WindowInfo w, ScreenLayout layout)
     {
@@ -99,7 +100,9 @@ public sealed class WindowRules
         {
             return false;
         }
-        return w.Bounds.Width > screen.WorkArea.Width + BorderSlack || w.Bounds.Height > screen.WorkArea.Height + BorderSlack;
+        bool fullScreen = w.Bounds.Covers(screen.Bounds) &&
+                          w.Bounds.Width <= screen.Bounds.Width + BorderSlack && w.Bounds.Height <= screen.Bounds.Height + BorderSlack;
+        return !fullScreen && (w.Bounds.Width > screen.WorkArea.Width + BorderSlack || w.Bounds.Height > screen.WorkArea.Height + BorderSlack);
     }
 
     /// <summary>

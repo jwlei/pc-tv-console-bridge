@@ -6,9 +6,11 @@ namespace PcTvConsoleBridge.Core.Settings;
 /// <param name="SoundStays">Its sound is never moved (<see cref="SoundSettings.IgnoredExes"/>).</param>
 /// <param name="NoFullResolution">Never given the full-resolution setting (<see cref="GameSettings.NoFullResolutionExes"/>).</param>
 /// <param name="TvMain">The TV is Windows' main display while it runs (<see cref="GameSettings.TvMainExes"/>).</param>
-public sealed record ProgramOption(string Exe, bool StaysAtDesk, bool IsLauncher, bool SoundStays, bool NoFullResolution, bool TvMain = false)
+/// <param name="IsGame">A game wherever it is, not only in a game folder (<see cref="GameSettings.GameExes"/>).</param>
+public sealed record ProgramOption(string Exe, bool StaysAtDesk, bool IsLauncher, bool SoundStays, bool NoFullResolution, bool TvMain = false,
+    bool IsGame = false)
 {
-    public bool Any => StaysAtDesk || IsLauncher || SoundStays || NoFullResolution || TvMain;
+    public bool Any => StaysAtDesk || IsLauncher || SoundStays || NoFullResolution || TvMain || IsGame;
 }
 
 /// <summary>
@@ -21,15 +23,15 @@ public static class ProgramOptions
     {
         ArgumentNullException.ThrowIfNull(s);
         IEnumerable<string> soundOwn = s.Sound.IgnoredExes.Except(Sound.SoundPlanner.DefaultIgnoredExes, StringComparer.OrdinalIgnoreCase);
-        var exes = s.Games.IgnoredExes.Concat(s.Games.LauncherExes).Concat(soundOwn).Concat(s.Games.NoFullResolutionExes)
+        var exes = s.Games.GameExes.Concat(s.Games.IgnoredExes).Concat(s.Games.LauncherExes).Concat(soundOwn).Concat(s.Games.NoFullResolutionExes)
             .Concat(s.Games.TvMainExes).Distinct(StringComparer.OrdinalIgnoreCase);
         return [.. exes.Select(e => new ProgramOption(e,
             Has(s.Games.IgnoredExes, e), Has(s.Games.LauncherExes, e), Has(s.Sound.IgnoredExes, e), Has(s.Games.NoFullResolutionExes, e),
-            Has(s.Games.TvMainExes, e)))];
+            Has(s.Games.TvMainExes, e), Has(s.Games.GameExes, e)))];
     }
 
-    /// <summary>Writes one program's choices back into the lists. "Stays at the desk" and "launcher" exclude each other
-    /// (the one just switched on wins); all off = the program is gone from every list.</summary>
+    /// <summary>Writes one program's choices back into the lists. "Stays at the desk", "launcher" and "game" exclude each
+    /// other (the one just switched on wins); all off = the program is gone from every list.</summary>
     public static AppSettings With(AppSettings s, ProgramOption o)
     {
         ArgumentNullException.ThrowIfNull(s);
@@ -39,6 +41,10 @@ public static class ProgramOptions
         {
             o = before.IsLauncher ? o with { IsLauncher = false } : o with { StaysAtDesk = false };
         }
+        if (o.IsGame && (o.StaysAtDesk || o.IsLauncher))
+        {
+            o = before.IsGame ? o with { IsGame = false } : o with { StaysAtDesk = false, IsLauncher = false };
+        }
         if (o.StaysAtDesk)
         {
             o = o with { TvMain = false };   // a desk program never makes the TV the main display
@@ -47,6 +53,7 @@ public static class ProgramOptions
         {
             Games = s.Games with
             {
+                GameExes = Set(s.Games.GameExes, o.Exe, o.IsGame),
                 IgnoredExes = Set(s.Games.IgnoredExes, o.Exe, o.StaysAtDesk),
                 LauncherExes = Set(s.Games.LauncherExes, o.Exe, o.IsLauncher),
                 NoFullResolutionExes = Set(s.Games.NoFullResolutionExes, o.Exe, o.NoFullResolution),

@@ -20,7 +20,16 @@ public sealed class GameCatalog
 
     private readonly HashSet<string> _alsoGames;
 
-    /// <param name="alsoGames">Program file names that count as games wherever they are (games' own launchers).</param>
+    /// <summary>The catalog for the user's settings: found and own folders, games and launchers by name, desk programs.</summary>
+    public static GameCatalog For(IEnumerable<string> foundFolders, Settings.GameSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(foundFolders);
+        ArgumentNullException.ThrowIfNull(settings);
+        return new GameCatalog(foundFolders.Concat(settings.ExtraFolders), settings.IgnoredExes, settings.GameExes.Concat(settings.LauncherExes));
+    }
+
+    /// <param name="alsoGames">Program file names that count as games wherever they are (chosen as "Game", and games' own
+    /// launchers).</param>
     public GameCatalog(IEnumerable<string> roots, IEnumerable<string>? ignoredExes = null, IEnumerable<string>? alsoGames = null)
     {
         ArgumentNullException.ThrowIfNull(roots);

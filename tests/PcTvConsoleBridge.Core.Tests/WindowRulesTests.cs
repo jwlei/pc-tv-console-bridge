@@ -78,6 +78,18 @@ public class WindowRulesTests
     }
 
     [Fact]
+    public void Borderless_full_screen_program_at_the_desk_is_not_resized()
+    {
+        ScreenRect screen = _layout.ById(AppOnDesk().ScreenId)!.Bounds;
+        WindowInfo fullScreen = AppOnDesk() with { Bounds = screen };
+        Assert.Equal(NewWindowAction.None, _rules.DecideNewWindow(fullScreen, _layout, tvModeOn: false, false, false));
+
+        // Covering the screen and well beyond it is the TV-sized window, not full screen.
+        WindowInfo tvSize = AppOnDesk() with { Bounds = ScreenRect.FromSize(screen.Left - 10, screen.Top, screen.Width * 2, screen.Height) };
+        Assert.Equal(NewWindowAction.FitToScreen, _rules.DecideNewWindow(tvSize, _layout, tvModeOn: false, false, false));
+    }
+
+    [Fact]
     public void Windows_that_fit_their_screen_or_are_maximised_or_games_are_not_resized()
     {
         // Snapped to fill the screen: the invisible borders make it a little bigger than the work area.

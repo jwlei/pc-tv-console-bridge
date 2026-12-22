@@ -15,6 +15,8 @@ internal sealed class GamesPage(SettingsDraft draft) : SettingsPageBase(draft)
     /// <summary>What a program is: one choice, because these exclude each other.</summary>
     private enum ProgramType
     {
+        /// <summary>Nothing chosen: a game when it is in a game folder.</summary>
+        ByFolder,
         Game,
         Launcher,
         Desk,
@@ -94,7 +96,7 @@ internal sealed class GamesPage(SettingsDraft draft) : SettingsPageBase(draft)
                 error.Text = "It's already in the list.";
                 return;
             }
-            _pendingProgram = name;   // shown as a normal game until something is changed
+            _pendingProgram = name;   // shown without a type until something is chosen
             Rebuild();
         }
         input.KeyDown += (_, k) =>
@@ -108,12 +110,13 @@ internal sealed class GamesPage(SettingsDraft draft) : SettingsPageBase(draft)
             Kit.SmallButton("Browse…", () => Add(PickProgram("Choose the program"))));
         addRow.Margin = new Thickness(0, 10, 0, 0);
         panel.Children.Add(addRow);
-        panel.Children.Add(Kit.Muted("Add a program by its file name (e.g. game.exe), then choose its type and options. A normal game " +
-                                     "with no options is taken off the list.", 11));
+        panel.Children.Add(Kit.Muted("Add a program by its file name (e.g. game.exe), then choose its type and options. A program " +
+                                     "left at \"By folder\" without options isn't kept in the list.", 11));
         panel.Children.Add(error);
 
         var legend = new StackPanel { Margin = new Thickness(0, 10, 0, 0) };
-        legend.Children.Add(Kit.Muted("Game: goes to the TV in TV mode (as games in the folders above).", 12, new Thickness(0, 2, 0, 0)));
+        legend.Children.Add(Kit.Muted("By folder: a game when it is in one of the folders above, otherwise a normal program.", 12, new Thickness(0, 2, 0, 0)));
+        legend.Children.Add(Kit.Muted("Game: a game wherever it is. It goes to the TV in TV mode.", 11, new Thickness(0, 2, 0, 0)));
         legend.Children.Add(Kit.Muted("Game launcher: a game's own launcher that opens first and comes back when the game quits. It stays " +
                                       "on the TV and is closed after the game, so the console home comes back.", 11, new Thickness(0, 2, 0, 0)));
         legend.Children.Add(Kit.Muted("Desk program: never moved to the TV and never counted as a game (tools, crash reporters, games " +
@@ -163,10 +166,13 @@ internal sealed class GamesPage(SettingsDraft draft) : SettingsPageBase(draft)
         };
         row.Children.Add(name);
 
-        ProgramType type = o.StaysAtDesk ? ProgramType.Desk : o.IsLauncher ? ProgramType.Launcher : ProgramType.Game;
+        ProgramType type = o.StaysAtDesk ? ProgramType.Desk : o.IsLauncher ? ProgramType.Launcher : o.IsGame ? ProgramType.Game : ProgramType.ByFolder;
         ComboBox kind = Kit.Dropdown(
-            [(ProgramType.Game, "Game", true), (ProgramType.Launcher, "Game launcher", true), (ProgramType.Desk, "Desk program", true)],
-            type, t => Set(x => ProgramOptions.With(x, o with { StaysAtDesk = t == ProgramType.Desk, IsLauncher = t == ProgramType.Launcher })),
+            [(ProgramType.ByFolder, "By folder", true), (ProgramType.Game, "Game", true), (ProgramType.Launcher, "Game launcher", true), (ProgramType.Desk, "Desk program", true)],
+            type, t => Set(x => ProgramOptions.With(x, o with
+            {
+                StaysAtDesk = t == ProgramType.Desk, IsLauncher = t == ProgramType.Launcher, IsGame = t == ProgramType.Game,
+            })),
             "Type of " + o.Exe, 156);
         Grid.SetColumn(kind, 1);
         row.Children.Add(kind);

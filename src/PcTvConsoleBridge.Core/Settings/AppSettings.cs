@@ -158,6 +158,9 @@ public sealed record GameSettings
     public IReadOnlyList<string> ExtraFolders { get; init; } = [];
     public IReadOnlyList<string> IgnoredExes { get; init; } = [.. Games.GameCatalog.DefaultIgnoredExes];
 
+    /// <summary>Programs that are games wherever they are (file names), next to everything in the game folders.</summary>
+    public IReadOnlyList<string> GameExes { get; init; } = [];
+
     /// <summary>Games' own launchers (program file names): treated as games, and closed when they come back after
     /// their game closed, so you land in the console home (<see cref="Games.GameLaunchers"/>).</summary>
     public IReadOnlyList<string> LauncherExes { get; init; } = [];
@@ -430,7 +433,7 @@ public static partial class SettingsValidator
                 errors.Add($"Hotkeys: \"{text}\" ({name}) isn't a valid hotkey, e.g. Alt+Shift+T.");
             }
         }
-        foreach (string exe in s.Games.IgnoredExes.Concat(s.Games.LauncherExes).Concat(s.Games.NoFullResolutionExes).Concat(s.Games.TvMainExes))
+        foreach (string exe in s.Games.GameExes.Concat(s.Games.IgnoredExes).Concat(s.Games.LauncherExes).Concat(s.Games.NoFullResolutionExes).Concat(s.Games.TvMainExes))
         {
             if (!IsExeFileName(exe))
             {
@@ -440,6 +443,10 @@ public static partial class SettingsValidator
         foreach (string exe in s.Games.LauncherExes.Intersect(s.Games.IgnoredExes, StringComparer.OrdinalIgnoreCase))
         {
             errors.Add($"Games: \"{exe}\" can't be both ignored and a game launcher.");
+        }
+        foreach (string exe in s.Games.GameExes.Intersect(s.Games.IgnoredExes, StringComparer.OrdinalIgnoreCase))
+        {
+            errors.Add($"Games: \"{exe}\" can't be both a game and a desk program.");
         }
         foreach (string folder in s.Games.ExtraFolders)
         {

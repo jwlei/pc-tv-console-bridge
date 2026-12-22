@@ -819,7 +819,7 @@ internal sealed partial class BridgeController : IDisposable
         try
         {
             IReadOnlyList<string> found = _settings.Games.AutoDetect ? GameFolderFinder.Find() : [];
-            var catalog = new GameCatalog(found.Concat(_settings.Games.ExtraFolders), _settings.Games.IgnoredExes, _settings.Games.LauncherExes);
+            var catalog = GameCatalog.For(found, _settings.Games);
             _ui.Invoke(() =>
             {
                 _rules = new WindowRules(catalog);
