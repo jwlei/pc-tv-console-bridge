@@ -118,12 +118,12 @@ public static unsafe partial class DisplayTopology
     }
 
     /// <summary>
-    /// Takes the TV out of the screen layout (like "Disconnect this display", but not saved): the other screens stay as
-    /// they are. Refused when the TV is the main display or the only screen. Returns null when done, else why not.
+    /// Takes the TV out of the screen layout (like "Disconnect this display", but not saved): the other screens keep
+    /// their places. When the TV is the main display, a desk screen becomes it in the same change
+    /// (<see cref="DeskWithoutTv"/>; <paramref name="deskMain"/> = the one that was before). Refused when the TV is
+    /// the only screen. Returns null when done, else why not.
     /// </summary>
-    public const string TvIsMainProblem = "the TV is the main display";
-
-    public static string? Disconnect(string tvHardwareId)
+    public static string? Disconnect(string tvHardwareId, string? deskMain)
     {
         if (!Query(out PathInfo[] paths, out ModeInfo[] modes))
         {
@@ -137,11 +137,6 @@ public static unsafe partial class DisplayTopology
         if (paths.Length < 2)
         {
             return "the TV is the only screen";
-        }
-        uint tvSource = paths[tv].SourceModeIndex;
-        if (tvSource < modes.Length && modes[tvSource].InfoType == ModeSource && modes[tvSource].PositionX == 0 && modes[tvSource].PositionY == 0)
-        {
-            return TvIsMainProblem;
         }
         // The other paths, with the modes they use renumbered (a mode only the TV used is left out).
         var keptModes = new List<ModeInfo>();
@@ -161,17 +156,32 @@ public static unsafe partial class DisplayTopology
             return kept;
         }
         var keptPaths = new List<PathInfo>();
+        var places = new List<(string?, ScreenPoint)>();
         for (int i = 0; i < paths.Length; i++)
         {
             if (i != tv)
             {
                 PathInfo path = paths[i];
+                if (path.SourceModeIndex < modes.Length && modes[path.SourceModeIndex] is { InfoType: ModeSource } place)
+                {
+                    places.Add((IdOf(path), new ScreenPoint(place.PositionX, place.PositionY)));
+                }
                 path.SourceModeIndex = Keep(path.SourceModeIndex);
                 path.TargetModeIndex = Keep(path.TargetModeIndex);
                 keptPaths.Add(path);
             }
         }
-        return Set([.. keptPaths], [.. keptModes]);
+        ScreenPoint shift = DeskWithoutTv.Shift(places, deskMain);
+        ModeInfo[] kept = [.. keptModes];
+        for (int i = 0; i < kept.Length; i++)
+        {
+            if (kept[i].InfoType == ModeSource)
+            {
+                kept[i].PositionX -= shift.X;
+                kept[i].PositionY -= shift.Y;
+            }
+        }
+        return Set([.. keptPaths], kept);
     }
 
     /// <summary>Back to the layout saved in Windows' display settings (the user's own). True when Windows accepted it.</summary>

@@ -99,6 +99,33 @@ public sealed class JsonFileStore<T> where T : class, new()
         }
     }
 
+    /// <summary>
+    /// Reads the file, changes the value and writes it back in one step, so no other save slips in between. Written
+    /// only when something changed. False when the file couldn't be read or written (locked by a virus scanner or a
+    /// backup, disk full): the app goes on, what it wanted to remember is lost.
+    /// </summary>
+    public bool Update(Func<T, T> change)
+    {
+        ArgumentNullException.ThrowIfNull(change);
+        lock (_lock)
+        {
+            try
+            {
+                T before = Load().Value;
+                T after = change(before);
+                if (!after.Equals(before))
+                {
+                    WriteAtomically(after);
+                }
+                return true;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+    }
+
     private void WriteAtomically(T value)
     {
         string dir = System.IO.Path.GetDirectoryName(Path)!;

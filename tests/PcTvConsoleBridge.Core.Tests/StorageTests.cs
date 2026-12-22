@@ -59,6 +59,39 @@ public sealed class StorageTests : IDisposable
     }
 
     [Fact]
+    public void Update_changes_only_what_is_asked_and_keeps_earlier_updates()
+    {
+        var store = new JsonFileStore<AppState>(Path.Combine(_dir, "state.json"));
+        Assert.True(store.Update(s => s with { DisplaysChanged = true }));
+        Assert.True(store.Update(s => s with { HdrTurnedOn = true, HdrScreenId = "TVX0001" }));
+        AppState back = store.Load().Value;
+        Assert.True(back.DisplaysChanged);
+        Assert.Equal((true, "TVX0001"), (back.HdrTurnedOn, back.HdrScreenId));
+    }
+
+    [Fact]
+    public void Update_without_a_change_writes_nothing()
+    {
+        string path = Path.Combine(_dir, "state.json");
+        var store = new JsonFileStore<AppState>(path);
+        Assert.True(store.Update(s => s with { DisplaysChanged = false }));
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public void Update_of_a_locked_file_says_so_instead_of_throwing()
+    {
+        string path = Path.Combine(_dir, "state.json");
+        var store = new JsonFileStore<AppState>(path);
+        store.Save(new AppState { DisplaysChanged = true });
+        using (new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.False(store.Update(s => s with { DisplaysChanged = false }));
+        }
+        Assert.True(store.Load().Value.DisplaysChanged);   // untouched, and not set aside as broken
+    }
+
+    [Fact]
     public void Broken_file_is_set_aside_and_defaults_used()
     {
         string path = Path.Combine(_dir, "settings.json");

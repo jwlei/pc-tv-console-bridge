@@ -37,4 +37,7 @@ public sealed record AppState
 
     /// <summary>The app turned HDR on on the TV: turned back off the same way.</summary>
     public bool HdrTurnedOn { get; init; }
+
+    /// <summary>The screen HDR was turned on for (another TV may be chosen meanwhile). Empty = the TV in the settings.</summary>
+    public string HdrScreenId { get; init; } = "";
 }

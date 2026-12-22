@@ -14,11 +14,10 @@ namespace PcTvConsoleBridge.App;
 internal sealed partial class BridgeController
 {
     private static readonly TimeSpan DisconnectGap = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan DisconnectRetry = TimeSpan.FromMinutes(5);
 
     private TimeSpan? _tvModeOffAt;
     private TimeSpan? _lastDisconnectAt;
-    private TimeSpan? _disconnectFailedAt;
+    private readonly RetryPace _disconnectPace = new(TimeSpan.FromSeconds(30), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5));
     private readonly HashSet<string> _keepTvConnected = [];
     private string? _disconnectWait;
 
@@ -29,7 +28,7 @@ internal sealed partial class BridgeController
     private bool WantsDisconnect() =>
         !TvMode && _settings.Tv.DisconnectOutsideTvMode && !_preview && _keepTvConnected.Count == 0
         && (_lastDisconnectAt is null || Now - _lastDisconnectAt.Value > DisconnectGap)
-        && (_disconnectFailedAt is null || Now - _disconnectFailedAt.Value > DisconnectRetry);
+        && _disconnectPace.Due(Now);
 
     private void DisconnectTvIfIdle()
     {
@@ -61,13 +60,13 @@ internal sealed partial class BridgeController
         _lastDisconnectAt = Now;
         if (_display.DisconnectTv())
         {
-            _disconnectFailedAt = null;
+            _disconnectPace.Reset();
             _deskBounds = null;
             InvalidateSnap();
         }
         else
         {
-            _disconnectFailedAt = Now;   // e.g. the TV is the main display in Windows' own settings
+            _disconnectPace.Failed(Now);
         }
     }
 

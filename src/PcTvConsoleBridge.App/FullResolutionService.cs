@@ -100,8 +100,7 @@ internal sealed class FullResolutionService
             [
                 ("Not for this game", () =>
                 {
-                    AppState state = _stateStore.Load().Value;
-                    _stateStore.Save(state with { FullResolutionDeclined = [.. state.FullResolutionDeclined.Append(w.ExePath).Distinct(StringComparer.OrdinalIgnoreCase)] });
+                    Remember(s => s with { FullResolutionDeclined = [.. s.FullResolutionDeclined.Append(w.ExePath).Distinct(StringComparer.OrdinalIgnoreCase)] });
                     _log.Write($"{w.ExeName}: you chose to keep its scaling");
                 }),
                 ("Use full resolution", () => AddFullResolution(w, game, awareness, seen, tv)),
@@ -124,8 +123,7 @@ internal sealed class FullResolutionService
             _log.Write($"couldn't set full resolution for {w.ExeName}: {e.Message}");
             return;
         }
-        AppState state = _stateStore.Load().Value;
-        _stateStore.Save(state with { FullResolutionExes = [.. state.FullResolutionExes.Append(w.ExePath).Distinct(StringComparer.OrdinalIgnoreCase)] });
+        Remember(s => s with { FullResolutionExes = [.. s.FullResolutionExes.Append(w.ExePath).Distinct(StringComparer.OrdinalIgnoreCase)] });
         _log.Write($"{w.ExeName} ({awareness} DPI) saw the TV as {seen.W}x{seen.H}: Windows' \"high DPI scaling: Application\" setting added");
         _notify($"Restart {game} for full resolution",
             $"It only sees the TV as {seen.W}×{seen.H}. From its next start it can use {tv.Width}×{tv.Height}.",
@@ -161,16 +159,23 @@ internal sealed class FullResolutionService
                 _log.Write($"couldn't remove the full-resolution setting from {WindowInfo.ExeNameOf(exe)}: {e.Message}");
             }
         }
-        _stateStore.Save(state with { FullResolutionExes = [] });
+        Remember(s => s with { FullResolutionExes = [] });
         return state.FullResolutionExes.Count;
     }
 
     /// <summary>"Forget my answers": games the user said no to are asked again.</summary>
     public void ForgetAnswers()
     {
-        AppState state = _stateStore.Load().Value;
-        _stateStore.Save(state with { FullResolutionDeclined = [] });
+        Remember(s => s with { FullResolutionDeclined = [] });
         _fullResolutionChecked.Clear();
         _log.Write("full resolution: earlier answers forgotten");
+    }
+
+    private void Remember(Func<AppState, AppState> change)
+    {
+        if (!_stateStore.Update(change))
+        {
+            _log.Write("full resolution: couldn't save state.json (in use by another program, or the disk is full)");
+        }
     }
 }

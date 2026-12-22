@@ -15,9 +15,35 @@ internal sealed partial class BridgeController
 {
     private readonly TvMainGuard _tvMainGuard = new();
 
-    private void StartTvMainWatch() =>
+    /// <summary>TV mode is on but Windows didn't list the TV then: the display options are applied when it does.</summary>
+    private bool _applyWhenTvAppears;
+
+    private void StartTvMainWatch()
+    {
         Every("TV stays the main display", TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5),
             () => TvMode && !_preview && _display.TvMainByApp && _screensReady.IsCompleted, () => false, KeepTvMain);
+        Every("display options for a late TV", TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(5),
+            () => TvMode && !_preview && _applyWhenTvAppears && _screensReady.IsCompleted, () => false, () =>
+            {
+                if (Layout().Tv is not null)
+                {
+                    _log.Write("Windows sees the TV now: applying TV mode's display options");
+                    ApplyDisplayOptions();
+                }
+            });
+        Every("displays back", TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(5), () => _display.RestoreDue, () => false,
+            () => RetryRestoringDisplays("tried again"));
+    }
+
+    /// <summary>What Windows refused to put back earlier (layout, HDR), again.</summary>
+    private void RetryRestoringDisplays(string why)
+    {
+        if (_display.RetryRestore(why))
+        {
+            _deskBounds = null;
+            InvalidateSnap();
+        }
+    }
 
     private void KeepTvMain()
     {

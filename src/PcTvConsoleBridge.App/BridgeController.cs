@@ -61,23 +61,24 @@ internal sealed partial class BridgeController : IDisposable
     /// the screens to settle before it starts.</summary>
     private void ApplyDisplayOptions()
     {
-        if (SteamToStartFirst() is string steamExe)
-        {
-            _screensReady = StartSteamThenApplyAsync(steamExe);   // the console home waits for this too
-            return;
-        }
-        ApplyDisplayOptionsNow();
+        _applyWhenTvAppears = false;
+        _screensReady = SteamToStartFirst() is string steamExe
+            ? StartSteamThenApplyAsync(steamExe)   // the console home waits for this too
+            : ApplyDisplayOptionsNow();
     }
 
-    private void ApplyDisplayOptionsNow()
+    /// <summary>Completes when Windows has finished rearranging the screens (at once when nothing changed). Returned,
+    /// not stored: Steam-first awaits it while it is itself what <see cref="_screensReady"/> waits for.</summary>
+    private Task ApplyDisplayOptionsNow()
     {
         DisplayChange change = _display.Apply();
-        if (change != DisplayChange.None)
+        if (change == DisplayChange.None)
         {
-            _deskBounds = null;
-            InvalidateSnap();
-            _screensReady = WaitForScreensAsync(tvMustBeMain: change == DisplayChange.TvIsMain);
+            return Task.CompletedTask;
         }
+        _deskBounds = null;
+        InvalidateSnap();
+        return WaitForScreensAsync(tvMustBeMain: change == DisplayChange.TvIsMain);
     }
 
     /// <summary>Puts the user's own display layout and HDR back. True when the screens changed.</summary>
@@ -152,7 +153,7 @@ internal sealed partial class BridgeController : IDisposable
     public string Status => _status;
 
     /// <summary>For the tray menu: the TV's status and how fresh it is, e.g. "TV is showing the PC · checked 2 s ago".</summary>
-    public string StatusWithAge => _lastCheckAt is TimeSpan at && _settings.Tv.Detection != TvDetection.Manual
+    public string StatusWithAge => _lastCheckAt is TimeSpan at && _detector is not ManualDetector
         ? $"{_status} · {Core.Localization.Tr("checked {0} ago", Ago(Now - at))}"
         : _status;
 
@@ -238,6 +239,10 @@ internal sealed partial class BridgeController : IDisposable
             {
                 ApplyDisplayOptions();
             }
+            else
+            {
+                _applyWhenTvAppears = true;
+            }
         }
         if (_display.TvDisconnected && (!next.Tv.DisconnectOutsideTvMode || !string.Equals(next.Tv.ScreenId, before.Tv.ScreenId, StringComparison.OrdinalIgnoreCase)))
         {
@@ -318,10 +323,13 @@ internal sealed partial class BridgeController : IDisposable
         // The same machine: it knows whether TV mode is on because the TV showed the PC (a new one would not).
         _machine.UseOptions(new TvPresenceOptions { OffDelay = TimeSpan.FromSeconds(settings.Tv.OffDelaySeconds) });
         _detector = canDetect ? TvDetectors.Create(settings.Tv) : new ManualDetector();
-        _status = canDetect ? "Checking the TV…" : settings.Tv.Detection == TvDetection.Manual
-            ? "Manual mode: TV mode switches only by hand"
-            : "TV detection is off until the settings are fixed";
+        _status = StartStatus();
     }
+
+    /// <summary>The TV's status before the first check, and all the time without automatic detection.</summary>
+    private string StartStatus() => _detector is not ManualDetector ? "Checking the TV…"
+        : _settings.Tv.Detection == TvDetection.Manual ? "Manual mode: TV mode switches only by hand"
+        : "TV detection is off until the settings are fixed";
 
     private IConsoleHome? CreateHome(AppSettings s) => s.Launcher.Kind switch
     {
@@ -377,6 +385,10 @@ internal sealed partial class BridgeController : IDisposable
             if (Layout().Tv is not null || tvComingBack)
             {
                 ApplyDisplayOptions();   // also brings a disconnected TV back first
+            }
+            else
+            {
+                _applyWhenTvAppears = true;   // Windows doesn't list the TV yet
             }
             _ = Task.Run(LoadGameFolders);   // pick up games installed since the last time
             _notify("TV mode on", Layout().Tv is null && !tvComingBack
@@ -517,7 +529,8 @@ internal sealed partial class BridgeController : IDisposable
                     _log.Write("TV check failed: " + e.Message);
                     obs = new TvObservation(true, PcInput.Unknown);   // couldn't ask: change nothing
                 }
-                await _ui.InvokeAsync(() => OnObservation(obs));
+                // Guarded: a failure while acting on the result must not end the checks (the TV would never be noticed again).
+                await _ui.InvokeAsync(() => Guarded(() => OnObservation(obs), "acting on the TV check"));
                 // Every 3 s, every second for a while after a change or an Xbox button press, or at once when asked.
                 await _checkNow.WaitAsync(_pace.Next(Now), _stop.Token).ConfigureAwait(false);
             }
@@ -550,13 +563,8 @@ internal sealed partial class BridgeController : IDisposable
         {
             _lastAnswerAt = Now;
         }
-        string status = !obs.Answers ? "TV is off (not answering)"
-            : obs.Input switch
-            {
-                PcInput.Shown => "TV is showing the PC",
-                PcInput.NotShown => "TV is on another input",
-                _ => "TV is on; couldn't ask what it shows (ADB)",
-            };
+        // Without automatic detection there is nothing to report: the status keeps saying so.
+        string status = _detector is ManualDetector ? _status : TvStatus.For(obs, _settings.Tv.Detection);
         bool statusChanged = status != _status;
         if (statusChanged)
         {
@@ -755,18 +763,15 @@ internal sealed partial class BridgeController : IDisposable
 
     private void SetSetupPostponed(bool value)
     {
-        try
+        bool changed = false;
+        Remember(s =>
         {
-            AppState current = _stateStore.Load().Value;
-            if (current.SetupPostponed != value)
-            {
-                _stateStore.Save(current with { SetupPostponed = value });
-                _log.Write(value ? "setup postponed" : "setup no longer postponed");
-            }
-        }
-        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+            changed = s.SetupPostponed != value;
+            return s with { SetupPostponed = value };
+        });
+        if (changed)
         {
-            _log.Write("couldn't save state: " + e.Message);
+            _log.Write(value ? "setup postponed" : "setup no longer postponed");
         }
     }
 
@@ -793,14 +798,15 @@ internal sealed partial class BridgeController : IDisposable
     private void SaveState()
     {
         _saveStateTimer.Stop();
-        try
+        Remember(s => s with { Placements = _placements.ExportPrograms(), SoundOnTv = [.. _soundOnTv.Order(StringComparer.Ordinal)] });
+    }
+
+    /// <summary>Changes what the app remembers (state.json). When the file can't be written it is only forgotten.</summary>
+    private void Remember(Func<AppState, AppState> change)
+    {
+        if (!_stateStore.Update(change))
         {
-            AppState current = _stateStore.Load().Value;
-            _stateStore.Save(current with { Placements = _placements.ExportPrograms(), SoundOnTv = [.. _soundOnTv.Order(StringComparer.Ordinal)] });
-        }
-        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
-        {
-            _log.Write("couldn't save state: " + e.Message);
+            _log.Write("couldn't save state.json (in use by another program, or the disk is full)");
         }
     }
 

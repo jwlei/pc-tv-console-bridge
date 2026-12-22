@@ -29,10 +29,64 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
 
     private AppSettings Settings => settings();
 
+    private static TimeSpan Now => TimeSpan.FromMilliseconds(Environment.TickCount64);
+
+    /// <summary>What the app changed and still has to put back. This copy decides; state.json has it too, for the next
+    /// start after a crash.</summary>
+    private sealed record Changes(bool Displays, bool Hdr, string HdrScreenId);
+
+    private Changes? _changes;
+
+    private Changes Changed
+    {
+        get
+        {
+            if (_changes is null)
+            {
+                try
+                {
+                    AppState s = _stateStore.Load().Value;
+                    _changes = new Changes(s.DisplaysChanged, s.HdrTurnedOn, s.HdrScreenId);
+                }
+                catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+                {
+                    _log.Write("couldn't read what was changed last time: " + e.Message);
+                    return new Changes(false, false, "");   // not kept: read again next time
+                }
+            }
+            return _changes;
+        }
+        set
+        {
+            if (value == Changed)
+            {
+                return;
+            }
+            _changes = value;
+            if (!_stateStore.Update(s => s with { DisplaysChanged = value.Displays, HdrTurnedOn = value.Hdr, HdrScreenId = value.HdrScreenId }))
+            {
+                _log.Write("couldn't save state: if the app crashes now, your display layout doesn't come back by itself");
+            }
+        }
+    }
+
     /// <summary>The main display from before the TV became the main display (windows going back go there).</summary>
     public string? DeskMainBeforeTvMain { get; private set; }
 
     private static bool WantsDisplayChange(TvSettings tv) => tv.TvMainDisplay || tv.DeskScreensOff;
+
+    private string? _deskMainSeen;
+
+    /// <summary>The desk's main display: Windows' main display, or the last one seen while the TV holds that place.</summary>
+    private string? DeskMainNow()
+    {
+        string? primary = ScreenReader.Read().Primary?.Screen.HardwareId;
+        if (primary is not null && !string.Equals(primary, Settings.Tv.ScreenId, StringComparison.OrdinalIgnoreCase))
+        {
+            _deskMainSeen = primary;
+        }
+        return _deskMainSeen;
+    }
 
     /// <summary><see cref="Apply"/> will make the TV the main display (TV as main display, or desk screens off).</summary>
     public bool WillMakeTvMain => !preview && WantsDisplayChange(Settings.Tv);
@@ -93,33 +147,39 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
         DisplayChange changed = back ? DisplayChange.TvBack : DisplayChange.None;
         if (WantsDisplayChange(tv))
         {
-            DeskMainBeforeTvMain ??= ScreenReader.Read().Primary?.Screen.HardwareId;
-            MarkDisplaysChanged(true);
+            DeskMainBeforeTvMain ??= DeskMainNow();
+            Changes before = Changed;
+            Changed = before with { Displays = true };
             string? problem = DisplayTopology.Apply(tv.ScreenId, makeMain: tv.TvMainDisplay, othersOff: tv.DeskScreensOff);
             if (problem is null)
             {
                 changed = DisplayChange.TvIsMain;
+                _layoutPending = false;
                 TvMainStarted();
                 _log.Write(tv.DeskScreensOff ? "TV mode: desk screens turned off, the TV is the main display" : "TV mode: the TV is the main display");
             }
             else
             {
                 _log.Write("couldn't change the displays: " + problem);
-                MarkDisplaysChanged(false);
+                Changed = before;
             }
         }
-        if (tv.HdrInTvMode && DisplayTopology.GetHdr(tv.ScreenId) == false)
+        if (tv.HdrInTvMode)
         {
-            MarkHdrTurnedOn(true);
-            if (DisplayTopology.SetHdr(tv.ScreenId, true))
+            _hdrPending = false;   // wanted on again; still the app's to turn off when it turned it on
+            if (DisplayTopology.GetHdr(tv.ScreenId) == false)
             {
-                changed = changed == DisplayChange.None ? DisplayChange.HdrOnly : changed;   // TvBack/TvIsMain say more
-                _log.Write("TV mode: HDR turned on on the TV");
-            }
-            else
-            {
-                _log.Write("couldn't turn HDR on on the TV");
-                MarkHdrTurnedOn(false);
+                Changed = Changed with { Hdr = true, HdrScreenId = tv.ScreenId };
+                if (DisplayTopology.SetHdr(tv.ScreenId, true))
+                {
+                    changed = changed == DisplayChange.None ? DisplayChange.HdrOnly : changed;   // TvBack/TvIsMain say more
+                    _log.Write("TV mode: HDR turned on on the TV");
+                }
+                else
+                {
+                    _log.Write("couldn't turn HDR on on the TV");
+                    Changed = Changed with { Hdr = false, HdrScreenId = "" };
+                }
             }
         }
         return changed;
@@ -137,16 +197,18 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
         {
             return false;
         }
-        DeskMainBeforeTvMain ??= ScreenReader.Read().Primary?.Screen.HardwareId;
-        MarkDisplaysChanged(true);
+        DeskMainBeforeTvMain ??= DeskMainNow();
+        Changes before = Changed;
+        Changed = before with { Displays = true };
         string? problem = DisplayTopology.Apply(tv.ScreenId, makeMain: true, othersOff: false);
         if (problem is not null)
         {
             _log.Write($"couldn't make the TV the main display for {exe}: {problem}");
-            MarkDisplaysChanged(false);
+            Changed = before;
             return false;
         }
         TvMainForGame = true;
+        _layoutPending = false;
         TvMainStarted();
         _log.Write($"{exe} started: the TV is the main display while it runs");
         return true;
@@ -161,11 +223,9 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
             return false;
         }
         TvMainForGame = false;
-        bool restored = DisplayTopology.RestoreSaved();
         TvMainEnded();
-        _log.Write(restored ? "the game ended: your main display is back" : "the game ended, but your main display couldn't be put back");
-        MarkDisplaysChanged(!restored);   // refused (e.g. Windows shutting down): put back at the next start
-        DeskMainBeforeTvMain = null;
+        bool restored = RestoreLayout("the game ended");
+        NextTry();
         return restored;
     }
 
@@ -174,24 +234,92 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
     public bool Restore(string why)
     {
         TvMainEnded();   // also when the layout can't come back: whatever starts from here on, the user sees it
-        AppState state = _stateStore.Load().Value;
-        if (state.HdrTurnedOn)
+        TvMainForGame = false;
+        RestoreHdr(why);
+        bool restored = RestoreLayout(why);
+        NextTry();
+        return restored;
+    }
+
+    // Windows refuses display changes now and then (the PC is locked, a remote session, shutting down). What couldn't
+    // be put back stays wanted and is tried again: when the PC is unlocked, and now and then until it works. What is
+    // still open at exit is put back at the next start.
+
+    private readonly RetryPace _restorePace = new(TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15), TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(5));
+    private bool _layoutPending;
+    private bool _hdrPending;
+
+    /// <summary>Something couldn't be put back earlier.</summary>
+    public bool RestorePending => _layoutPending || _hdrPending;
+
+    public bool RestoreDue => RestorePending && _restorePace.Due(Now);
+
+    /// <summary>The refused part again. True when the screens changed.</summary>
+    public bool RetryRestore(string why)
+    {
+        if (_hdrPending)
         {
-            bool ok = DisplayTopology.SetHdr(Settings.Tv.ScreenId, false);
-            _log.Write(ok ? $"HDR on the TV turned back off ({why})" : $"couldn't turn HDR back off ({why})");
-            MarkHdrTurnedOn(false);
+            RestoreHdr(why);
         }
-        if (!state.DisplaysChanged)
+        bool restored = _layoutPending && RestoreLayout(why);
+        NextTry();
+        return restored;
+    }
+
+    private void NextTry()
+    {
+        if (RestorePending)
         {
+            _restorePace.Failed(Now);
+        }
+        else
+        {
+            _restorePace.Reset();
+        }
+    }
+
+    private void RestoreHdr(string why)
+    {
+        if (!Changed.Hdr)
+        {
+            _hdrPending = false;
+            return;
+        }
+        string screen = Changed.HdrScreenId.Length > 0 ? Changed.HdrScreenId : Settings.Tv.ScreenId;
+        bool ok = DisplayTopology.GetHdr(screen) == false || DisplayTopology.SetHdr(screen, false);
+        if (ok)
+        {
+            Changed = Changed with { Hdr = false, HdrScreenId = "" };
+            _log.Write($"HDR on the TV turned back off ({why})");
+        }
+        else if (!_hdrPending)
+        {
+            _log.Write($"couldn't turn HDR back off ({why}): trying again later");   // once, not at every try
+        }
+        _hdrPending = !ok;
+    }
+
+    private bool RestoreLayout(string why)
+    {
+        if (!Changed.Displays)
+        {
+            _layoutPending = false;
             return false;
         }
-        TvMainForGame = false;
-        TvDisconnected = false;
-        bool restored = DisplayTopology.RestoreSaved();
-        _log.Write(restored ? $"your display layout is back ({why})" : $"couldn't put your display layout back ({why}): use Settings → Display");
-        MarkDisplaysChanged(!restored);   // refused (e.g. Windows shutting down): put back at the next start
-        DeskMainBeforeTvMain = null;
-        return restored;
+        bool ok = DisplayTopology.RestoreSaved();
+        if (ok)
+        {
+            TvDisconnected = false;
+            DeskMainBeforeTvMain = null;   // kept until then: windows going back still go to the right screen
+            Changed = Changed with { Displays = false };
+            _log.Write($"your display layout is back ({why})");
+        }
+        else if (!_layoutPending)
+        {
+            _log.Write($"couldn't put your display layout back ({why}): trying again later");   // once, not at every try
+        }
+        _layoutPending = !ok;
+        return ok;
     }
 
     /// <summary>The app took the TV out of Windows' layout (TV mode off). Windows may bring it back by itself (the TV
@@ -199,9 +327,9 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
     public bool TvDisconnected { get; private set; }
 
     private string? _lastDisconnectProblem;
-    private bool _restoreTriedForMain;
 
-    /// <summary>TV mode is off: the TV leaves Windows' layout (no screen to drag windows onto). True when done.</summary>
+    /// <summary>TV mode is off: the TV leaves Windows' layout (no screen to drag windows onto). When Windows brought it
+    /// back by itself as the main display, the desk's main display takes over again in the same change. True when done.</summary>
     public bool DisconnectTv()
     {
         string id = Settings.Tv.ScreenId;
@@ -209,21 +337,10 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
         {
             return false;
         }
-        bool wasChanged = _stateStore.Load().Value.DisplaysChanged;
-        MarkDisplaysChanged(true);   // first: a crash right after must still bring the TV back at the next start
-        string? problem = DisplayTopology.Disconnect(id);
-        if (problem == DisplayTopology.TvIsMainProblem && !_restoreTriedForMain)
-        {
-            // Windows brought the TV back by itself (it turned on) and made it the main display, which is not the
-            // user's saved layout: that one first, then the TV can leave. Tried once, so a user whose own layout has
-            // the TV as main display doesn't get a screen change at every check.
-            _restoreTriedForMain = true;
-            if (DisplayTopology.RestoreSaved())
-            {
-                _log.Write("the TV came back as the main display: your display layout is back first");
-                problem = DisplayTopology.Disconnect(id);
-            }
-        }
+        string? deskMain = DeskMainNow() ?? DeskMainBeforeTvMain ?? Settings.Desk.MainScreenId;
+        Changes before = Changed;
+        Changed = before with { Displays = true };   // first: a crash right after must still bring the TV back at the next start
+        string? problem = DisplayTopology.Disconnect(id, deskMain);
         if (problem is not null)
         {
             if (problem != _lastDisconnectProblem)
@@ -231,11 +348,12 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
                 _lastDisconnectProblem = problem;   // logged when the reason changes, not at every retry
                 _log.Write("couldn't disconnect the TV: " + problem);
             }
-            MarkDisplaysChanged(wasChanged);
+            Changed = before;
             return false;
         }
         _lastDisconnectProblem = null;
-        _restoreTriedForMain = false;
+        _layoutPending = false;   // the desk is as it was; the TV comes back with TV mode
+        DeskMainBeforeTvMain = null;
         TvDisconnected = true;
         _log.Write("TV mode off: the TV is disconnected from Windows until it shows the PC again");
         return true;
@@ -252,25 +370,7 @@ internal sealed class DisplayOptionsService(Func<AppSettings> settings, JsonFile
         bool ok = DisplayTopology.RestoreSaved();
         TvDisconnected = !ok;   // refused: tried again at the next TV mode
         _log.Write(ok ? $"the TV is connected again ({why})" : $"couldn't connect the TV again ({why}): use Settings → Display");
-        MarkDisplaysChanged(!ok);   // refused (e.g. Windows shutting down): put back at the next start
+        Changed = Changed with { Displays = !ok };   // refused (e.g. Windows shutting down): put back at the next start
         return ok;
-    }
-
-    private void MarkDisplaysChanged(bool on)
-    {
-        AppState s = _stateStore.Load().Value;
-        if (s.DisplaysChanged != on)
-        {
-            _stateStore.Save(s with { DisplaysChanged = on });
-        }
-    }
-
-    private void MarkHdrTurnedOn(bool on)
-    {
-        AppState s = _stateStore.Load().Value;
-        if (s.HdrTurnedOn != on)
-        {
-            _stateStore.Save(s with { HdrTurnedOn = on });
-        }
     }
 }

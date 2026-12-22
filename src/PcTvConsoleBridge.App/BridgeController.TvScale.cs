@@ -63,8 +63,9 @@ internal sealed partial class BridgeController
         {
             return;   // the TV left meanwhile
         }
-        ApplyDisplayOptionsNow();
-        await _screensReady;
+        Task settled = Task.CompletedTask;
+        Guarded(() => settled = ApplyDisplayOptionsNow(), "display options");
+        await settled;   // never _screensReady: that is this very task, and waiting for itself would never end
     }
 
     /// <summary>The user's layout is back: ask about programs that started at the TV's scaling meanwhile.</summary>

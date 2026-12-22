@@ -92,6 +92,17 @@ internal sealed partial class BridgeController
         {
             _ui.BeginInvoke(() => SetRemotePause(IsRemoteSession()));
         }
+        else if (e.Reason == SessionSwitchReason.SessionUnlock)
+        {
+            // Windows refuses display changes while the PC is locked: what couldn't be put back then, now.
+            _ui.BeginInvoke(() => Guarded(() =>
+            {
+                if (!Paused && _display.RestorePending)
+                {
+                    RetryRestoringDisplays("the PC was unlocked");
+                }
+            }, "displays back"));
+        }
     }
 
     private void SetRemotePause(bool remote)
@@ -120,7 +131,7 @@ internal sealed partial class BridgeController
         }
         else
         {
-            SetStatus(TvMode ? "TV mode on" : "Watching the TV");
+            SetStatus(StartStatus());
         }
     }
 

@@ -414,17 +414,9 @@ internal sealed partial class BridgeController
 
     private void LearnLoadTime(SplashMode mode, TimeSpan took)
     {
-        try
-        {
-            AppState s = _stateStore.Load().Value;
-            _stateStore.Save(mode == SplashMode.Start
-                ? s with { HomeStartSeconds = LoadingEta.Add(s.HomeStartSeconds, took) }
-                : s with { HomeReturnSeconds = LoadingEta.Add(s.HomeReturnSeconds, took) });
-        }
-        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
-        {
-            _log.Write("couldn't save state: " + e.Message);
-        }
+        Remember(s => mode == SplashMode.Start
+            ? s with { HomeStartSeconds = LoadingEta.Add(s.HomeStartSeconds, took) }
+            : s with { HomeReturnSeconds = LoadingEta.Add(s.HomeReturnSeconds, took) });
     }
 
     private void CheckSplash(ScreenLayout layout, IReadOnlyList<WindowInfo> windows)
@@ -507,8 +499,7 @@ internal sealed partial class BridgeController
             [
                 ("No", () =>
                 {
-                    AppState state = _stateStore.Load().Value;
-                    _stateStore.Save(state with { LauncherSuggestionsDeclined = [.. state.LauncherSuggestionsDeclined.Append(launcher).Distinct(StringComparer.OrdinalIgnoreCase)] });
+                    Remember(s => s with { LauncherSuggestionsDeclined = [.. s.LauncherSuggestionsDeclined.Append(launcher).Distinct(StringComparer.OrdinalIgnoreCase)] });
                     _log.Write($"{launcher}: not a game launcher (won't ask again)");
                 }),
                 ("Yes, it's a launcher", () =>

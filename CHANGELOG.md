@@ -13,8 +13,16 @@
 - A game that keeps moving its window off the TV is left alone after 3 moves in 30 seconds (with a notification),
   instead of being moved back every few seconds, which made the screens flicker and could leave the game black.
 - A minimised game on the TV is no longer told it is active when you click at the desk.
-- "Disconnect the TV while TV mode is off": when Windows brought the TV back as the main display, your own layout
-  is put back first so the TV can leave again. The log no longer repeats "couldn't disconnect the TV" every 5 minutes.
+- One failed step while acting on a TV check (a locked file, say) no longer stops the app from noticing the TV until
+  it is restarted.
+- The display layout or HDR that Windows refused to put back (the PC was locked, a remote session) is tried again when
+  you unlock the PC and every few minutes, instead of waiting for the next TV mode. HDR could stay on for good.
+- "Disconnect the TV while TV mode is off" also works when Windows brings the TV back as the main display: your desk
+  screen takes over in the same step. Before, the TV stayed the main display for up to an hour.
+- "TV as main display", "desk screens off" and HDR are applied when Windows only sees the TV after TV mode turned on.
+- TV mode no longer gets stuck waiting for the screens after it started Steam first and there was nothing to change.
+- The tray menu names the detection method in use when the TV can't be asked, and manual mode no longer shows an ADB
+  error.
 - Playnite that opens half across two screens, or in the wrong size, is put back to fill the TV.
 - Sound: a browser opening a tab no longer counts as "started again" (a check and a log line every minute), and
   sound isn't moved while the screens are still being rearranged at the start of TV mode.
