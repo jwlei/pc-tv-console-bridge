@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.12 — 2026-12-22
 
 ### Fixed
 - Calling the Playnite Overlay over a game no longer acts like a keyboard shortcut (Alt+Tab, a game's menu bar).
