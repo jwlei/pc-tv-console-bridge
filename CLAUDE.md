@@ -383,6 +383,10 @@ menus follow the configured monitor; close to tray = close FS + `Playnite.Deskto
   itself panicking 10 s after boot (`Userspace PANIC` in `nn::fs::ReadFile`, `%APPDATA%\Eden\log\eden_log.txt`; Eden
   keeps only the last 2 runs). The same game ran fine the next start. Eden goes borderless fullscreen on the screen its
   window is on and moves itself back when moved (`PutBackLimit` now stops after 3).
+- **"On the TV" doesn't mean it fills the TV** (2026-12-21): `MonitorFromWindow` answers with the screen holding most
+  of a window, so Playnite half across two screens counted as fine. `Core/Launchers/HomeFill` (tested) puts a home with
+  `AlwaysFullScreen` back to the TV's bounds; the log has "Playnite's window appeared: WxH at x,y". Why Playnite opens
+  crooked isn't proven (suspect: the switch to 300 % scaling just before it starts). Not yet tried on the owner's TV.
 - **Never keep the console home "active" behind a game** (2026-12-19, `WindowRules.KeepActiveTargets`): Playnite then
   drops some button releases for its plugins, and Menu alone opened the overlay (it believed View was still held).
 - WPF ignores `Window.Opacity` unless the window was created with AllowsTransparency: the TV loading screen fades

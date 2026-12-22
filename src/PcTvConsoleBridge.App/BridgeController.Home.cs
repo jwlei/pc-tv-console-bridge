@@ -259,6 +259,10 @@ internal sealed partial class BridgeController
         }
         bool gameOnTv = _rules.IsGameOnTv(windows, layout);
         WindowInfo? overlay = windows.FirstOrDefault(_home.IsOverlay);
+        if (!gameOnTv && overlay is null)
+        {
+            KeepHomeFillingTv(windows, layout, layout.Tv.Bounds);
+        }
         nint front = Foreground.Window;
         bool gameInFront = _windows.Read(front, screens) is WindowInfo f && f.IsMainWindow && _rules.Games.IsGame(f.ExePath);
         foreach (WindowInfo w in _home.SatelliteWindows(windows, layout, gameOnTv))
@@ -280,6 +284,36 @@ internal sealed partial class BridgeController
                 _focusedOnce.Add(w.Handle);   // it has the focus already, or the overlay keeps it
             }
         }
+    }
+
+    private readonly HomeFill _homeFill = new();
+
+    /// <summary>The console home opened half across two screens or in the wrong size: put back to fill the TV (a few
+    /// times at most, see <see cref="PutBackLimit"/>). The log keeps where it was.</summary>
+    private void KeepHomeFillingTv(IReadOnlyList<WindowInfo> windows, ScreenLayout layout, ScreenRect tv)
+    {
+        if (_home is not { AlwaysFullScreen: true } home)
+        {
+            return;
+        }
+        WindowInfo? main = windows.FirstOrDefault(w => w.IsMainWindow && home.IsMainWindow(w) && !w.IsMinimized);
+        if (!_homeFill.ShouldFill(main, layout, Now) || StaysWhereItIs(main!.Handle))
+        {
+            return;
+        }
+        string was = $"{main.Bounds.Width}x{main.Bounds.Height} at {main.Bounds.Left},{main.Bounds.Top}";
+        if (_putBacks.Next(main.Handle, Now) != PutBack.Move)
+        {
+            _log.Write($"{home.Name} doesn't keep filling the TV ({was}): left as it is");
+            return;
+        }
+        bool moved = false;
+        if (Act($"make {home.Name} fill the TV", () => moved = WindowMover.SetBounds(main.Handle, tv)))
+        {
+            _log.Write($"{home.Name} didn't fill the TV ({was}): " +
+                       (moved ? $"put back to {tv.Width}x{tv.Height} at {tv.Left},{tv.Top}" : "Windows refused to move it"));
+        }
+        InvalidateSnap();
     }
 
     // ---------- loading screens ----------
@@ -410,8 +444,9 @@ internal sealed partial class BridgeController
             }
             return;
         }
-        if (windows.Any(w => _home.IsMainWindow(w) && w.IsVisible && !w.IsMinimized && layout.IsTv(w.ScreenId)))
+        if (windows.FirstOrDefault(w => _home.IsMainWindow(w) && w.IsVisible && !w.IsMinimized && layout.IsTv(w.ScreenId)) is WindowInfo main)
         {
+            _log.Write($"{_home.Name}'s window appeared: {main.Bounds.Width}x{main.Bounds.Height} at {main.Bounds.Left},{main.Bounds.Top}");
             FadeOutSplash(learn: !_splashIsRestart);
             return;
         }

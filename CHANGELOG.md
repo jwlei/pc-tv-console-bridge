@@ -15,6 +15,7 @@
 - A minimised game on the TV is no longer told it is active when you click at the desk.
 - "Disconnect the TV while TV mode is off": when Windows brought the TV back as the main display, your own layout
   is put back first so the TV can leave again. The log no longer repeats "couldn't disconnect the TV" every 5 minutes.
+- Playnite that opens half across two screens, or in the wrong size, is put back to fill the TV.
 - Sound: a browser opening a tab no longer counts as "started again" (a check and a log line every minute), and
   sound isn't moved while the screens are still being rearranged at the start of TV mode.
 

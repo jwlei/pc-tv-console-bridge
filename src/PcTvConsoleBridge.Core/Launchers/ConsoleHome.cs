@@ -27,6 +27,10 @@ public interface IConsoleHome
     /// <summary>True when it must be restarted (not moved) to change screens (Playnite: its menus follow its setting).</summary>
     bool MovesByRestart { get; }
 
+    /// <summary>True when its main window always fills the whole screen, so any other size is a mistake to correct
+    /// (<see cref="HomeFill"/>). Not for homes the user may run in a window.</summary>
+    bool AlwaysFullScreen => false;
+
     bool IsRunning();
 
     /// <summary>When the console home didn't appear: a known reason, for the user (null = none known).</summary>

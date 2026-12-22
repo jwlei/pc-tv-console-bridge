@@ -20,6 +20,7 @@ public sealed class PlayniteHome(PlayniteSettings settings, Action<string> log) 
 
     public string Name => "Playnite";
     public bool MovesByRestart => true;
+    public bool AlwaysFullScreen => true;
 
     public string Folder => settings.InstallFolder.Length > 0
         ? settings.InstallFolder
