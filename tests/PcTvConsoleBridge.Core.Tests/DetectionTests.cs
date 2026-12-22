@@ -67,11 +67,29 @@ public class AdbTvOutputTests
     [Fact]
     public void Shell_command_includes_the_setting_only_when_safe()
     {
-        Assert.Equal("dumpsys activity activities | grep -m1 topResumedActivity", AdbTvOutput.ShellCommand(null));
+        Assert.Equal("dumpsys activity activities | grep ResumedActivity", AdbTvOutput.ShellCommand(null));
         Assert.EndsWith("; settings get secure " + Setting, AdbTvOutput.ShellCommand(Setting), StringComparison.Ordinal);
         Assert.Throws<ArgumentException>(() => AdbTvOutput.ShellCommand("x; reboot"));
         Assert.False(AdbTvOutput.IsSafeSettingName("a b"));
         Assert.False(AdbTvOutput.IsSafeSettingName("$(id)"));
+    }
+
+    // What each Android version prints: 9 and older; 10 to 12 (an app behind the front one is "resumed" in its own
+    // stack too); 13 and later.
+    [Theory]
+    [InlineData("    mResumedActivity: ActivityRecord{5af2 u0 com.x/.InternalTvActivity t5}\n15", PcInput.Shown)]
+    [InlineData("    mResumedActivity: ActivityRecord{1aec u0 com.x/.HomeActivity t4}\n15", PcInput.NotShown)]
+    [InlineData("    mResumedActivity: ActivityRecord{5af2 u0 com.x/.InternalTvActivity t5}\n" +
+                "    mResumedActivity: ActivityRecord{1aec u0 com.x/.HomeActivity t4}\n" +
+                "  ResumedActivity: ActivityRecord{1aec u0 com.x/.HomeActivity t4}\n15", PcInput.NotShown)]
+    [InlineData("    mResumedActivity: ActivityRecord{1aec u0 com.x/.HomeActivity t4}\r\n" +
+                "  ResumedActivity: ActivityRecord{5af2 u0 com.x/.InternalTvActivity t5}\r\n15\r\n", PcInput.Shown)]
+    [InlineData("  topResumedActivity=ActivityRecord{1aec u0 com.x/.HomeActivity t4}\n" +
+                "  ResumedActivity: ActivityRecord{5af2 u0 com.x/.InternalTvActivity t5}\n15", PcInput.NotShown)]
+    [InlineData("    mResumedActivity: null\n15", PcInput.NotShown)]
+    public void Every_android_versions_wording_is_read(string output, PcInput expected)
+    {
+        Assert.Equal(expected, AdbTvOutput.Parse(output, Setting, "15"));
     }
 
     [Fact]

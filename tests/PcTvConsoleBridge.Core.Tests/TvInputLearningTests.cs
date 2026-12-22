@@ -67,7 +67,17 @@ public class TvInputLearningTests
         Assert.Equal(LearnQuality.Failed, r.Quality);
     }
 
+    [Fact]
+    public void Without_the_app_in_front_nothing_is_learned()
+    {
+        // The setting alone would be saved as "found" and then never recognise the PC.
+        LearnedInput r = TvInputLearning.Learn("", SettingsPc, FrontHome, SettingsHdmi2);
+        Assert.Equal(LearnQuality.Failed, r.Quality);
+        Assert.Null(r.InputSetting);
+    }
+
     [Theory]
+    [InlineData("    mResumedActivity: ActivityRecord{77 u0 com.vendor.hdmi/.PassthroughScreen t9}", "com.vendor.hdmi/.PassthroughScreen")]
     [InlineData("", null)]
     [InlineData("no activity here", null)]
     [InlineData(FrontHome, "com.example.launcher/.ui.home.MainActivity")]

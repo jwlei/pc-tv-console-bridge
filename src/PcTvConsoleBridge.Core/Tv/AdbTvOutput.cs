@@ -9,20 +9,36 @@ namespace PcTvConsoleBridge.Core.Tv;
 /// </summary>
 public static partial class AdbTvOutput
 {
+    /// <summary>Which app is in front. Every line naming a resumed activity: what it is called depends on the Android
+    /// version, and <see cref="FrontLine"/> picks the right one.</summary>
+    public const string FrontCommand = "dumpsys activity activities | grep ResumedActivity";
+
+    /// <summary>Android 13 and later "topResumedActivity=", 10–12 "ResumedActivity:" (per screen) next to
+    /// "mResumedActivity:" (per app stack, so also apps behind the front one), older only the last.</summary>
+    private static readonly string[] FrontNames = ["topResumedActivity=", "ResumedActivity:", "mResumedActivity:"];
+
+    /// <summary>The line of a <see cref="FrontCommand"/> answer that names the app in front; null when none does
+    /// (nothing in front, or an Android that words it differently).</summary>
+    public static string? FrontLine(string output)
+    {
+        ArgumentNullException.ThrowIfNull(output);
+        string[] lines = [.. output.Split('\n').Select(l => l.Trim()).Where(l => l.Contains("ActivityRecord{", StringComparison.Ordinal))];
+        return FrontNames.Select(name => lines.FirstOrDefault(l => l.StartsWith(name, StringComparison.Ordinal))).FirstOrDefault(l => l is not null);
+    }
+
     /// <summary>The command run in the TV's shell. <paramref name="inputSetting"/> must be validated
     /// (<see cref="Settings.SettingsValidator"/>): it becomes part of a shell command on the TV.</summary>
     public static string ShellCommand(string? inputSetting)
     {
-        const string front = "dumpsys activity activities | grep -m1 topResumedActivity";
         if (string.IsNullOrEmpty(inputSetting))
         {
-            return front;
+            return FrontCommand;
         }
         if (!SafeSettingName().IsMatch(inputSetting))
         {
             throw new ArgumentException("Unsafe setting name.", nameof(inputSetting));
         }
-        return front + "; settings get secure " + inputSetting;
+        return FrontCommand + "; settings get secure " + inputSetting;
     }
 
     public static bool IsSafeSettingName(string? name) => !string.IsNullOrEmpty(name) && SafeSettingName().IsMatch(name);
@@ -65,9 +81,9 @@ public static partial class AdbTvOutput
         {
             return PcInput.Unknown;
         }
-        bool viewerInFront = string.IsNullOrEmpty(viewerActivity)
-            ? InputViewer().IsMatch(output)
-            : output.Contains(viewerActivity, StringComparison.OrdinalIgnoreCase) || InputViewer().IsMatch(output);
+        bool viewerInFront = FrontLine(output) is string front &&
+            (InputViewer().IsMatch(front) ||
+             (!string.IsNullOrEmpty(viewerActivity) && front.Contains(viewerActivity, StringComparison.OrdinalIgnoreCase)));
         if (string.IsNullOrEmpty(inputSetting) || string.IsNullOrEmpty(pcInputId))
         {
             return viewerInFront ? PcInput.Shown : PcInput.NotShown;

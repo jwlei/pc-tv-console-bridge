@@ -62,7 +62,7 @@ public static class AdbTools
         }
         string target = $"{ip}:{tv.AdbPort}";
         await Run(tv.AdbPath, ["connect", target], cancel).ConfigureAwait(false);
-        ProcessResult front = await Run(tv.AdbPath, ["-s", target, "shell", "dumpsys activity activities | grep -m1 topResumedActivity"], cancel).ConfigureAwait(false);
+        ProcessResult front = await Run(tv.AdbPath, ["-s", target, "shell", Core.Tv.AdbTvOutput.FrontCommand], cancel).ConfigureAwait(false);
         if (front.TimedOut || Core.Tv.AdbTvOutput.IsConnectionError(front.Output))
         {
             string hint = front.Output.Contains("unauthorized", StringComparison.OrdinalIgnoreCase)

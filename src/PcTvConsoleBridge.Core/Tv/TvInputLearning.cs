@@ -46,12 +46,12 @@ public static partial class TvInputLearning
         return result;
     }
 
-    /// <summary>"topResumedActivity=ActivityRecord{5af2 u0 com.x.y/.ui.TvActivity t531}" → "com.x.y/.ui.TvActivity".</summary>
+    /// <summary>"topResumedActivity=ActivityRecord{5af2 u0 com.x.y/.ui.TvActivity t531}" → "com.x.y/.ui.TvActivity"
+    /// (<see cref="AdbTvOutput.FrontLine"/>: older Android words it differently).</summary>
     public static string? FrontActivity(string dumpsys)
     {
         ArgumentNullException.ThrowIfNull(dumpsys);
-        Match m = ActivityRecord().Match(dumpsys);
-        return m.Success ? m.Groups[1].Value : null;
+        return AdbTvOutput.FrontLine(dumpsys) is string line && ActivityRecord().Match(line) is { Success: true } m ? m.Groups[1].Value : null;
     }
 
     public static LearnedInput Learn(string frontOnPc, string settingsOnPc, string frontElsewhere, string settingsElsewhere)
@@ -59,6 +59,15 @@ public static partial class TvInputLearning
         string? viewerPc = FrontActivity(frontOnPc ?? "");
         string? viewerElse = FrontActivity(frontElsewhere ?? "");
         IReadOnlyDictionary<string, string> pc = ParseSettings(settingsOnPc ?? ""), other = ParseSettings(settingsElsewhere ?? "");
+
+        if (viewerPc is null)
+        {
+            // Without the app in front the PC input can't be told from an app or the home screen: nothing learned here
+            // would ever turn TV mode on.
+            return new LearnedInput(null, null, null, LearnQuality.Failed,
+                "The TV didn't say which app shows the PC. Make sure it is on and showing the PC in step 1, then try again. " +
+                "If it keeps failing, choose \"Ping only\" as the detection.");
+        }
 
         // A setting whose value differs between the two inputs, and looks like an input ID (short, safe characters).
         string? setting = pc
@@ -71,19 +80,14 @@ public static partial class TvInputLearning
         string? pcValue = setting is null ? null : pc[setting];
 
         // Remember the viewer only when the built-in list wouldn't recognise it.
-        string? viewer = viewerPc is not null && AdbTvOutput.Parse(frontOnPc!, null, null) != PcInput.Shown ? viewerPc : null;
+        string? viewer = AdbTvOutput.Parse(frontOnPc!, null, null) != PcInput.Shown ? viewerPc : null;
 
-        if (setting is not null && viewerPc is not null)
+        if (setting is not null)
         {
             return new LearnedInput(setting, pcValue, viewer, LearnQuality.Exact,
                 $"Found it: the TV reports its input in \"{setting}\" (PC = {pcValue}), and shows inputs with {Short(viewerPc)}.");
         }
-        if (setting is not null)
-        {
-            return new LearnedInput(setting, pcValue, null, LearnQuality.Exact,
-                $"Found it: the TV reports its input in \"{setting}\" (PC = {pcValue}).");
-        }
-        if (viewerPc is not null && viewerPc != viewerElse)
+        if (viewerPc != viewerElse)
         {
             return new LearnedInput(null, null, viewer, LearnQuality.AnyInput,
                 $"The TV shows inputs with {Short(viewerPc)}, but no setting tells which input. Other HDMI inputs will " +
