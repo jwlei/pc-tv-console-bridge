@@ -40,6 +40,9 @@
   end. While the setup is open, Settings brings it to the front.
 - Importing a settings file shows the programs it would start and asks first. Programs in network folders
   (`\\server\...`) are no longer started; a mapped drive letter still works.
+- Starting a downloaded update while the old version runs: it asks to switch. Before, the old version just opened its
+  Settings and kept running.
+- "Undo all changes" said to delete the program's folder, which could be your Downloads folder. It now names the file.
 - Playnite that opens half across two screens, or in the wrong size, is put back to fill the TV.
 - Sound: a browser opening a tab no longer counts as "started again" (a check and a log line every minute), and
   sound isn't moved while the screens are still being rearranged at the start of TV mode.

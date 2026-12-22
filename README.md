@@ -66,6 +66,11 @@ console home.
 Windows SmartScreen may warn about an "unrecognised app" until the release is code-signed: choose **More info → Run
 anyway** after checking the download. The app runs with your normal rights; it never asks for administrator rights.
 
+### Updating
+
+Download the new version and start it: PlayBridge asks to switch, closes the running version and keeps your settings.
+Then delete the old file. (Same file name and folder? Run `PlayBridge.exe --exit` first, then replace the file.)
+
 ## First start
 
 A short setup opens. Every step can be skipped, or the whole setup postponed (tray menu → **Set up…** until it's done).
@@ -173,7 +178,7 @@ and points at it.
 | Page | What |
 |---|---|
 | **General** | Start with Windows, notifications, update check (off by default), language, hotkeys, the setup, undo all changes. |
-| **Games** | Game folders (Steam, Epic, GOG, Ubisoft, Xbox found automatically, plus your own), **full resolution on the TV** (ask for each game / always / never) and per-program options: type (game, game launcher, desk program), sound stays put, keep its resolution, TV main screen (the TV is the main display while that game runs). |
+| **Games** | Game folders (Steam, Epic, GOG, Ubisoft, Xbox found automatically, plus your own), **full resolution on the TV** (ask for each game / always / never) and per-program options: type (by folder, game, game launcher, desk program), sound stays put, keep its resolution, TV main screen (the TV is the main display while that game runs). |
 | **TV** | Display options while TV mode is on (the TV as main display, desk screens off, HDR on), the TV screen, the desk screen, how the TV is detected, waking the TV with the controller. |
 | **Sound** | Sound follows the windows, per program; the TV and desk outputs; the method (Windows' own per-app setting or NirSoft svcl). |
 | **Console home** | Playnite, Steam Big Picture or another launcher. |
@@ -248,7 +253,7 @@ Settings → General → **Undo all changes and exit** (or `PlayBridge.exe --uni
 - adb's background service,
 - optionally your settings and logs (`%APPDATA%\PlayBridge`).
 
-Then delete the program's folder. Not undone: Playnite's own Fullscreen screen and filter settings, and the TV's
+Then delete the program file (and its folder, if you made one just for it). Not undone: Playnite's own Fullscreen screen and filter settings, and the TV's
 permission for this PC (TV → Developer options → *Revoke USB debugging authorisations*).
 
 ## Security and privacy

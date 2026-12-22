@@ -67,12 +67,12 @@ internal sealed class PromptWindow : Window
         WindowPlacement.MoveTo(this, workArea.Right - w - 8, workArea.Bottom - h - 8);
     }
 
-    /// <summary>Shows it over <paramref name="owner"/> and returns once it is answered or closed. The first answer has the
+    /// <summary>Shows it over <paramref name="owner"/> (null = in the middle of the screen) and returns once it is answered or closed. The first answer has the
     /// focus, so put the careful one first.</summary>
-    public void ShowOver(Window owner)
+    public void ShowOver(Window? owner)
     {
         Owner = owner;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        WindowStartupLocation = owner is null ? WindowStartupLocation.CenterScreen : WindowStartupLocation.CenterOwner;
         ShowActivated = true;
         Loaded += (_, _) => _firstButton?.Focus();
         ShowDialog();

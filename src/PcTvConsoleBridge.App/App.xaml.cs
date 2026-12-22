@@ -119,7 +119,7 @@ public partial class App : Application
             {
                 Console.WriteLine(line);
             }
-            Console.WriteLine($"To finish, delete the program folder: {System.IO.Path.GetDirectoryName(Environment.ProcessPath)}");
+            Console.WriteLine($"To finish, delete the program file: {Environment.ProcessPath}");
             Shutdown(0);
             return;
         }
@@ -130,15 +130,19 @@ public partial class App : Application
             return;
         }
 
-        // One copy per user session. A second start opens the running copy's Settings, then exits.
+        // One copy per user session. A second start opens the running copy's Settings, then exits; another version
+        // (a downloaded update) offers to take over.
         _singleInstance = new Mutex(initiallyOwned: true, AppIdentity.SingleInstanceMutexName, out bool isFirst);
         if (!isFirst)
         {
             _singleInstance.Dispose();
             _singleInstance = null;
-            Signal(AppIdentity.OpenSettingsEventName);
-            Shutdown();
-            return;
+            if (!TakeOver())
+            {
+                Signal(AppIdentity.OpenSettingsEventName);
+                Shutdown();
+                return;
+            }
         }
 
         _log = new RollingLog(_paths.LogFile);
@@ -180,6 +184,39 @@ public partial class App : Application
     private static string TrayTooltip(BridgeController c) =>
         $"PlayBridge\n{Core.Localization.Tr(c.TvMode ? "TV mode: on" : "TV mode: off")}\n{Core.Localization.Tr(c.Status)}";
 
+    /// <summary>Another version is running from another file: asks which one to use. True when the running copy has
+    /// closed and this one goes on starting.</summary>
+    private bool TakeOver()
+    {
+        AppCopy? own = AppCopies.Own(), running = AppCopies.Other();
+        if (!SecondStart.IsOtherVersion(own, running))
+        {
+            return false;
+        }
+        // The settings file isn't read before the answer: reading it upgrades it, and the running copy may stay.
+        Languages.Load(_paths!, "");
+        Theme.Apply(Resources, new AppearanceSettings());
+        string mine = own!.Version.ToString(3), theirs = running!.Version.ToString(3);
+        bool switchOver = false;
+        new PromptWindow($"Switch to version {mine}?",
+            $"Version {theirs} is running from {running.ExePath}." +
+            $"\n\nYou started version {mine} from {own.ExePath}.{(own.Version < running.Version ? " It is older than the running one." : "")}" +
+            "\n\nSwitching closes the running one and keeps your settings. Windows then starts the new file, so keep it in a folder that stays.",
+            [("Switch", () => switchOver = true), ($"Keep {theirs}", () => { })]).ShowOver(null);
+        if (!switchOver)
+        {
+            return false;
+        }
+        CloseRunningCopy();
+        _singleInstance = new Mutex(initiallyOwned: true, AppIdentity.SingleInstanceMutexName, out bool isFirst);
+        if (!isFirst)
+        {
+            _singleInstance.Dispose();
+            _singleInstance = null;
+        }
+        return isFirst;
+    }
+
     /// <summary>Tells the running copy to close cleanly (e.g. before an update or uninstall) and waits until it has.</summary>
     private static void CloseRunningCopy()
     {
@@ -198,16 +235,7 @@ public partial class App : Application
             }
         }
         // The mutex is released just before the process ends: also wait for the process, so its exe is free to replace.
-        foreach (System.Diagnostics.Process other in System.Diagnostics.Process.GetProcessesByName(AppIdentity.Name))
-        {
-            using (other)
-            {
-                if (other.Id != Environment.ProcessId)
-                {
-                    other.WaitForExit(TimeSpan.FromSeconds(10));
-                }
-            }
-        }
+        AppCopies.WaitUntilClosed(TimeSpan.FromSeconds(10));
     }
 
     /// <summary>Signals from a second start or from "--exit" (named events, this user session only, no data).</summary>
@@ -563,7 +591,7 @@ public partial class App : Application
         }
         var done = new PromptWindow("Changes undone",
             string.Join("\n", report.Select(l => "• " + l)) +
-            $"\n\nTo remove the app completely, delete its folder: {System.IO.Path.GetDirectoryName(Environment.ProcessPath)}",
+            $"\n\nTo remove the app completely, delete the program file: {Environment.ProcessPath}",
             [("Close", () => { })], noAnswer: null);
         done.Closed += (_, _) => Shutdown();
         done.ShowAt(WindowPlacement.WorkAreaAt(0, 0));
