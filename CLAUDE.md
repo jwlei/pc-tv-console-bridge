@@ -82,7 +82,7 @@ Phases, each ends with a test on the owner's TV:
    saved. Tray toggles go through the open draft (`App.ChangeSettings`). First-run `SetupWindow` (Welcome, TV, Sound,
    Console home, Done) with guesses (`WithGuesses`), saved at Finish. `TvInputLearning` (Core, tested) compares two
    ADB snapshots (on the PC / another input) → input setting, PC value, viewer activity — universal, not TCL-specific.
-   Fonts bundled (Space Grotesk Medium/Bold, Inter Regular/Medium/SemiBold, OFL). Second start → opens Settings;
+   Fonts bundled (Space Grotesk Medium/Bold, Inter Regular/Medium/SemiBold, OFL). Second start → opens Settings (another version → asks to switch, `SecondStart`);
    `--exit` → clean shutdown (named events). Window moves via `EVENT_OBJECT_LOCATIONCHANGE` (debounced 300 ms);
    polling reduced to 2 s (games) / 1 s (console home windows) as a safety net.
 6. Steam Big Picture + custom launchers (LaunchBox Big Box, ES-DE, Pegasus …). **(built 2026-12-02)**
@@ -143,7 +143,7 @@ taskbar icon = the chosen tray design (`TrayIcon.WindowIcon`). Tray: click = men
 General (default: start with Windows, notifications, updates, language, hotkeys, setup, undo), **Behaviour**
 (renamed from Actions 2026-12-04, `Ui/Pages/BehaviourPage` over the draft: trigger cards, then While TV mode is on,
 Wake the TV with the controller, Full resolution on the TV; validator prefix `Behaviour:` for those settings), Games
-(folders, per-program options with one Type dropdown: Game / Game launcher / Desk program + check boxes), TV (screens,
+(folders, per-program options with one Type dropdown: By folder (nothing chosen) / Game (`Games.GameExes`) / Game launcher / Desk program + check boxes), TV (screens,
 detection), Sound, Console home, Controller, Appearance (theme, notification size / position grid /
 screen, tray icon, then `LoadingScreensPage`), and **Report a bug** at the bottom (`AtBottom`): bug-report file, GitHub
 form pre-filled with the version (`ReportBugPage.IssueFormUrl`), log, self-test, export/import. UiKit: `Switch` (pill
@@ -248,13 +248,32 @@ a TV window 1–60 s after the first → "Is X a game launcher?"; "No" kept in `
 `adb devices` lists no other device than ours (`AdbTvOutput.DeviceSerials`).
 **Disconnect the TV while TV mode is off** (`Tv.DisconnectOutsideTvMode`, default off, needs automatic detection —
 the owner's request: windows dragged near the dark TV jumped to its 300 % scaling): `DisplayTopology.Disconnect`
-(other paths kept, modes renumbered, not saved; refused when the TV is main or alone),
+(other paths kept, modes renumbered, not saved; refused when the TV is alone; when it is main, `DeskWithoutTv.Shift` moves the desk main screen to 0,0 in the same change),
 `DisplayOptionsService.DisconnectTv`/`ReconnectTv` (`displaysChanged` set first: crash-safe), watcher in
 `BridgeController.Disconnect.cs` (every 2 s, rule `Core/Tv/TvDisconnect.WhyNot`, tested: only when the last check says
 off/other input, 5 s after TV mode off, no console home/game on the TV; at most every 30 s, 5 min after a failure;
 also takes it out again when Windows re-adds it). The Xbox button's wake holds it connected (`KeepTvConnected("wake")`)
 and re-sends wake + input switch up to 3× (5 s apart) until the TV shows the PC (a waking TV dropped the first HDMI key). Back on TV mode on (`Apply` → `DisplayChange.TvBack` → screens
 settle wait), the setup and Settings' TV/Sound pages (`KeepTvConnected(who, keep)`, via `SettingsWindow`'s `pageShowing`, called before a page is built), pause, setting off, exit.
+
+## Retry until it is true (2026-12-22, after a 10-agent review)
+
+Shared cause of most findings: an action ran once and was assumed to have worked. Now the wanted state is kept and
+compared with the real one, with a limit. None of this has been tried on the owner's TV yet.
+- **state.json**: `JsonFileStore.Update` / `BridgeController.Remember` (load, change, save as one step). When it can't
+  be written, the in-memory copy decides and it is logged.
+- **Displays**: `DisplayOptionsService` keeps what still has to be put back and retries (`Core/Tv/RetryPace`, tested) from
+  watchers in `BridgeController.TvMain.cs`, also at unlock; options for a TV that appears late are applied then.
+- **Console home**: every open/close/restart goes through `HomeTurn` → `Core/Launchers/HomeTurns` (tested): one at a time,
+  the newest wish runs next, long work asks `Wanted` after each wait. Never call `IConsoleHome` directly. `WatchHome`
+  does nothing until `_screensReady`. One main window on the TV = all is well.
+- **Sound check**: `EveryAsync`, only in TV mode or with a move to check; `Core/Sound/RestartWatch` (tested).
+- **Focus**: pages are rebuilt after a choice; use `FocusKeeper.Around` for a rebuild and `UiKit.NameWithState` for a
+  control whose spoken name holds its state (the AutomationId must not).
+- **Setup and Settings are never open together**; app-made changes go through `App.ChangeSettings` (also into the open
+  setup's draft).
+- **Import** asks about programs the file would start (`ImportedPrograms`, tested): add every new "path to a program"
+  setting there. `IsExePath` refuses network paths.
 
 ## Behaviour to port (from the AHK script)
 
@@ -267,7 +286,7 @@ Decision tree (TV detection):
 ```
 every 3 s: ping TV
   no answer once → ignore; twice → "PC not shown"
-  answers → ADB: topResumedActivity contains the input viewer AND secure setting
+  answers → ADB: the app in front (`AdbTvOutput.FrontLine`: its name differs per Android version) contains the input viewer AND secure setting
             tcl_sys_tv_input_current_device_id == <PC input id> ?
      can't ask → change nothing (reconnect adb max every 30 s)
      yes → TV mode ON (unless user switched it off during this visit)
